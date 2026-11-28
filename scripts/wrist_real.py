@@ -583,6 +583,7 @@ for f in range(1, FEND + 1):
     TT.rotation_euler.z = turn(f); key_rot(TT, f, 2)
     back.rotation_euler.z = back_unscrew(f); key_rot(back, f, 2)
     back.location.z = -0.5 + back_lift(f); back.keyframe_insert("location", index=2, frame=f)
+    back.location.x = 7.0 * seg(f, 160, 182); back.keyframe_insert("location", index=0, frame=f)  # 外した裏蓋は横へ退ける
     for g, a0, a1, dz in LIFTS:
         g.location.z = dz * seg(f, a0, a1); g.keyframe_insert("location", index=2, frame=f)
 
@@ -601,8 +602,8 @@ cam = camera([
     (112, (1.5, -8.0, 4.6), (0, 0, 4.0)),
     (140, (0.6, -5.6, 4.3), (0.0, 0, 4.1)),
     (160, (2.0, -8.5, 5.2), (0, -0.8, 4.0)),
-    (198, (7.5, -10.5, 7.0), (0, -1.4, 4.0)),
-    (240, (-7.0, -11.0, 6.5), (0, -1.4, 4.0)),
+    (198, (5.2, -7.8, 5.8), (0, -1.3, 4.0)),
+    (240, (-4.8, -8.2, 5.2), (0, -1.3, 4.0)),
 ], lens=60)
 cd = cam.data; cd.dof.use_dof = True
 cd.dof.focus_object = next(o for o in S.objects if o.name.startswith("cam_target"))
@@ -616,7 +617,8 @@ if os.path.exists(hdr):
     nt.links.new(env.outputs["Color"], bg.inputs["Color"]); bg.inputs["Strength"].default_value = 0.7
 else:
     bg.inputs["Color"].default_value = (0.05, 0.05, 0.055, 1)
-area((-8, -10, 12), 2000, 8, (1.0, 0.94, 0.86), WC)
+area((-8, -10, 12), 2000, 8, (1.0, 0.94, 0.86), WC).visible_glossy = False  # 風防に大きな四角を映さない
+area((-6, -9, 7), 500, 0.6, (1, 1, 1), WC).data.shape = "RECTANGLE"  # 細い映り込み用
 area((10, -6, 9), 1300, 6, (0.8, 0.88, 1.0), WC)
 area((0, 8, 10), 900, 8, (1, 1, 1), WC)  # 輪郭光
 area((2, -7, 1.5), 220, 4, (1, 0.97, 0.92), WC).visible_glossy = False
