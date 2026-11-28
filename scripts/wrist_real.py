@@ -237,6 +237,7 @@ LUME = mat("lume", (0.85, 0.9, 0.8), rough=0.5)
 WHITE = mat("date_white", (0.92, 0.92, 0.9), rough=0.4)
 SAPPHIRE = mat("sapphire", (1, 1, 1), rough=0.0, transmission=1.0)
 nodes_of(SAPPHIRE)[1].inputs["IOR"].default_value = 1.77
+if "Specular IOR Level" in nodes_of(SAPPHIRE)[1].inputs: nodes_of(SAPPHIRE)[1].inputs["Specular IOR Level"].default_value = 0.15  # 反射防止コート
 STRAP = bump_from(mat("strap_leather", (0.12, 0.06, 0.03), rough=0.55), _vor, 0.3, 0.008)
 THREAD = mat("stitch", (0.75, 0.68, 0.55), rough=0.7)
 TUNG = bump_from(mat("rotor_cotes", (0.82, 0.82, 0.8), metal=1.0, rough=0.22), lambda nt, c: cotes(nt, c, 0.16), 0.35, 0.0012)
@@ -614,6 +615,8 @@ w = bpy.data.worlds.new("w"); S.world = w; w.use_nodes = True; nt = w.node_tree
 bg = nt.nodes["Background"]
 if os.path.exists(hdr):
     env = nt.nodes.new("ShaderNodeTexEnvironment"); env.image = bpy.data.images.load(hdr)
+    mp = nt.nodes.new("ShaderNodeMapping"); mp.inputs["Rotation"].default_value = (0, 0, math.radians(120)); tcw = nt.nodes.new("ShaderNodeTexCoord")
+    nt.links.new(tcw.outputs["Generated"], mp.inputs["Vector"]); nt.links.new(mp.outputs["Vector"], env.inputs["Vector"])  # 四角い照明が文字盤に映らない向き
     nt.links.new(env.outputs["Color"], bg.inputs["Color"]); bg.inputs["Strength"].default_value = 0.7
 else:
     bg.inputs["Color"].default_value = (0.05, 0.05, 0.055, 1)
