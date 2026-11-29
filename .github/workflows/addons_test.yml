@@ -1,0 +1,43 @@
+name: Add-ons test (ANT Landscape / Cell Fracture / City Generator)
+
+# 使い方: gh workflow run addons_test.yml -f addons="antlandscape cell_fracture CityGenerator"
+# アドオンは非公開リポ DiceKakumei/blender-addons の Release v1 から取る(secret ADDONS_TOKEN が要る)。
+# 他のworkflowで使うときは、下の「Download add-ons」を写し、Blenderのスクリプトで addons_lib.enable(...) を呼ぶ。
+
+on:
+  workflow_dispatch:
+    inputs:
+      addons:
+        description: '使うアドオンid(空白区切り): antlandscape cell_fracture CityGenerator'
+        required: false
+        default: "antlandscape cell_fracture CityGenerator"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Blender
+        id: bcache
+        uses: actions/cache@v4
+        with:
+          path: blender
+          key: blender-5.0.1-linux-x64
+      - name: Download Blender
+        if: steps.bcache.outputs.cache-hit != 'true'
+        run: |
+          for u in https://download.blender.org/release https://mirrors.ocf.berkeley.edu/blender/release https://ftp.nluug.nl/pub/graphics/blender/release https://mirror.clarkson.edu/blender/release; do
+            curl -L -f --retry 3 -o blender.tar.xz "$u/Blender5.0/blender-5.0.1-linux-x64.tar.xz" && tar -xf blender.tar.xz && break
+            echo "failed: $u"; rm -rf blender.tar.xz blender-5.0.1-linux-x64
+          done
+          mv blender-5.0.1-linux-x64 blender
+      - name: Download add-ons
+        if: inputs.addons != ''
+        env:
+          GH_TOKEN: ${{ secrets.ADDONS_TOKEN }}
+        run: for a in ${{ inputs.addons }}; do gh release download v1 -R DiceKakumei/blender-addons -D addons -p "$a.zip"; done
+      - name: Test
+        env:
+          ADDONS_DIR: addons
+        run: ./blender/blender --background --factory-startup --python-exit-code 1 --python scripts/addons_test.py
