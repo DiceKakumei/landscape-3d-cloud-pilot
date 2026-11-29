@@ -200,7 +200,7 @@ def bounds(objs):
 def studio(objs, hdri="assets/studio.hdr"):
     """継ぎ目のない背景(床から壁へ曲がる板)+HDRI+面光源2つ"""
     lo, hi = bounds(objs); size = max(hi - lo)
-    bm = bmesh.new(); W = size * 12; R = size * 2.5; D = size * 6
+    bm = bmesh.new(); W = size * 40; R = size * 2.5; D = size * 6
     prof = [(-D, 0)] + [(R * math.sin(a), R - R * math.cos(a)) for a in [PI / 2 * i / 8 for i in range(1, 9)]] + [(R, R + D)]
     rows = [[bm.verts.new((x, y + R * 0 + D * 0.4, z + lo.z)) for x in (-W / 2, W / 2)] for y, z in prof]
     for i in range(len(rows) - 1):
