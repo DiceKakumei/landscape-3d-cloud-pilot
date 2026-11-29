@@ -82,15 +82,15 @@ def polymer(name, grip_z=None):
     nt = m.node_tree; tc = nt.nodes.new("ShaderNodeTexCoord")
     vo = nt.nodes.new("ShaderNodeTexVoronoi"); vo.inputs["Scale"].default_value = 1400
     nt.links.new(tc.outputs["Object"], vo.inputs["Vector"])
-    bp = nt.nodes.new("ShaderNodeBump"); bp.inputs["Distance"].default_value = 0.0003
+    bp = nt.nodes.new("ShaderNodeBump"); bp.inputs["Distance"].default_value = 0.00004
     nt.links.new(vo.outputs["Distance"], bp.inputs["Height"]); nt.links.new(bp.outputs["Normal"], b.inputs["Normal"])
     if grip_z is None:
-        bp.inputs["Strength"].default_value = 0.08
+        bp.inputs["Strength"].default_value = 0.05
     else:  # グリップ(z<grip_z)だけ、ざらざら(滑り止め)を強く
         sx = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(tc.outputs["Object"], sx.inputs[0])
         lt = nt.nodes.new("ShaderNodeMath"); lt.operation = "LESS_THAN"; lt.inputs[1].default_value = grip_z
         nt.links.new(sx.outputs["Z"], lt.inputs[0])
-        mr = nt.nodes.new("ShaderNodeMapRange"); mr.inputs["To Min"].default_value = 0.08; mr.inputs["To Max"].default_value = 0.55
+        mr = nt.nodes.new("ShaderNodeMapRange"); mr.inputs["To Min"].default_value = 0.05; mr.inputs["To Max"].default_value = 0.25
         nt.links.new(lt.outputs[0], mr.inputs["Value"]); nt.links.new(mr.outputs["Result"], bp.inputs["Strength"])
         rr = nt.nodes.new("ShaderNodeMapRange"); rr.inputs["To Min"].default_value = 0.66; rr.inputs["To Max"].default_value = 0.85
         nt.links.new(lt.outputs[0], rr.inputs["Value"]); nt.links.new(rr.outputs["Result"], b.inputs["Roughness"])
