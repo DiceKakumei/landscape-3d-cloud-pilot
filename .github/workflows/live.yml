@@ -1,0 +1,46 @@
+name: Live Blender session (one step at a time)
+
+# 使い方(詳細は scripts/live_server.py):
+#   gh workflow run live.yml -f tag=live-mug-1
+#   gh release upload live-mug-1 cmd_0001.py   → res_0001.json と view_0001.png が返る
+#   終了: 空ファイル STOP を上げる(またはidle分で自動終了)。model.glb/blend/topo.json が上がる。
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+      idle_min:
+        description: 'この分数コマンドが来なければ終わる'
+        required: false
+        default: "20"
+
+permissions:
+  contents: write
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Blender
+        id: bcache
+        uses: actions/cache@v4
+        with:
+          path: blender
+          key: blender-5.0.1-linux-x64
+      - name: Download Blender
+        if: steps.bcache.outputs.cache-hit != 'true'
+        run: |
+          for u in https://download.blender.org/release https://mirrors.ocf.berkeley.edu/blender/release https://ftp.nluug.nl/pub/graphics/blender/release https://mirror.clarkson.edu/blender/release; do
+            curl -L -f --retry 3 -o blender.tar.xz "$u/Blender5.0/blender-5.0.1-linux-x64.tar.xz" && tar -xf blender.tar.xz && break
+            echo "failed: $u"; rm -rf blender.tar.xz blender-5.0.1-linux-x64
+          done
+          mv blender-5.0.1-linux-x64 blender
+      - name: Live
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIVE_TAG: ${{ inputs.tag }}
+          IDLE_MIN: ${{ inputs.idle_min }}
+        run: ./blender/blender --background --python scripts/live_server.py
