@@ -24,13 +24,18 @@ cloud_render/
 │   ├── animate.yml       # リグ済みベース+Mixamoアニメーションの合成
 │   ├── miniature.yml     # 画像にミニチュア(ティルトシフト)フィルター。Blender 5.0.1、結果はReleaseに添付
 │   ├── infinite_zoom.yml # 無限ズーム絵(入れ子の絵に寄り続けるループ動画)。エントリは scripts/infinite_zoom.py
-│   └── cg_zoom.yml       # 寄り続けるCGアニメ(水中→夜の街と宇宙→お菓子の縦型ループ)。エントリは scripts/cg_zoom.py
+│   ├── cg_zoom.yml       # 寄り続けるCGアニメ(水中→夜の街と宇宙→お菓子の縦型ループ)。エントリは scripts/cg_zoom.py
+│   ├── model.yml         # 手作りモデリング(A: コード)。-f script=mdl_<名前>。6方向の写実(six.png)・線画・トポロジー検査・glb/blend
+│   └── live.yml          # Blenderを起動したままにして1手ずつ操作(B)。scripts/live_server.py、手の送信は scripts/live_step.sh
 └── scripts/               # workflowから呼ばれるBlender Pythonエントリスクリプト
     ├── build_scene.py
     ├── retopo_quadriflow.py
     ├── rig_animate.py
     ├── miniature.py       # miniature.yml のエントリ
-    └── miniature_nodes.py # ノード定義(原本: 1_アプリ開発/ミニチュアフィルター/build_miniature.py をコピー)
+    ├── miniature_nodes.py # ノード定義(原本: 1_アプリ開発/ミニチュアフィルター/build_miniature.py をコピー)
+    ├── mdl_lib.py         # 手作りモデリングの共通部品(回転体・スイープ・格子の蓋・検査・照明・6方向撮影)
+    ├── mdl_mug.py / mdl_pistol.py  # 実例(マグカップ、動く拳銃。拳銃の動きは gun_kit.py)
+    └── live_server.py / live_step.sh  # ライブ操作(B)
 ```
 
 新しいジョブを追加する場合:
