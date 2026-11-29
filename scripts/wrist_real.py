@@ -235,7 +235,7 @@ BRUSH = aniso_radial(mat("case_brushed", (0.78, 0.78, 0.79), metal=1.0, rough=0.
 DIAL = aniso_radial(mat("dial_blue_sunray", (0.02, 0.07, 0.25), metal=0.7, rough=0.22), 0.85)
 LUME = mat("lume", (0.85, 0.9, 0.8), rough=0.5)
 WHITE = mat("date_white", (0.92, 0.92, 0.9), rough=0.4)
-SAPPHIRE = mat("sapphire", (1, 1, 1), rough=0.0, transmission=1.0)
+SAPPHIRE = mat("sapphire", (1, 1, 1), rough=0.0, alpha=0.06)  # 屈折させない薄いガラス(屈折だと光源が文字盤越しに四角く映った)
 nodes_of(SAPPHIRE)[1].inputs["IOR"].default_value = 1.77
 if "Specular IOR Level" in nodes_of(SAPPHIRE)[1].inputs: nodes_of(SAPPHIRE)[1].inputs["Specular IOR Level"].default_value = 0.15  # 反射防止コート
 STRAP = bump_from(mat("strap_leather", (0.12, 0.06, 0.03), rough=0.55), _vor, 0.3, 0.008)
