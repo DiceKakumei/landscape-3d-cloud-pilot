@@ -622,7 +622,7 @@ else:
     bg.inputs["Color"].default_value = (0.05, 0.05, 0.055, 1)
 area((-8, -10, 12), 2000, 8, (1.0, 0.94, 0.86), WC).visible_glossy = False  # 風防に大きな四角を映さない
 area((-6, -9, 7), 500, 0.6, (1, 1, 1), WC).data.shape = "RECTANGLE"  # 細い映り込み用
-area((10, -6, 9), 1300, 6, (0.8, 0.88, 1.0), WC)
+area((10, -6, 9), 1300, 6, (0.8, 0.88, 1.0), WC).visible_glossy = False
 area((0, 8, 10), 900, 8, (1, 1, 1), WC)  # 輪郭光
 area((2, -7, 1.5), 220, 4, (1, 0.97, 0.92), WC).visible_glossy = False
 S.render.use_motion_blur = True; S.render.motion_blur_shutter = 0.5
