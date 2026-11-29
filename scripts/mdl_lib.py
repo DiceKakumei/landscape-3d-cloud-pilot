@@ -220,7 +220,7 @@ def studio(objs, hdri="assets/studio.hdr", face=None):
     else:
         bg.inputs["Color"].default_value = (0.6, 0.6, 0.62, 1); bg.inputs["Strength"].default_value = 0.5
     c = (lo + hi) / 2
-    for name, loc, energy, s in (("key", (-1.2, -1.4, 1.6), 60, 1.2), ("rim", (1.4, 1.2, 1.2), 35, 0.8)):
+    for name, loc, energy, s in (("key", (-1.0, -1.1, 2.4), 45, 1.2), ("rim", (1.4, 1.2, 1.2), 30, 0.8)):
         L = bpy.data.lights.new(name, "AREA"); L.energy = energy * size ** 2 / 0.06; L.size = size * s * 2
         lo_ = bpy.data.objects.new(name, L); sc().collection.objects.link(lo_)
         lo_.location = c + Vector(loc) * size * 2.5

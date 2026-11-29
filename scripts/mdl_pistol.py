@@ -77,8 +77,8 @@ def finish(o, width, weight=lambda mid, e: 0.3, segs=3):
 
 # ---------- 材質 ----------
 def polymer(name, grip_z=None):
-    m, b = L.principled(name, (0.032, 0.033, 0.036), rough=0.55)
-    m.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.4
+    m, b = L.principled(name, (0.030, 0.031, 0.034), rough=0.68)
+    m.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.25
     nt = m.node_tree; tc = nt.nodes.new("ShaderNodeTexCoord")
     vo = nt.nodes.new("ShaderNodeTexVoronoi"); vo.inputs["Scale"].default_value = 1400
     nt.links.new(tc.outputs["Object"], vo.inputs["Vector"])
@@ -92,7 +92,7 @@ def polymer(name, grip_z=None):
         nt.links.new(sx.outputs["Z"], lt.inputs[0])
         mr = nt.nodes.new("ShaderNodeMapRange"); mr.inputs["To Min"].default_value = 0.08; mr.inputs["To Max"].default_value = 0.55
         nt.links.new(lt.outputs[0], mr.inputs["Value"]); nt.links.new(mr.outputs["Result"], bp.inputs["Strength"])
-        rr = nt.nodes.new("ShaderNodeMapRange"); rr.inputs["To Min"].default_value = 0.5; rr.inputs["To Max"].default_value = 0.75
+        rr = nt.nodes.new("ShaderNodeMapRange"); rr.inputs["To Min"].default_value = 0.66; rr.inputs["To Max"].default_value = 0.85
         nt.links.new(lt.outputs[0], rr.inputs["Value"]); nt.links.new(rr.outputs["Result"], b.inputs["Roughness"])
     return m
 
@@ -105,31 +105,53 @@ def steel(name, color, rough, metal=1.0):
 
 # ---------- 部品(銃の座標で作る) ----------
 FRAME = [(0.1637, 0.0579), (-0.0300, 0.0579), (-0.0352, 0.0540), (-0.0352, 0.0480), (-0.0336, 0.0430),
-         (-0.0331, 0.0300), (-0.0321, 0.0000), (-0.0318, -0.0300), (-0.0302, -0.0368), (-0.0275, -0.0385),
-         (0.0170, -0.0385), (0.0195, -0.0362), (0.0212, -0.0250), (0.0246, -0.0150), (0.0272, -0.0050),
-         (0.0302, 0.0040), (0.0335, 0.0110), (0.0400, 0.0125), (0.0860, 0.0120), (0.0920, 0.0150),
+         (-0.0331, 0.0330), (0.0200, 0.0330), (0.0300, 0.0080), (0.0335, 0.0110), (0.0400, 0.0125), (0.0860, 0.0120), (0.0920, 0.0150),
          (0.0946, 0.0220), (0.0956, 0.0350), (0.0975, 0.0420), (0.1600, 0.0420), (0.1637, 0.0455)]
 GRIP = [(-0.0336, 0.0300), (-0.0331, 0.0200), (-0.0321, 0.0000), (-0.0318, -0.0300), (-0.0302, -0.0368), (-0.0275, -0.0385),
         (0.0170, -0.0385), (0.0195, -0.0362), (0.0212, -0.0250), (0.0246, -0.0150), (0.0272, -0.0050), (0.0302, 0.0040),
         (0.0318, 0.0080), (0.0300, 0.0300)]
 GUARD_HOLE = [(0.0405, 0.0435), (0.0405, 0.0260), (0.0460, 0.0178), (0.0840, 0.0175), (0.0893, 0.0235), (0.0900, 0.0435)]
-SLIDE = [(-0.0275, 0.0579), (0.1620, 0.0579), (0.1620, 0.0770), (0.1590, 0.0800), (-0.0248, 0.0800), (-0.0275, 0.0772)]
+SLIDE = [(-0.0275, 0.0579), (0.1598, 0.0579), (0.1620, 0.0601), (0.1620, 0.0770), (0.1590, 0.0800), (-0.0248, 0.0800), (-0.0275, 0.0772)]
 TRIGGER = [(0.0570, 0.0480), (0.0565, 0.0340), (0.0580, 0.0240), (0.0605, 0.0165), (0.0650, 0.0160), (0.0640, 0.0200),
            (0.0622, 0.0280), (0.0630, 0.0360), (0.0655, 0.0430), (0.0650, 0.0480)]
 MAGBASE = [(-0.0268, -0.0420), (-0.0262, -0.0450), (0.0150, -0.0450), (0.0166, -0.0420), (0.0161, -0.0385), (-0.0258, -0.0385)]
 
 
+# グリップの断面(高さz: 後ろy, 前y, 半幅, 角の丸み)。真横の輪郭はMeshy版に合わせた
+GRIP_RINGS = [(0.0420, -0.0335, 0.0332, 0.0128, 0.0060), (0.0300, -0.0331, 0.0322, 0.0146, 0.0090),
+              (0.0180, -0.0328, 0.0320, 0.0148, 0.0100), (0.0080, -0.0325, 0.0315, 0.0148, 0.0100),
+              (0.0000, -0.0321, 0.0292, 0.0148, 0.0100), (-0.0100, -0.0320, 0.0262, 0.0147, 0.0100),
+              (-0.0200, -0.0319, 0.0230, 0.0146, 0.0098), (-0.0300, -0.0316, 0.0203, 0.0145, 0.0095),
+              (-0.0360, -0.0303, 0.0190, 0.0143, 0.0090), (-0.0381, -0.0285, 0.0178, 0.0140, 0.0080),
+              (-0.0385, -0.0270, 0.0165, 0.0128, 0.0060)]
+
+
+def make_grip():
+    """角丸断面を高さごとに並べたロフト(四角形のみ)+Subdivision。上端はフレームの中に埋める"""
+    bm = bmesh.new(); rings = []
+    for z, yb, yf, hw, r in GRIP_RINGS:
+        sec = L.rounded_rect(yf - yb, 2 * hw, r, per_corner=3)
+        rings.append([bm.verts.new(((v), (yb + yf) / 2 + u, z)) for u, v in sec])
+    m = len(rings[0])
+    for i in range(len(rings) - 1):
+        a, b = rings[i], rings[i + 1]
+        for k in range(m): bm.faces.new((a[k], a[(k + 1) % m], b[(k + 1) % m], b[k]))
+    L.cap(bm, rings[0]); L.cap(bm, rings[-1])
+    return L.obj_from_bm("_grip", bm, [], subsurf=2)
+
+
 def make_frame():
     f = prism("frame", FRAME, -0.0128, 0.0128)
-    g = prism("_grip", GRIP, -0.0148, 0.0148)
-    boolean(f, g, "UNION")
     boolean(f, prism("_hole", GUARD_HOLE, -0.03, 0.03))
-    # 引き金の通る溝(用心金の上、フレームの下面)
-    boolean(f, box("_tslot", (-0.0040, 0.0040), (0.0440, 0.0700), (0.0400, 0.0500)))
-    # ダストカバー下のレール溝(3本)
-    for y in (0.112, 0.124, 0.136):
+    boolean(f, box("_tslot", (-0.0040, 0.0040), (0.0440, 0.0700), (0.0400, 0.0500)))   # 引き金の通る溝
+    for y in (0.112, 0.124, 0.136):                                                       # ダストカバー下のレール溝
         boolean(f, box("_rail", (-0.03, 0.03), (y, y + 0.0045), (0.0415, 0.0445)))
-    return finish(f, 0.0045, lambda m, e: 0.85 if m.z < 0.031 and m.y < 0.034 else (0.35 if m.z < 0.0435 else 0.18))
+    finish(f, 0.0030, lambda m, e: 0.35 if m.z < 0.0435 else 0.25)
+    g = make_grip()
+    # グリップは別メッシュのまま frame に入れる(1つのオブジェクトに2つの殻)。Subdivisionはグリップだけ → 先に適用して結合
+    bpy.context.view_layer.objects.active = g; bpy.ops.object.modifier_apply(modifier="subd")
+    for p in g.data.polygons: p.use_smooth = True
+    return join([f, g], "frame")
 
 
 def make_slide():
@@ -144,7 +166,7 @@ def make_slide():
         y = -0.0235 + k * 0.0026
         for sx in ((0.0128, 0.03), (-0.03, -0.0128)):
             boolean(s, box("_ser", sx, (y, y + 0.0011), (0.0605, 0.0775)))
-    return finish(s, 0.0022, lambda m, e: 0.9 if m.z > 0.079 and abs(m.x) > 0.012 else 0.35)
+    return finish(s, 0.0034, lambda m, e: 0.9 if m.z > 0.079 and abs(m.x) > 0.012 else 0.22)
 
 
 def make_barrel():
