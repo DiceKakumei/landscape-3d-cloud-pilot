@@ -210,7 +210,7 @@ def studio(objs, hdri="assets/studio.hdr", face=None):
     rows = [[bm.verts.new((x, y + R * 0 + D * 0.4, z + lo.z)) for x in (-W / 2, W / 2)] for y, z in prof]
     for i in range(len(rows) - 1):
         bm.faces.new((rows[i][0], rows[i][1], rows[i + 1][1], rows[i + 1][0]))
-    m, b = principled("backdrop", (0.42, 0.42, 0.41), rough=0.7)
+    m, b = principled("backdrop", (0.16, 0.16, 0.16), rough=0.75)  # 明るい床は黒い物に白く映り込む
     obj_from_bm("backdrop", bm, [m], subsurf=0)
     w = sc().world or bpy.data.worlds.new("w"); sc().world = w; w.use_nodes = True
     nt = w.node_tree; bg = nt.nodes["Background"]

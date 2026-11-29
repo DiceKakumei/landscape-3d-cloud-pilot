@@ -94,6 +94,10 @@ def bake(o):
     """小部品: 自分のR(Bevel)を適用してから結合する(結合すると結合される側のモディファイアは消えるため)。重みは消す"""
     bpy.context.view_layer.objects.active = o
     if o.modifiers.get("bevel"): bpy.ops.object.modifier_apply(modifier="bevel")
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=2e-6)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2e-6)
+    bm.to_mesh(o.data); bm.free()
     if o.modifiers.get("wn"): o.modifiers.remove(o.modifiers["wn"])
     a = o.data.attributes.get("bevel_weight_edge")
     if a: o.data.attributes.remove(a)
@@ -184,7 +188,7 @@ def grip_ring(z, n=24):
     """グリップの水平断面(z一定) [(y, x)]。中心は22°傾いた軸の上。背中側は大きく丸く、前は指の溝つき"""
     yc = z * TAN_GRIP
     depth = 0.0500 - 0.0035 * max(0.0, -z) / 0.0385
-    hw = 0.0136 + 0.0014 * min(1.0, max(0.0, (0.034 - z) / 0.012))   # 上端はフレーム幅、下は約30mm
+    hw = 0.0135 + 0.0015 * min(1.0, max(0.0, (0.026 - z) / 0.016)) ** 1.5   # 上端はフレーム幅、下は約30mm
     rb, rf = 0.0125, 0.0080
     groove = 0.0010 * (0.5 - 0.5 * math.cos(2 * math.pi * (z + 0.034) / 0.0133)) if -0.034 < z < 0.006 else 0.0
     yb, yf = yc - depth / 2, yc + depth / 2 - groove
@@ -227,7 +231,7 @@ def make_frame():
     for s in (-1, 1):                                                                         # レールの段(両側の細い溝)
         boolean(f, box("_rg", (s * 0.0135 - 0.0010, s * 0.0135 + 0.0010), (0.100, 0.150), (0.0436, 0.0448)))
         boolean(f, box("_lip", (s * 0.0135 - 0.0010, s * 0.0135 + 0.0010), (-0.025, 0.158), (0.0565, 0.0590)))  # スライドとの合わせ目の段
-    finish(f, 0.0032, lambda m, e: 0.45 if m.z < 0.044 else 0.22, wmin=0.13)
+    finish(f, 0.0045, lambda m, e: (0.08 if (m.z < 0.0365 and m.y < 0.031) else 0.5) if m.z < 0.044 else 0.22, wmin=0.08)  # グリップとの境はRを最小に(なめらかにつなぐ)
     o = join([f, make_grip()], "frame")
     adds = []
     mr = box("mag_release", (-0.0150, -0.0128), (0.0270, 0.0335), (0.0225, 0.0330)); bake(finish(mr, 0.0010, lambda m, e: 0.8)); adds.append(mr)
