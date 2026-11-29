@@ -244,8 +244,8 @@ TUNG = bump_from(mat("rotor_cotes", (0.82, 0.82, 0.8), metal=1.0, rough=0.22), l
 BACKDROP = mat("backdrop", (0.06, 0.065, 0.075), rough=0.6)
 
 # ---------- 台(浮いた製品撮影) ----------
-box(80, 60, 1, (0, 6, -0.5), BACKDROP, bevel=0)
-box(80, 1, 40, (0, 22, 20), BACKDROP, bevel=0)
+for _o in (box(80, 60, 1, (0, 6, -0.5), BACKDROP, bevel=0), box(80, 1, 40, (0, 22, 20), BACKDROP, bevel=0)):
+    _o.visible_glossy = False  # 床が風防・文字盤に四角く映り込むのを防ぐ
 TT = empty("turntable", (0, 0, 4.0))  # Z軸で回して裏を見せる
 W.parent = TT; W.location = (0, 0, 0)
 
