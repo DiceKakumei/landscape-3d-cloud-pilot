@@ -202,35 +202,24 @@ def bounds(objs):
     return lo, hi
 
 
-def studio(objs, hdri="assets/studio.hdr", face=None):
-    """継ぎ目のない背景(床から壁へ曲がる板)+HDRI+面光源2つ。face=カメラの向き(中心→カメラ)。背景と光をその向きに回す"""
-    lo, hi = bounds(objs); size = max(hi - lo)
-    bm = bmesh.new(); W = size * 40; R = size * 2.5; D = size * 6
-    prof = [(-D, 0)] + [(R * math.sin(a), R - R * math.cos(a)) for a in [PI / 2 * i / 8 for i in range(1, 9)]] + [(R, R + D)]
-    rows = [[bm.verts.new((x, y + R * 0 + D * 0.4, z + lo.z)) for x in (-W / 2, W / 2)] for y, z in prof]
-    for i in range(len(rows) - 1):
-        bm.faces.new((rows[i][0], rows[i][1], rows[i + 1][1], rows[i + 1][0]))
-    m, b = principled("backdrop", (0.16, 0.16, 0.16), rough=0.75)  # 明るい床は黒い物に白く映り込む
-    obj_from_bm("backdrop", bm, [m], subsurf=0)
+def studio(objs, hdri=None, face=None):
+    """製品撮影の照明(銃の動画 gun_video.py で実績のある設定を、物の大きさに合わせて拡大縮小)。
+    暗い環境・暗い広い台・面光源3灯(キー/フィル/リム)。face=カメラの向き(中心→カメラ)。灯りはその向きに回す(基準は+X側のカメラ)。
+    明るい床やスタジオHDRIは使わない(黒い物に白く映り込んで、材質の判断を誤る。2026-11-29)"""
+    lo, hi = bounds(objs); size = max(hi - lo); k = size / 0.2; c = (lo + hi) / 2
     w = sc().world or bpy.data.worlds.new("w"); sc().world = w; w.use_nodes = True
-    nt = w.node_tree; bg = nt.nodes["Background"]
-    if os.path.exists(hdri):
-        env = nt.nodes.new("ShaderNodeTexEnvironment"); env.image = bpy.data.images.load(os.path.abspath(hdri))
-        nt.links.new(env.outputs["Color"], bg.inputs["Color"]); bg.inputs["Strength"].default_value = 0.1
-    else:
-        bg.inputs["Color"].default_value = (0.6, 0.6, 0.62, 1); bg.inputs["Strength"].default_value = 0.5
-    c = (lo + hi) / 2
-    for name, loc, energy, s in (("key", (-1.0, -1.1, 2.4), 12, 1.2), ("rim", (1.4, 1.2, 1.2), 8, 0.8)):
-        L = bpy.data.lights.new(name, "AREA"); L.energy = energy * size ** 2 / 0.06; L.size = size * s * 2
-        lo_ = bpy.data.objects.new(name, L); sc().collection.objects.link(lo_)
-        lo_.location = c + Vector(loc) * size * 2.5
-        lo_.rotation_euler = (c - lo_.location).to_track_quat("-Z", "Y").to_euler()
-        lo_.visible_camera = False
-    if face is not None:  # 既定はカメラが-Y側。faceの向きへZ軸まわりに回す
-        th = math.atan2(face[1], face[0]) + PI / 2; R = Matrix.Rotation(th, 4, "Z")
-        piv = Matrix.Translation((c.x, c.y, 0)) @ R @ Matrix.Translation((-c.x, -c.y, 0))
-        for n in ("backdrop", "key", "rim"):
-            ob = sc().objects[n]; ob.matrix_world = piv @ ob.matrix_world
+    bg = w.node_tree.nodes["Background"]; bg.inputs[0].default_value = (0.040, 0.042, 0.047, 1); bg.inputs[1].default_value = 1.0
+    bm = bmesh.new(); R = 70 * size
+    vs = [bm.verts.new((c.x + x, c.y + y, lo.z)) for x, y in ((-R, -R), (R, -R), (R, R), (-R, R))]; bm.faces.new(vs)
+    m, b = principled("backdrop", (0.055, 0.057, 0.062), rough=0.8)
+    obj_from_bm("backdrop", bm, [m], subsurf=0)
+    th = math.atan2(face[1], face[0]) if face is not None else 0.0; Rz = Matrix.Rotation(th, 3, "Z")
+    for name, off, energy, s_, col in (("key", (0.75, 0.55, 0.85), 85, 0.5, (1.0, 0.96, 0.90)), ("fill", (-0.85, 0.20, 0.45), 22, 0.8, (0.85, 0.92, 1.0)),
+                                       ("rim", (-0.15, -0.85, 0.65), 60, 0.35, (1.0, 1.0, 1.0))):
+        L = bpy.data.lights.new(name, "AREA"); L.energy = energy * k * k; L.size = s_ * k; L.color = col
+        ob = bpy.data.objects.new(name, L); sc().collection.objects.link(ob)
+        ob.location = c + Rz @ (Vector(off) * k)
+        ob.rotation_euler = (c - ob.location).to_track_quat("-Z", "Y").to_euler(); ob.visible_camera = False
     return lo, hi
 
 
@@ -253,7 +242,7 @@ def render_review(objs, outdir, samples, width, views=None):
     views = views or [("hero", (-0.62, -0.78, 0.38)), ("side", (0.95, -0.25, 0.18))]
     s = sc(); lo, hi = studio(objs, face=views[0][1]); c = (lo + hi) / 2; size = max(hi - lo); h = int(width * 3 / 4)
     s.render.engine = "CYCLES"; s.cycles.samples = samples; s.cycles.use_denoising = True
-    s.view_settings.view_transform = "AgX"; s.view_settings.look = "AgX - Medium High Contrast"
+    s.view_settings.view_transform = "Standard"
     dist = size * 4.2
     views = views or [("hero", (-0.62, -0.78, 0.38)), ("side", (0.95, -0.25, 0.18))]
     for name, d in views:
