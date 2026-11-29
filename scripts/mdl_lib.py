@@ -216,7 +216,7 @@ def studio(objs, hdri="assets/studio.hdr", face=None):
     nt = w.node_tree; bg = nt.nodes["Background"]
     if os.path.exists(hdri):
         env = nt.nodes.new("ShaderNodeTexEnvironment"); env.image = bpy.data.images.load(os.path.abspath(hdri))
-        nt.links.new(env.outputs["Color"], bg.inputs["Color"]); bg.inputs["Strength"].default_value = 0.35
+        nt.links.new(env.outputs["Color"], bg.inputs["Color"]); bg.inputs["Strength"].default_value = 0.1
     else:
         bg.inputs["Color"].default_value = (0.6, 0.6, 0.62, 1); bg.inputs["Strength"].default_value = 0.5
     c = (lo + hi) / 2
