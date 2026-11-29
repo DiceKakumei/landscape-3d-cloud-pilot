@@ -6,7 +6,7 @@ Claudeが手で組むモデリング(mdl_*.py)の共通部品。単位はm。
 エントリの書き方: build()でモデルのオブジェクトのリストを返し、mdl_lib.run(build) を呼ぶ。
 """
 import bpy, bmesh, math, os, sys, json
-from mathutils import Vector
+from mathutils import Vector, Matrix
 
 PI = math.pi
 
@@ -150,8 +150,9 @@ def add_bump(m, b, scale, strength, detail=6.0):
 
 
 # ---------- 検査 ----------
-def topo_report(o, allow_boundary=False):
-    """ケージ(モディファイア前)を検査。FAILは作り直す、WARNは理由を言えればよい"""
+def topo_report(o, allow_boundary=False, hard=False):
+    """ケージ(モディファイア前)を検査。FAILは作り直す、WARNは理由を言えればよい。
+    hard=True(ハードサーフェス: Bevel+Weighted Normal、Subdivisionなし)では、平らな多角形はWARN、平らでない多角形はFAIL"""
     bm = bmesh.new(); bm.from_mesh(o.data); bm.edges.ensure_lookup_table()
     sides = {}
     for f in bm.faces: sides[len(f.verts)] = sides.get(len(f.verts), 0) + 1
@@ -170,11 +171,15 @@ def topo_report(o, allow_boundary=False):
                 d.append(vs[(i + 1) % len(vs)] == e.verts[1])
             flip += d[0] == d[1]
     poles = sum(1 for v in bm.verts if len(v.link_edges) >= 6)
+    size = max(o.dimensions) or 1.0
+    warped = sum(1 for f in bm.faces if len(f.verts) > 4 and max(abs((v.co - f.verts[0].co).dot(f.normal)) for v in f.verts) > size * 2e-4)
     bm.free()
     quads = sides.get(4, 0); tris = sides.get(3, 0); ngons = nf - quads - tris
     dims = [round(x, 4) for x in o.dimensions]
     fails, warns = [], []
-    if ngons: fails.append(f"5角形以上 {ngons}")
+    if ngons and not hard: fails.append(f"5角形以上 {ngons}")
+    if ngons and hard: warns.append(f"平らな多角形 {ngons - warped}")
+    if warped: fails.append(f"平らでない多角形 {warped}")
     if nonman: fails.append(f"非多様体の辺 {nonman}")
     if flip: fails.append(f"法線の向きがばらばら {flip}")
     if loose_v or loose_e: fails.append(f"浮いた点・辺 {loose_v}/{loose_e}")
@@ -183,7 +188,7 @@ def topo_report(o, allow_boundary=False):
     if tris: warns.append(f"三角形 {tris}")
     if poles: warns.append(f"6本以上の極 {poles}")
     return {"name": o.name, "faces": nf, "quads": quads, "quad_ratio": round(quads / max(nf, 1), 4), "tris": tris,
-            "ngons": ngons, "nonmanifold": nonman, "boundary": boundary, "flipped": flip, "poles6": poles,
+            "ngons": ngons, "nonmanifold": nonman, "boundary": boundary, "flipped": flip, "poles6": poles, "warped": warped,
             "dims_m": dims, "FAIL": fails, "WARN": warns}
 
 
@@ -197,8 +202,8 @@ def bounds(objs):
     return lo, hi
 
 
-def studio(objs, hdri="assets/studio.hdr"):
-    """継ぎ目のない背景(床から壁へ曲がる板)+HDRI+面光源2つ"""
+def studio(objs, hdri="assets/studio.hdr", face=None):
+    """継ぎ目のない背景(床から壁へ曲がる板)+HDRI+面光源2つ。face=カメラの向き(中心→カメラ)。背景と光をその向きに回す"""
     lo, hi = bounds(objs); size = max(hi - lo)
     bm = bmesh.new(); W = size * 40; R = size * 2.5; D = size * 6
     prof = [(-D, 0)] + [(R * math.sin(a), R - R * math.cos(a)) for a in [PI / 2 * i / 8 for i in range(1, 9)]] + [(R, R + D)]
@@ -221,6 +226,11 @@ def studio(objs, hdri="assets/studio.hdr"):
         lo_.location = c + Vector(loc) * size * 2.5
         lo_.rotation_euler = (c - lo_.location).to_track_quat("-Z", "Y").to_euler()
         lo_.visible_camera = False
+    if face is not None:  # 既定はカメラが-Y側。faceの向きへZ軸まわりに回す
+        th = math.atan2(face[1], face[0]) + PI / 2; R = Matrix.Rotation(th, 4, "Z")
+        piv = Matrix.Translation((c.x, c.y, 0)) @ R @ Matrix.Translation((-c.x, -c.y, 0))
+        for n in ("backdrop", "key", "rim"):
+            ob = sc().objects[n]; ob.matrix_world = piv @ ob.matrix_world
     return lo, hi
 
 
@@ -240,7 +250,8 @@ def shoot(cam, path, res):
 
 def render_review(objs, outdir, samples, width, views=None):
     """写実(Cycles)2枚と、ケージの線画(Workbench)4枚。views=[(名前,向き)]で写実の向きを変えられる"""
-    s = sc(); lo, hi = studio(objs); c = (lo + hi) / 2; size = max(hi - lo); h = int(width * 3 / 4)
+    views = views or [("hero", (-0.62, -0.78, 0.38)), ("side", (0.95, -0.25, 0.18))]
+    s = sc(); lo, hi = studio(objs, face=views[0][1]); c = (lo + hi) / 2; size = max(hi - lo); h = int(width * 3 / 4)
     s.render.engine = "CYCLES"; s.cycles.samples = samples; s.cycles.use_denoising = True
     s.view_settings.view_transform = "AgX"; s.view_settings.look = "AgX - Medium High Contrast"
     dist = size * 4.2
