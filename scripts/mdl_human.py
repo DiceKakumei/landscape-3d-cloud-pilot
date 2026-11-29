@@ -277,12 +277,12 @@ def materials():
     L.add_noise(m, b, "Roughness", 60, 0.36, 0.5)
     p = tb(m, b, "NOISE", 350, 0.08, 2e-4); tb(m, b, "VORONOI", 2600, 0.06, 5e-5, p)   # 肌のきめ・毛穴
     M["skin"] = m
-    m, b = L.principled("hair", (0.60, 0.58, 0.66), rough=0.33, coat=0.25, coat_rough=0.2)
-    b.inputs["Anisotropic"].default_value = 0.5
+    m, b = L.principled("hair", (0.40, 0.38, 0.45), rough=0.45)
+    b.inputs["Anisotropic"].default_value = 0.3; b.inputs["Specular IOR Level"].default_value = 0.35
     nt = m.node_tree; tc = nt.nodes.new("ShaderNodeTexCoord"); sp = nt.nodes.new("ShaderNodeSeparateXYZ")
     nt.links.new(tc.outputs["UV"], sp.inputs[0])
     rp = nt.nodes.new("ShaderNodeValToRGB"); E = rp.color_ramp.elements
-    E[0].color = (0.36, 0.34, 0.42, 1); E[1].position = 0.45; E[1].color = (0.62, 0.60, 0.68, 1)   # 根元は少し暗い
+    E[0].color = (0.22, 0.21, 0.27, 1); E[1].position = 0.45; E[1].color = (0.42, 0.40, 0.47, 1)   # 根元は少し暗い
     nt.links.new(sp.outputs["Y"], rp.inputs["Fac"]); nt.links.new(rp.outputs["Color"], b.inputs["Base Color"])
     tb(m, b, "WAVE", 5, 0.4, 3e-4, coord="UV", wdir="X", distort=6)                       # 毛の筋
     M["hair"] = m
@@ -509,22 +509,22 @@ def build_hair(M):
         strand(bm, 88, az, 30, az + J(6), 0.07, 0.016)
     for k in range(13):                                                     # 後頭部(内側)
         az = 180 + (k - 6) * 15 + J(3)
-        strand(bm, 75, az, -62 + J(5), az + J(5), 0.065, 0.016, 0.0, 0.15, 0.02)
+        strand(bm, 75, az, -52 + J(5), az + J(5), 0.065, 0.016, 0.0, 0.18, 0.04)
     for k in range(13):                                                     # 後頭部(外側・毛先がはねる)
         az = 187 + (k - 6) * 15 + J(4)
-        strand(bm, 80, az, -45 + J(10), az + J(10), 0.055, 0.013, 0.04, 0.25, 0.05)
+        strand(bm, 80, az, -38 + J(8), az + J(10), 0.06, 0.014, 0.06, 0.30, 0.09)
     for k in range(18):                                                     # ふんわりした外層(全周・短め)
         az = -170 + k * 20 + J(6)
         if abs(az) < 40: continue
-        strand(bm, 85, az * 0.6, -18 + J(10), az + J(8), 0.06, 0.013, 0.05, 0.2, 0.06)
+        strand(bm, 85, az * 0.6, -10 + J(8), az + J(8), 0.065, 0.014, 0.08, 0.3, 0.10)
     for s in (-1, 1):
         for a in (55, 65, 75, 85, 95, 105):                                 # サイド(外へ広がる)
-            strand(bm, 80, s * a, -55 + J(6), s * (a + 5 + J(4)), 0.055, 0.013, 0.015, 0.25, 0.04)
-        strand(bm, 30, s * 60, -85, s * 52, 0.024, 0.009, 0.01, 0.05)          # もみあげ
+            strand(bm, 80, s * a, -42 + J(6), s * (a + 5 + J(4)), 0.06, 0.014, 0.03, 0.35, 0.09)
+        strand(bm, 30, s * 60, -70, s * 52, 0.026, 0.009, 0.01, 0.08, 0.02)          # もみあげ
         for a, l in ((44, -45), (52, -40)):                                  # サイド前髪(頬にかかる)
             strand(bm, 82, s * 35, l + J(4), s * (a - 4), 0.04, 0.010, 0.005, 0.05)
     for az, l in ((0, -26), (-7, -18), (7, -16), (-14, -11), (14, -13), (-21, -8), (21, -10), (-28, -14), (28, -12), (-35, -6), (35, -8), (-42, -20), (42, -18)):   # 前髪
-        strand(bm, 85, az * 0.3, l + J(3), az * 0.85 + J(3), 0.045, 0.010, 0.0, 0.0, 0.004)
+        strand(bm, 85, az * 0.3, l + 6 + J(3), az * 0.85 + J(3), 0.05, 0.011, 0.0, 0.0, 0.006)
     for s in (-1, 1):                                                       # アホ毛(2本)
         ctrl = [Vector((s * 0.006, -0.012, 1.682)), Vector((s * 0.010, -0.022, 1.722)), Vector((s * 0.028, -0.014, 1.736)), Vector((s * 0.046, 0.0, 1.722))]
         path = L.catmull(ctrl, 14); n = len(path)
