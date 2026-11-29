@@ -220,7 +220,37 @@ def studio(objs, hdri=None, face=None):
         ob = bpy.data.objects.new(name, L); sc().collection.objects.link(ob)
         ob.location = c + Rz @ (Vector(off) * k)
         ob.rotation_euler = (c - ob.location).to_track_quat("-Z", "Y").to_euler(); ob.visible_camera = False
+        ob["off"] = list(Vector(off) * k)
     return lo, hi
+
+
+def aim_lights(c, face):
+    """3灯をカメラの向き face に合わせて回し直す(上下から撮るときは、横向き成分がなければ+Y側を基準に)"""
+    th = math.atan2(face[1], face[0]) if abs(face[0]) + abs(face[1]) > 1e-6 else -PI / 2
+    Rz = Matrix.Rotation(th, 3, "Z")
+    for n in ("key", "fill", "rim"):
+        ob = sc().objects[n]; off = Vector(ob["off"])
+        if face[2] < -0.5: off.z = -off.z          # 下から撮るときは灯りも下へ
+        ob.location = c + Rz @ off; ob.rotation_euler = (c - ob.location).to_track_quat("-Z", "Y").to_euler()
+
+
+SIX = [("v_right", (1, 0, 0)), ("v_left", (-1, 0, 0)), ("v_front", (0, 1, 0)), ("v_back", (0, -1, 0)), ("v_top", (0, 0, 1)), ("v_bottom", (0, 0, -1))]
+
+
+def render_six(objs, outdir, samples, width):
+    """上下前後左右の6方向(写実・Cycles)。下から撮るときは台を消す"""
+    s = sc(); lo, hi = studio(objs); c = (lo + hi) / 2; size = max(hi - lo)
+    s.render.engine = "CYCLES"; s.cycles.samples = samples; s.cycles.use_denoising = True; s.view_settings.view_transform = "Standard"
+    for name, d in SIX:
+        s.objects["backdrop"].hide_render = d[2] != 0
+        aim_lights(c, d)
+        cam = camera(name, c + Vector(d) * size * 4.0, c, lens=85)
+        if d == (0, 0, 1): cam.rotation_euler = (0, 0, PI / 2)
+        if d == (0, 0, -1): cam.rotation_euler = (PI, 0, PI / 2)
+        shoot(cam, f"{outdir}/{name}.png", (width, int(width * 9 / 16)))
+    for o in list(s.objects):
+        if o.name in ("backdrop", "key", "fill", "rim") or o.name in [n for n, _ in SIX]:
+            bpy.data.objects.remove(o)
 
 
 def camera(name, loc, target, ortho=None, lens=85):

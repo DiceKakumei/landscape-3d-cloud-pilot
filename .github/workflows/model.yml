@@ -66,8 +66,9 @@ jobs:
           [ -f hero.png ] && montage hero.png side.png -tile 2x1 -geometry +4+4 -background '#222' row1.png || true
           [ -f w_front.png ] && montage w_front.png w_side.png w_top.png w_34.png -tile 4x1 -geometry +4+4 -background '#222' row2.png || true
           [ -f row1.png ] && montage row1.png row2.png -tile 1x2 -geometry +0+0 -resize 2560x -background '#222' sheet.png || true
+          [ -f v_top.png ] && montage -label '%t' v_right.png v_left.png v_front.png v_back.png v_top.png v_bottom.png -tile 3x2 -geometry +4+4 -pointsize 22 -fill white -background '#222' six.png || true
           gh release create "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --title "${{ inputs.tag }}" --notes "${{ inputs.script }}" || true
-          gh release upload "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --clobber $(ls sheet.png hero.png side.png w_*.png topo.json model.glb model.blend log.txt 2>/dev/null)
+          gh release upload "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --clobber $(ls six.png v_*.png sheet.png hero.png side.png w_*.png topo.json model.glb model.blend log.txt 2>/dev/null)
       - name: Fail if build failed
         if: steps.build.outcome == 'failure'
         run: exit 1

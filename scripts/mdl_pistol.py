@@ -405,6 +405,7 @@ if __name__ == "__main__":
             for t in list(o.animation_data.nla_tracks): o.animation_data.nla_tracks.remove(t)
     GK.apply_pose(obs, GK.gun_pose(None, 0, 6, 0.0))
     bpy.context.scene.render.fps = 24
+    L.render_six(objs, outdir, samples, width)
     L.render_review(objs, outdir, samples, width, [("hero", (0.85, -0.35, 0.30)), ("side", (1.0, 0.0, 0.02))])
     bad = [r for r in reports if r["FAIL"]]
     if bad: print("TOPO FAIL", [(r["name"], r["FAIL"]) for r in bad]); sys.exit(1)
