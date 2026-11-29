@@ -277,12 +277,12 @@ def materials():
     L.add_noise(m, b, "Roughness", 60, 0.36, 0.5)
     p = tb(m, b, "NOISE", 350, 0.08, 2e-4); tb(m, b, "VORONOI", 2600, 0.06, 5e-5, p)   # 肌のきめ・毛穴
     M["skin"] = m
-    m, b = L.principled("hair", (0.72, 0.70, 0.79), rough=0.33, coat=0.25, coat_rough=0.2)
+    m, b = L.principled("hair", (0.60, 0.58, 0.66), rough=0.33, coat=0.25, coat_rough=0.2)
     b.inputs["Anisotropic"].default_value = 0.5
     nt = m.node_tree; tc = nt.nodes.new("ShaderNodeTexCoord"); sp = nt.nodes.new("ShaderNodeSeparateXYZ")
     nt.links.new(tc.outputs["UV"], sp.inputs[0])
     rp = nt.nodes.new("ShaderNodeValToRGB"); E = rp.color_ramp.elements
-    E[0].color = (0.45, 0.43, 0.52, 1); E[1].position = 0.45; E[1].color = (0.74, 0.72, 0.81, 1)   # 根元は少し暗い
+    E[0].color = (0.36, 0.34, 0.42, 1); E[1].position = 0.45; E[1].color = (0.62, 0.60, 0.68, 1)   # 根元は少し暗い
     nt.links.new(sp.outputs["Y"], rp.inputs["Fac"]); nt.links.new(rp.outputs["Color"], b.inputs["Base Color"])
     tb(m, b, "WAVE", 5, 0.4, 3e-4, coord="UV", wdir="X", distort=6)                       # 毛の筋
     M["hair"] = m
@@ -297,9 +297,9 @@ def materials():
     m, b = L.principled("frame", (0.05, 0.02, 0.05), rough=0.2, coat=0.6, coat_rough=0.05); tb(m, b, "NOISE", 1500, 0.1, 2e-5); M["frame"] = m
     m, b = L.principled("lens", (1, 1, 1), rough=0.02); b.inputs["Transmission Weight"].default_value = 1.0; b.inputs["IOR"].default_value = 1.5
     M["lens"] = m
-    m, b, p = fabric("fleece", (0.028, 0.028, 0.032), 0.88, sheen=0.6, weave=2200); M["fleece"] = m
-    m, b, p = fabric("rib_hem", (0.026, 0.026, 0.03), 0.9, sheen=0.6, weave=2200); ribs(m, b, (0, 0, 0), "Z", 260, 0.6, p); M["rib_hem"] = m
-    m, b, p = fabric("rib_cuff", (0.026, 0.026, 0.03), 0.9, sheen=0.6, weave=2200); ribs(m, b, (0, 0, 1.36), "X", 70, 0.6, p); M["rib_cuff"] = m
+    m, b, p = fabric("fleece", (0.022, 0.022, 0.025), 0.88, sheen=0.25, weave=2200); M["fleece"] = m
+    m, b, p = fabric("rib_hem", (0.02, 0.02, 0.023), 0.9, sheen=0.25, weave=2200); ribs(m, b, (0, 0, 0), "Z", 260, 0.6, p); M["rib_hem"] = m
+    m, b, p = fabric("rib_cuff", (0.02, 0.02, 0.023), 0.9, sheen=0.25, weave=2200); ribs(m, b, (0, 0, 1.36), "X", 70, 0.6, p); M["rib_cuff"] = m
     m, b = L.principled("zipper", (0.55, 0.55, 0.57), rough=0.3, metal=1.0); tb(m, b, "WAVE", 200, 0.8, 8e-4, wdir="Z"); M["zipper"] = m
     M["shirt"] = fabric("shirt", (0.50, 0.38, 0.66), 0.65, sheen=0.3, weave=1570)[0]
     M["button"] = L.principled("button", (0.85, 0.82, 0.88), rough=0.25, coat=0.5)[0]
@@ -335,6 +335,8 @@ HEAD = [
     (1.675, 1.675, 1.678, .052, .055, .065, 2.2, 2.2),
 ]
 EYE_X, EYE_Z, EYE_W = 0.034, 1.553, 0.034
+FZ = lambda z: EYE_Z - (EYE_Z - z) * 0.82 if z < EYE_Z else z      # 目より下を詰める(アニメ寄りの短い下顔)
+HEAD = [(FZ(a), FZ(b), FZ(c), *r) if i >= 2 else (a, b, c, *r) for i, (a, b, c, *r) in enumerate(HEAD)]
 
 
 def head_ring(row, n=80):
@@ -374,11 +376,11 @@ def build_head(M):
     for v in bm.verts:                                         # 顔の起伏(鼻・目のくぼみ・頬・唇)
         p = v.co
         if p.y < -0.04:
-            p.y -= 0.0065 * g2(p, 0, 1.527, 0.0055, 0.011)
+            p.y -= 0.0045 * g2(p, 0, FZ(1.527), 0.0055, 0.008)
             for s in (-1, 1):
                 p.y += 0.0028 * g2(p, s * EYE_X, EYE_Z, 0.016, 0.011)
-                p.y -= 0.0018 * g2(p, s * 0.042, 1.518, 0.018, 0.014)
-            p.y -= 0.0012 * g2(p, 0, 1.487, 0.012, 0.004)
+                p.y -= 0.0018 * g2(p, s * 0.042, FZ(1.518), 0.018, 0.014)
+            p.y -= 0.0012 * g2(p, 0, FZ(1.487), 0.012, 0.004)
     for f in bm.faces:
         c = f.calc_center_median()
         f.material_index = 1 if c.z > hairline(c) else 0
@@ -429,7 +431,7 @@ def build_face_lines(T, M):
         line_on(bm, T, cr_, 0.0009, 0.0005, lambda t: 0.3 + 0.7 * math.sin(PI * t), 2)
         br_ = [(s * x, z) for x, z in ((0.014, 1.582), (0.026, 1.5885), (0.040, 1.5895), (0.053, 1.584))]
         line_on(bm, T, br_, 0.0024, 0.0009, lambda t: 0.5 + 0.6 * math.sin(PI * (0.3 + 0.7 * t)), 1)
-    mo = [(-0.0075, 1.4875), (-0.0035, 1.4885), (0, 1.4884), (0.0035, 1.4885), (0.0075, 1.4875)]
+    mo = [(x, FZ(z)) for x, z in ((-0.0075, 1.4875), (-0.0035, 1.4885), (0, 1.4884), (0.0035, 1.4885), (0.0075, 1.4875))]
     line_on(bm, T, mo, 0.0010, 0.0006, lambda t: 0.4 + 0.6 * math.sin(PI * t), 3, off=0.0006)
     return new("face_lines", bm, [M["lash"], M["brow"], M["crease"], M["lip"]], subsurf=1)
 
@@ -470,7 +472,7 @@ def build_glasses(M):
 
 
 # ================= 髪(房をレイヤーで重ねる。根元は頭皮に埋める) =================
-HC = Vector((0, 0.008, 1.585)); HR = (0.093, 0.104, 0.108)
+HC = Vector((0, 0.008, 1.585)); HR = (0.098, 0.110, 0.112)
 
 
 def hair_pt(lat, az, lift=0.0, flare=0.0):
@@ -501,23 +503,28 @@ def strand(bm, lat0, az0, lat1, az1, w, t, lift=0.0, flare=0.0, kick=0.0):
 
 
 def build_hair(M):
+    """参考: 外はねのショート(ウルフ寄り)。土台→後ろ内側→後ろ外側→ふんわりした外層→サイド→もみあげ→サイド前髪→前髪→アホ毛"""
     bm = bmesh.new(); R = random.Random(7); J = lambda a: R.uniform(-a, a)
-    for az in range(-180, 180, 24):                                         # つむじ〜頭頂(土台)
-        strand(bm, 88, az, 35, az + J(6), 0.055, 0.012)
-    for k in range(11):                                                     # 後頭部(内側・長い)
-        az = 180 + (k - 5) * 18 + J(3)
-        strand(bm, 75, az, -68 + J(5), az + J(5), 0.055, 0.012, 0.0, 0.10, 0.01)
-    for k in range(11):                                                     # 後頭部(外側・はねる)
-        az = 172 + (k - 5) * 17 + J(4)
-        strand(bm, 82, az, -50 + J(8), az + J(8), 0.048, 0.010, 0.03, 0.18, 0.03)
+    for az in range(-180, 180, 20):                                         # つむじ〜頭頂(土台)
+        strand(bm, 88, az, 30, az + J(6), 0.07, 0.016)
+    for k in range(13):                                                     # 後頭部(内側)
+        az = 180 + (k - 6) * 15 + J(3)
+        strand(bm, 75, az, -62 + J(5), az + J(5), 0.065, 0.016, 0.0, 0.15, 0.02)
+    for k in range(13):                                                     # 後頭部(外側・毛先がはねる)
+        az = 187 + (k - 6) * 15 + J(4)
+        strand(bm, 80, az, -45 + J(10), az + J(10), 0.055, 0.013, 0.04, 0.25, 0.05)
+    for k in range(18):                                                     # ふんわりした外層(全周・短め)
+        az = -170 + k * 20 + J(6)
+        if abs(az) < 40: continue
+        strand(bm, 85, az * 0.6, -18 + J(10), az + J(8), 0.06, 0.013, 0.05, 0.2, 0.06)
     for s in (-1, 1):
-        for a in (60, 72, 84, 96):                                          # サイド(外へ広がる)
-            strand(bm, 80, s * a, -55 + J(6), s * (a + 5 + J(4)), 0.045, 0.010, 0.01, 0.20, 0.03)
-        strand(bm, 30, s * 60, -85, s * 52, 0.022, 0.008, 0.01, 0.05)          # もみあげ
+        for a in (55, 65, 75, 85, 95, 105):                                 # サイド(外へ広がる)
+            strand(bm, 80, s * a, -55 + J(6), s * (a + 5 + J(4)), 0.055, 0.013, 0.015, 0.25, 0.04)
+        strand(bm, 30, s * 60, -85, s * 52, 0.024, 0.009, 0.01, 0.05)          # もみあげ
         for a, l in ((44, -45), (52, -40)):                                  # サイド前髪(頬にかかる)
-            strand(bm, 82, s * 35, l + J(4), s * (a - 4), 0.035, 0.009, 0.005, 0.05)
-    for az, l in ((0, -26), (-9, -16), (9, -17), (-18, -10), (18, -11), (-27, -14), (27, -13), (-36, -6), (36, -7)):   # 前髪
-        strand(bm, 85, az * 0.3, l + J(3), az * 0.85 + J(3), 0.038, 0.009, 0.0, 0.0, 0.004)
+            strand(bm, 82, s * 35, l + J(4), s * (a - 4), 0.04, 0.010, 0.005, 0.05)
+    for az, l in ((0, -26), (-7, -18), (7, -16), (-14, -11), (14, -13), (-21, -8), (21, -10), (-28, -14), (28, -12), (-35, -6), (35, -8), (-42, -20), (42, -18)):   # 前髪
+        strand(bm, 85, az * 0.3, l + J(3), az * 0.85 + J(3), 0.045, 0.010, 0.0, 0.0, 0.004)
     for s in (-1, 1):                                                       # アホ毛(2本)
         ctrl = [Vector((s * 0.006, -0.012, 1.682)), Vector((s * 0.010, -0.022, 1.722)), Vector((s * 0.028, -0.014, 1.736)), Vector((s * 0.046, 0.0, 1.722))]
         path = L.catmull(ctrl, 14); n = len(path)
@@ -738,7 +745,7 @@ def build_bag(M, T):
     for x, z in ((0.10, 1.31), (0.0, 1.17), (-0.11, 1.04)):
         h, n = ray(T, (x, 0.5, z), (0, -1, 0)); ctrl.append(h + n * 0.006)
     h, n = ray(T, (-0.5, 0.02, 0.99), (1, 0, 0)); ctrl.append(h + n * 0.006); ctrl.append(A[1])
-    path, ups = drape(T, ctrl, 90, 0.0055, keep=4)
+    path, ups = drape(T, ctrl, 90, 0.010, keep=4)
     skin(bm, rings_on(path, ups, L.rounded_rect(0.032, 0.003, 0.001, 2)), 0)                            # 肩ひも(体に沿わせる)
     return new("bag", bm, [M["bag"], M["silver"]])
 
@@ -792,6 +799,7 @@ if __name__ == "__main__":
     outdir, samples, width = L.args(); os.makedirs(outdir, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     objs = build()
+    L.sc().view_settings.exposure = -1.0                 # 白い髪・生成りのパンツが飛ばないように
     reports = [L.topo_report(o) for o in objs]
     for r in reports: print("TOPO", json.dumps(r, ensure_ascii=False))
     L.save(objs, outdir, reports)
