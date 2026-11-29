@@ -1,7 +1,8 @@
 """
-拳銃(写実・手作り・動く)。Meshy版(アセット庫/小道具/銃)と同じ部品名・支点・親子・座標なので、
-gun_kit.py の gun_pose / apply_pose / make_actions(発砲・発砲(弾切れ))がそのまま動く。
-作り方: 真横の輪郭を押し出した角柱 → ブーリアン(排莢口・溝・銃口・用心金の穴) → Bevel(重みで丸みの大きさを変える)+Weighted Normal。
+拳銃(写実・一から手作り・動く)。既存メッシュは参考にしていない。形の根拠は、フルサイズ9mmストライカー式拳銃の公称寸法
+(全長約202mm・高さ約139mm・幅約32mm・スライド幅約25.5mm・グリップ角約22°)と一般的な構造。
+動きの仕様(部品名・支点・親子・座標)は gun_kit.py と同じ → gun_pose / apply_pose / make_actions がそのまま動く。
+写実の共通ルール: 直角の角を作らない(全辺にR)、平らな面にも微細な凹凸(ノイズ/ボロノイ→Bump)、見える細部を省かない。
 座標: 原点=グリップ中心、+Y=銃口、+Z=上、+X=右(排莢口の側)。m。
 実行: blender --background --python scripts/mdl_pistol.py -- out 64 1280
 """
@@ -11,37 +12,51 @@ import mdl_lib as L
 import gun_kit as GK
 from mathutils import Vector, Matrix
 
+TAN_GRIP = math.tan(math.radians(22.0))   # グリップ角(銃身に垂直な線から約22°)
 
-# ---------- 形の道具 ----------
-def prism(name, poly, x0, x1):
-    """y-z平面の多角形(反時計回り)を x0〜x1 に押し出す。蓋は平らな多角形"""
-    bm = bmesh.new()
-    a = [bm.verts.new((x0, y, z)) for y, z in poly]; b = [bm.verts.new((x1, y, z)) for y, z in poly]
-    bm.faces.new(a[::-1]); bm.faces.new(b)
-    n = len(poly)
-    for i in range(n):
-        j = (i + 1) % n; bm.faces.new((a[i], a[j], b[j], b[i]))
+
+# ================= 形の道具 =================
+def new_obj(name, bm):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
     return o
+
+
+def prism(name, poly, x0, x1):
+    """y-z平面の多角形(反時計回り)を x0〜x1 に押し出す"""
+    bm = bmesh.new()
+    a = [bm.verts.new((x0, y, z)) for y, z in poly]; b = [bm.verts.new((x1, y, z)) for y, z in poly]
+    bm.faces.new(a[::-1]); bm.faces.new(b); n = len(poly)
+    for i in range(n):
+        j = (i + 1) % n; bm.faces.new((a[i], a[j], b[j], b[i]))
+    return new_obj(name, bm)
 
 
 def box(name, x, y, z):
     return prism(name, [(y[0], z[0]), (y[1], z[0]), (y[1], z[1]), (y[0], z[1])], x[0], x[1])
 
 
-def cyl_y(name, r, y0, y1, zc, xc=0.0, seg=32):
-    poly = [(r * math.cos(2 * math.pi * k / seg), r * math.sin(2 * math.pi * k / seg)) for k in range(seg)]
+def cyl(name, r, a0, a1, c, axis="Y", seg=32):
+    """axis方向の円柱。c=断面の中心(Y軸: (x,z)、X軸: (y,z))"""
+    P = {"Y": lambda t, u, v: (u, t, v), "X": lambda t, u, v: (t, u, v)}[axis]
+    pts = [(c[0] + r * math.cos(2 * math.pi * k / seg), c[1] + r * math.sin(2 * math.pi * k / seg)) for k in range(seg)]
     bm = bmesh.new()
-    a = [bm.verts.new((xc + u, y0, zc + v)) for u, v in poly]; b = [bm.verts.new((xc + u, y1, zc + v)) for u, v in poly]
+    a = [bm.verts.new(P(a0, u, v)) for u, v in pts]; b = [bm.verts.new(P(a1, u, v)) for u, v in pts]
     bm.faces.new(a); bm.faces.new(b[::-1])
     for i in range(seg):
         j = (i + 1) % seg; bm.faces.new((a[i], b[i], b[j], a[j]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
-    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
-    return o
+    return new_obj(name, bm)
+
+
+def loft_y(name, rings):
+    """y方向に断面リング [(y, [(x,z),...]), ...] を並べる(各リングは同じ点数)。両端は平らな蓋"""
+    bm = bmesh.new(); R = [[bm.verts.new((x, y, z)) for x, z in sec] for y, sec in rings]; n = len(R[0])
+    bm.faces.new(R[0][::-1]); bm.faces.new(R[-1])
+    for i in range(len(R) - 1):
+        a, b = R[i], R[i + 1]
+        for k in range(n): bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]))
+    return new_obj(name, bm)
 
 
 def boolean(o, cutter, op="DIFFERENCE"):
@@ -58,161 +73,269 @@ def join(objs, name):
     return o
 
 
-def finish(o, width, weight=lambda mid, e: 0.3, segs=3):
-    """辺ごとの丸みの重み(width×weight)でBevel → Weighted Normal。なめらか表示"""
+def finish(o, width, weight=lambda m, e: 0.3, wmin=0.12, segs=4):
+    """全部の角にR(重み×width。最小 wmin×width)。直角でガクッと曲がる角を残さない → Weighted Normal"""
     bm = bmesh.new(); bm.from_mesh(o.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
     bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-6)
     lay = bm.edges.layers.float.get("bevel_weight_edge") or bm.edges.layers.float.new("bevel_weight_edge")
     for e in bm.edges:
-        if len(e.link_faces) == 2 and e.link_faces[0].normal.angle(e.link_faces[1].normal, 0) > math.radians(25):
-            e[lay] = max(0.0, min(1.0, weight((e.verts[0].co + e.verts[1].co) / 2, e)))
+        if len(e.link_faces) == 2 and e.link_faces[0].normal.angle(e.link_faces[1].normal, 0) > math.radians(8):
+            e[lay] = max(wmin, min(1.0, weight((e.verts[0].co + e.verts[1].co) / 2, e)))
     bm.to_mesh(o.data); bm.free()
     for p in o.data.polygons: p.use_smooth = True
     bv = o.modifiers.new("bevel", "BEVEL"); bv.width = width; bv.segments = segs; bv.limit_method = "WEIGHT"
-    bv.harden_normals = True; bv.miter_outer = "MITER_ARC"; bv.use_clamp_overlap = True
+    bv.harden_normals = True; bv.miter_outer = "MITER_ARC"; bv.use_clamp_overlap = True; bv.profile = 0.6
     o.modifiers.new("wn", "WEIGHTED_NORMAL").keep_sharp = True
     return o
 
 
-# ---------- 材質 ----------
-def polymer(name, grip_z=None):
-    m, b = L.principled(name, (0.030, 0.031, 0.034), rough=0.68)
-    m.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.25
-    nt = m.node_tree; tc = nt.nodes.new("ShaderNodeTexCoord")
-    vo = nt.nodes.new("ShaderNodeTexVoronoi"); vo.inputs["Scale"].default_value = 1400
-    nt.links.new(tc.outputs["Object"], vo.inputs["Vector"])
-    bp = nt.nodes.new("ShaderNodeBump"); bp.inputs["Distance"].default_value = 0.00004
-    nt.links.new(vo.outputs["Distance"], bp.inputs["Height"]); nt.links.new(bp.outputs["Normal"], b.inputs["Normal"])
-    if grip_z is None:
-        bp.inputs["Strength"].default_value = 0.05
-    else:  # グリップ(z<grip_z)だけ、ざらざら(滑り止め)を強く
+def bake(o):
+    """小部品: 自分のR(Bevel)を適用してから結合する(結合すると結合される側のモディファイアは消えるため)。重みは消す"""
+    bpy.context.view_layer.objects.active = o
+    if o.modifiers.get("bevel"): bpy.ops.object.modifier_apply(modifier="bevel")
+    if o.modifiers.get("wn"): o.modifiers.remove(o.modifiers["wn"])
+    a = o.data.attributes.get("bevel_weight_edge")
+    if a: o.data.attributes.remove(a)
+    for p in o.data.polygons: p.use_smooth = True
+    return o
+
+
+# ================= 材質(微細な凹凸つき) =================
+def _tc(nt):
+    n = nt.nodes.get("_tc")
+    if not n:
+        n = nt.nodes.new("ShaderNodeTexCoord"); n.name = "_tc"
+    return n
+
+
+def micro(m, b, d_fine=0.00002, d_wave=0.00006, scale_fine=2500, scale_wave=90, extra=None):
+    """平らな面の微細な凹凸: 細かい粒(ボロノイ)+ゆるいうねり(ノイズ)を重ねて Bump へ。extra=(高さ, 距離[, 強さ]) を追加"""
+    nt = m.node_tree; tc = _tc(nt)
+    vo = nt.nodes.new("ShaderNodeTexVoronoi"); vo.inputs["Scale"].default_value = scale_fine
+    nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = scale_wave; nz.inputs["Detail"].default_value = 3
+    for t in (vo, nz): nt.links.new(tc.outputs["Object"], t.inputs["Vector"])
+    b1 = nt.nodes.new("ShaderNodeBump"); b1.inputs["Distance"].default_value = d_fine
+    b2 = nt.nodes.new("ShaderNodeBump"); b2.inputs["Distance"].default_value = d_wave
+    nt.links.new(vo.outputs["Distance"], b1.inputs["Height"]); nt.links.new(nz.outputs["Fac"], b2.inputs["Height"])
+    nt.links.new(b1.outputs["Normal"], b2.inputs["Normal"]); last = b2
+    if extra:
+        b3 = nt.nodes.new("ShaderNodeBump"); b3.inputs["Distance"].default_value = extra[1]
+        nt.links.new(extra[0], b3.inputs["Height"]); nt.links.new(last.outputs["Normal"], b3.inputs["Normal"])
+        if len(extra) > 2: nt.links.new(extra[2], b3.inputs["Strength"])
+        last = b3
+    nt.links.new(last.outputs["Normal"], b.inputs["Normal"])
+
+
+def rough_var(m, b, lo, hi, scale=40):
+    nt = m.node_tree; tc = _tc(nt)
+    nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = scale; nz.inputs["Detail"].default_value = 6
+    nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+    mr = nt.nodes.new("ShaderNodeMapRange"); mr.inputs["To Min"].default_value = lo; mr.inputs["To Max"].default_value = hi
+    nt.links.new(nz.outputs["Fac"], mr.inputs["Value"]); nt.links.new(mr.outputs["Result"], b.inputs["Roughness"])
+
+
+def polymer(name, stipple=False):
+    """成形樹脂(黒)。stipple=True: グリップ部(z<0.031)だけ滑り止めの粒"""
+    m, b = L.principled(name, (0.026, 0.027, 0.03), rough=0.62)
+    b.inputs["Specular IOR Level"].default_value = 0.35
+    rough_var(m, b, 0.55, 0.7)
+    extra = None
+    if stipple:
+        nt = m.node_tree; tc = _tc(nt)
+        st = nt.nodes.new("ShaderNodeTexVoronoi"); st.inputs["Scale"].default_value = 900; st.feature = "SMOOTH_F1"
+        nt.links.new(tc.outputs["Object"], st.inputs["Vector"])
         sx = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(tc.outputs["Object"], sx.inputs[0])
-        lt = nt.nodes.new("ShaderNodeMath"); lt.operation = "LESS_THAN"; lt.inputs[1].default_value = grip_z
-        nt.links.new(sx.outputs["Z"], lt.inputs[0])
-        mr = nt.nodes.new("ShaderNodeMapRange"); mr.inputs["To Min"].default_value = 0.05; mr.inputs["To Max"].default_value = 0.25
-        nt.links.new(lt.outputs[0], mr.inputs["Value"]); nt.links.new(mr.outputs["Result"], bp.inputs["Strength"])
-        rr = nt.nodes.new("ShaderNodeMapRange"); rr.inputs["To Min"].default_value = 0.66; rr.inputs["To Max"].default_value = 0.85
-        nt.links.new(lt.outputs[0], rr.inputs["Value"]); nt.links.new(rr.outputs["Result"], b.inputs["Roughness"])
+        mk = nt.nodes.new("ShaderNodeMapRange"); mk.inputs["From Min"].default_value = 0.031; mk.inputs["From Max"].default_value = 0.029
+        nt.links.new(sx.outputs["Z"], mk.inputs["Value"])
+        extra = (st.outputs["Distance"], 0.00018, mk.outputs["Result"])
+    micro(m, b, extra=extra)
     return m
 
 
-def steel(name, color, rough, metal=1.0):
+def steel(name, color, rough, metal=0.9, wear=True, lines=False):
+    """鋼。wear=True: 尖った所(角)だけ明るく(擦れ)。lines=True: 長さ方向の加工目"""
     m, b = L.principled(name, color, rough=rough, metal=metal)
-    L.add_noise(m, b, "Roughness", 260, rough * 0.8, rough * 1.25)
+    nt = m.node_tree; rough_var(m, b, rough * 0.8, rough * 1.25, 60)
+    if wear:
+        geo = nt.nodes.new("ShaderNodeNewGeometry")
+        ramp = nt.nodes.new("ShaderNodeValToRGB"); ramp.color_ramp.elements[0].position = 0.52; ramp.color_ramp.elements[1].position = 0.6
+        nt.links.new(geo.outputs["Pointiness"], ramp.inputs["Fac"])
+        mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"
+        mix.inputs[6].default_value = (*color, 1); mix.inputs[7].default_value = (color[0] * 3.2, color[1] * 3.2, color[2] * 3.1, 1)
+        nt.links.new(ramp.outputs["Color"], mix.inputs["Factor"]); nt.links.new(mix.outputs[2], b.inputs["Base Color"])
+    extra = None
+    if lines:
+        tc = _tc(nt); mp = nt.nodes.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (1.0, 0.02, 1.0)
+        nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+        nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 3000; nz.inputs["Detail"].default_value = 2
+        nt.links.new(mp.outputs["Vector"], nz.inputs["Vector"]); extra = (nz.outputs["Fac"], 0.000012)
+    micro(m, b, d_fine=0.000012, d_wave=0.00003, extra=extra)
     return m
 
 
-# ---------- 部品(銃の座標で作る) ----------
-FRAME = [(0.1637, 0.0579), (-0.0300, 0.0579), (-0.0352, 0.0540), (-0.0352, 0.0480), (-0.0336, 0.0430),
-         (-0.0331, 0.0330), (0.0200, 0.0330), (0.0300, 0.0080), (0.0335, 0.0110), (0.0400, 0.0125), (0.0860, 0.0120), (0.0920, 0.0150),
-         (0.0946, 0.0220), (0.0956, 0.0350), (0.0975, 0.0420), (0.1600, 0.0420), (0.1637, 0.0455)]
-GRIP = [(-0.0336, 0.0300), (-0.0331, 0.0200), (-0.0321, 0.0000), (-0.0318, -0.0300), (-0.0302, -0.0368), (-0.0275, -0.0385),
-        (0.0170, -0.0385), (0.0195, -0.0362), (0.0212, -0.0250), (0.0246, -0.0150), (0.0272, -0.0050), (0.0302, 0.0040),
-        (0.0318, 0.0080), (0.0300, 0.0300)]
-GUARD_HOLE = [(0.0405, 0.0435), (0.0405, 0.0260), (0.0460, 0.0178), (0.0840, 0.0175), (0.0893, 0.0235), (0.0900, 0.0435)]
-SLIDE = [(-0.0275, 0.0579), (0.1598, 0.0579), (0.1620, 0.0601), (0.1620, 0.0770), (0.1590, 0.0800), (-0.0248, 0.0800), (-0.0275, 0.0772)]
-TRIGGER = [(0.0570, 0.0480), (0.0565, 0.0340), (0.0580, 0.0240), (0.0605, 0.0165), (0.0650, 0.0160), (0.0640, 0.0200),
-           (0.0622, 0.0280), (0.0630, 0.0360), (0.0655, 0.0430), (0.0650, 0.0480)]
-MAGBASE = [(-0.0268, -0.0420), (-0.0262, -0.0450), (0.0150, -0.0450), (0.0166, -0.0420), (0.0161, -0.0385), (-0.0258, -0.0385)]
+def paint_white():
+    m, b = L.principled("sight_white", (0.82, 0.82, 0.78), rough=0.45); micro(m, b, d_fine=0.00001)
+    return m
 
 
-# グリップの断面(高さz: 後ろy, 前y, 半幅, 角の丸み)。真横の輪郭はMeshy版に合わせた
-GRIP_RINGS = [(0.0420, -0.0335, 0.0332, 0.0128, 0.0060), (0.0300, -0.0331, 0.0322, 0.0146, 0.0090),
-              (0.0180, -0.0328, 0.0320, 0.0148, 0.0100), (0.0080, -0.0325, 0.0315, 0.0148, 0.0100),
-              (0.0000, -0.0321, 0.0292, 0.0148, 0.0100), (-0.0100, -0.0320, 0.0262, 0.0147, 0.0100),
-              (-0.0200, -0.0319, 0.0230, 0.0146, 0.0098), (-0.0300, -0.0316, 0.0203, 0.0145, 0.0095),
-              (-0.0360, -0.0303, 0.0190, 0.0143, 0.0090), (-0.0381, -0.0285, 0.0178, 0.0140, 0.0080),
-              (-0.0385, -0.0270, 0.0165, 0.0128, 0.0060)]
+# ================= 部品(銃の座標で作る) =================
+def grip_ring(z, n=24):
+    """グリップの水平断面(z一定) [(y, x)]。中心は22°傾いた軸の上。背中側は大きく丸く、前は指の溝つき"""
+    yc = z * TAN_GRIP
+    depth = 0.0500 - 0.0035 * max(0.0, -z) / 0.0385
+    hw = 0.0136 + 0.0014 * min(1.0, max(0.0, (0.034 - z) / 0.012))   # 上端はフレーム幅、下は約30mm
+    rb, rf = 0.0125, 0.0080
+    groove = 0.0010 * (0.5 - 0.5 * math.cos(2 * math.pi * (z + 0.034) / 0.0133)) if -0.034 < z < 0.006 else 0.0
+    yb, yf = yc - depth / 2, yc + depth / 2 - groove
+    per = n // 4; pts = []
+    for cy, cx, r, a0 in ((yf - rf, hw - rf, rf, 0), (yb + rb, hw - rb, rb, 90), (yb + rb, -hw + rb, rb, 180), (yf - rf, -hw + rf, rf, 270)):
+        for j in range(per):
+            a = math.radians(a0 + 90 * (j + 0.5) / per)
+            pts.append((cy + r * math.cos(a), cx + r * math.sin(a)))
+    return pts
+
+
+GRIP_Z = [0.040, 0.034, 0.028, 0.021, 0.014, 0.007, 0.000, -0.007, -0.014, -0.021, -0.028, -0.033, -0.0365, -0.0380, -0.0385]
 
 
 def make_grip():
-    """角丸断面を高さごとに並べたロフト(四角形のみ)+Subdivision。上端はフレームの中に埋める"""
-    bm = bmesh.new(); rings = []
-    for z, yb, yf, hw, r in GRIP_RINGS:
-        sec = L.rounded_rect(yf - yb, 2 * hw, r, per_corner=3)
-        rings.append([bm.verts.new(((v), (yb + yf) / 2 + u, z)) for u, v in sec])
-    m = len(rings[0])
+    bm = bmesh.new(); rings = [[bm.verts.new((x, y, z)) for y, x in grip_ring(z)] for z in GRIP_Z]; m = len(rings[0])
     for i in range(len(rings) - 1):
         a, b = rings[i], rings[i + 1]
         for k in range(m): bm.faces.new((a[k], a[(k + 1) % m], b[(k + 1) % m], b[k]))
     L.cap(bm, rings[0]); L.cap(bm, rings[-1])
-    return L.obj_from_bm("_grip", bm, [], subsurf=2)
+    g = L.obj_from_bm("_grip", bm, [], subsurf=2)
+    bpy.context.view_layer.objects.active = g; bpy.ops.object.modifier_apply(modifier="subd")
+    return g
+
+
+# フレーム(グリップより上): ビーバーテイル→くびれ(親指の付け根)→グリップの中→用心金→ダストカバー
+FRAME = [(0.1637, 0.0579), (-0.0290, 0.0579), (-0.0352, 0.0556), (-0.0362, 0.0515), (-0.0335, 0.0478),
+         (-0.0262, 0.0448), (-0.0190, 0.0418), (-0.0140, 0.0385), (-0.0100, 0.0340), (0.0290, 0.0340),
+         (0.0322, 0.0150), (0.0385, 0.0118), (0.0860, 0.0116), (0.0918, 0.0148), (0.0944, 0.0215),
+         (0.0952, 0.0330), (0.0972, 0.0418), (0.1600, 0.0418), (0.1637, 0.0452)]
+GUARD_HOLE = [(0.0398, 0.0438), (0.0395, 0.0255), (0.0450, 0.0172), (0.0842, 0.0170), (0.0893, 0.0232), (0.0900, 0.0438)]
 
 
 def make_frame():
-    f = prism("frame", FRAME, -0.0128, 0.0128)
+    f = prism("frame", FRAME, -0.0135, 0.0135)
     boolean(f, prism("_hole", GUARD_HOLE, -0.03, 0.03))
-    boolean(f, box("_tslot", (-0.0040, 0.0040), (0.0440, 0.0700), (0.0400, 0.0500)))   # 引き金の通る溝
-    for y in (0.112, 0.124, 0.136):                                                       # ダストカバー下のレール溝
-        boolean(f, box("_rail", (-0.03, 0.03), (y, y + 0.0045), (0.0415, 0.0445)))
-    finish(f, 0.0030, lambda m, e: 0.35 if m.z < 0.0435 else 0.25)
-    g = make_grip()
-    # グリップは別メッシュのまま frame に入れる(1つのオブジェクトに2つの殻)。Subdivisionはグリップだけ → 先に適用して結合
-    bpy.context.view_layer.objects.active = g; bpy.ops.object.modifier_apply(modifier="subd")
-    for p in g.data.polygons: p.use_smooth = True
-    return join([f, g], "frame")
+    boolean(f, box("_tslot", (-0.0042, 0.0042), (0.0440, 0.0705), (0.0400, 0.0500)))         # 引き金の通る溝
+    for y in (0.110, 0.122, 0.134):                                                          # アクセサリーレールの溝
+        boolean(f, box("_rail", (-0.03, 0.03), (y, y + 0.0042), (0.0412, 0.0440)))
+    for s in (-1, 1):                                                                         # レールの段(両側の細い溝)
+        boolean(f, box("_rg", (s * 0.0135 - 0.0010, s * 0.0135 + 0.0010), (0.100, 0.150), (0.0436, 0.0448)))
+        boolean(f, box("_lip", (s * 0.0135 - 0.0010, s * 0.0135 + 0.0010), (-0.025, 0.158), (0.0565, 0.0590)))  # スライドとの合わせ目の段
+    finish(f, 0.0032, lambda m, e: 0.45 if m.z < 0.044 else 0.22, wmin=0.13)
+    o = join([f, make_grip()], "frame")
+    adds = []
+    mr = box("mag_release", (-0.0150, -0.0128), (0.0270, 0.0335), (0.0225, 0.0330)); bake(finish(mr, 0.0010, lambda m, e: 0.8)); adds.append(mr)
+    for s in (-1, 1):
+        tl = box("takedown", (0.0129, 0.0141) if s > 0 else (-0.0141, -0.0129), (0.0585, 0.0725), (0.0470, 0.0505))
+        bake(finish(tl, 0.0005, lambda m, e: 0.9)); adds.append(tl)
+        for y, z in ((0.0556, 0.0466), (0.0790, 0.0505), (-0.0105, 0.0505)):                  # ピンの頭(鋼、材質1)
+            p = cyl("pin", 0.0014, s * 0.0128, s * 0.0139, (y, z), axis="X", seg=20); bake(finish(p, 0.0004, lambda m, e: 0.9))
+            for q in p.data.polygons: q.material_index = 1
+            adds.append(p)
+    return join([o] + adds, "frame")
+
+
+def slide_sec(y):
+    """スライドの断面(x,z)。上の角は大きな面取り、先端(y>0.142)は下側を絞る(ノーズ)"""
+    hw, zb, zt, c = 0.01275, GK.Z_SLIDE, 0.0800, 0.0030
+    t = min(1.0, max(0.0, (y - 0.142) / 0.020)); nb = 0.0005 + 0.0042 * t * t; hw -= 0.0006 * t
+    return [(hw - nb, zb), (hw, zb + nb), (hw, zt - c), (hw - c, zt), (-hw + c, zt), (-hw, zt - c), (-hw, zb + nb), (-hw + nb, zb)][::-1]
 
 
 def make_slide():
-    s = prism("slide", SLIDE, -0.0140, 0.0140)
-    rear = box("_rs", (-0.0068, 0.0068), (-0.0200, -0.0115), (0.0790, 0.0858))
-    front = box("_fs", (-0.0018, 0.0018), (0.1478, 0.1530), (0.0790, 0.0850))
-    boolean(s, rear, "UNION"); boolean(s, front, "UNION")
-    boolean(s, box("_rsn", (-0.0012, 0.0012), (-0.0205, -0.0110), (0.0835, 0.0870)))   # 照門の切り欠き
-    boolean(s, box("_port", (GK.INNER_X, 0.05), GK.PORT_Y, (GK.PORT_Z0, 0.2)))          # 排莢口
-    boolean(s, cyl_y("_bore", GK.BARREL_R + 0.0004, 0.12, 0.2, GK.BARREL_Z))            # 銃口(バレルが見える穴)
-    for k in range(8):  # 後ろのセレーション(溝)
-        y = -0.0235 + k * 0.0026
-        for sx in ((0.0128, 0.03), (-0.03, -0.0128)):
-            boolean(s, box("_ser", sx, (y, y + 0.0011), (0.0605, 0.0775)))
-    return finish(s, 0.0034, lambda m, e: 0.9 if m.z > 0.079 and abs(m.x) > 0.012 else 0.22)
+    ys = [-0.0275, -0.0265, 0.0, 0.060, 0.120, 0.142, 0.148, 0.153, 0.157, 0.1605, 0.1620]
+    s = loft_y("slide", [(y, slide_sec(y)) for y in ys])
+    boolean(s, box("_rs", (-0.0062, 0.0062), (-0.0205, -0.0118), (0.0790, 0.0858)), "UNION")   # 照門
+    boolean(s, box("_rsn", (-0.0013, 0.0013), (-0.0215, -0.0110), (0.0832, 0.0870)))           # U字の切り欠き
+    boolean(s, box("_fs", (-0.0016, 0.0016), (0.1478, 0.1528), (0.0790, 0.0846)), "UNION")    # 照星
+    boolean(s, box("_port", (GK.INNER_X, 0.05), GK.PORT_Y, (GK.PORT_Z0, 0.2)))               # 排莢口
+    boolean(s, cyl("_bore", GK.BARREL_R + 0.0004, 0.12, 0.2, (0.0, GK.BARREL_Z)))            # 銃口
+    boolean(s, box("_rear", (-0.0092, 0.0092), (-0.0290, -0.0271), (0.0615, 0.0760)))        # 後端のプレート(浅い段)
+    for k in range(8):                                                                         # 後ろのセレーション
+        y = -0.0238 + k * 0.0027
+        for sx in ((0.0122, 0.03), (-0.03, -0.0122)):
+            boolean(s, box("_ser", sx, (y, y + 0.0012), (0.0610, 0.0772)))
+    for k in range(6):                                                                         # 前のセレーション
+        y = 0.1180 + k * 0.0027
+        for sx in ((0.0122, 0.03), (-0.03, -0.0122)):
+            boolean(s, box("_fser", sx, (y, y + 0.0012), (0.0640, 0.0772)))
+    boolean(s, box("_ext", (0.0120, 0.0134), (0.0395, 0.0625), (0.0655, 0.0712)), "UNION")    # エキストラクター(右)
+    boolean(s, box("_extg", (0.0128, 0.03), (0.0392, 0.0628), (0.0652, 0.0655)))             # その周りの溝
+    finish(s, 0.0030, lambda m, e: 0.85 if m.z > 0.0785 and abs(m.x) > 0.009 else 0.2, wmin=0.12)
+    dots = []                                                                                  # 照準の白い点(材質1)
+    for x, y, z, r in ((-0.0036, -0.0206, 0.0836, 0.0008), (0.0036, -0.0206, 0.0836, 0.0008), (0.0, 0.1476, 0.0828, 0.0009)):
+        d = bake(finish(cyl("dot", r, y - 0.0002, y + 0.0003, (x, z), axis="Y", seg=16), 0.0001, lambda m, e: 1.0))
+        for q in d.data.polygons: q.material_index = 1
+        dots.append(d)
+    return join([s] + dots, "slide")
 
 
 def make_barrel():
     zc, r = GK.BARREL_Z, GK.BARREL_R; yh = GK.BARREL_Y0 + GK.HOOD_LEN
     hood = box("barrel", (-0.0070, 0.0070), (GK.BARREL_Y0, yh), (zc - 0.0055, zc + 0.0108))
-    boolean(hood, cyl_y("_tube", r, yh - 0.004, GK.Y_MUZZLE, zc), "UNION")
-    boolean(hood, cyl_y("_bore", r * 0.55, GK.Y_MUZZLE - 0.012, GK.Y_MUZZLE + 0.01, zc, seg=24))
-    boolean(hood, cyl_y("_ch", 0.0042, GK.BARREL_Y0 - 0.01, GK.BARREL_Y0 + 0.004, zc, seg=24))  # 薬室の口(後ろ)
-    return finish(hood, 0.0012, lambda m, e: 0.6)
+    boolean(hood, cyl("_tube", r, yh - 0.004, GK.Y_MUZZLE, (0.0, zc)), "UNION")
+    boolean(hood, cyl("_bore", r * 0.55, GK.Y_MUZZLE - 0.014, GK.Y_MUZZLE + 0.01, (0.0, zc), seg=24))
+    boolean(hood, cyl("_ch", 0.0050, GK.BARREL_Y0 - 0.01, GK.BARREL_Y0 + 0.005, (0.0, zc), seg=24))   # 薬室の口
+    boolean(hood, box("_lug", (-0.0068, 0.0068), (GK.BARREL_Y0 + 0.030, GK.BARREL_Y0 + 0.040), (zc - 0.0072, zc - 0.0050)), "UNION")
+    return finish(hood, 0.0010, lambda m, e: 0.6, wmin=0.4)
+
+
+TRIGGER = [(0.0570, 0.0480), (0.0566, 0.0350), (0.0579, 0.0250), (0.0603, 0.0168), (0.0646, 0.0158), (0.0642, 0.0198),
+           (0.0624, 0.0275), (0.0631, 0.0360), (0.0655, 0.0430), (0.0650, 0.0480)]
+SAFETY = [(0.0622, 0.0218), (0.0638, 0.0214), (0.0645, 0.0300), (0.0630, 0.0345)]
 
 
 def make_trigger():
-    return finish(prism("trigger", TRIGGER, -0.0033, 0.0033), 0.0012, lambda m, e: 0.8)
+    t = prism("trigger", TRIGGER, -0.0033, 0.0033)
+    boolean(t, prism("_sg", [(0.0618, 0.0205), (0.0660, 0.0205), (0.0660, 0.0350), (0.0618, 0.0350)], -0.0010, 0.0010))   # 安全レバーの溝
+    finish(t, 0.0012, lambda m, e: 0.8)
+    sf = bake(finish(prism("safety", SAFETY, -0.0008, 0.0008), 0.0004, lambda m, e: 0.9))
+    return join([t, sf], "trigger")
 
 
 def make_slide_stop():
-    return finish(box("slide_stop", (-0.0176, -0.0127), (0.0215, 0.0490), (0.0435, 0.0575)), 0.0016, lambda m, e: 0.6)
+    poly = [(0.0215, 0.0440), (0.0490, 0.0440), (0.0490, 0.0560), (0.0300, 0.0575), (0.0215, 0.0520)]
+    s = prism("slide_stop", poly, -0.0172, -0.0127)
+    for k in range(3):   # 指をかける刻み
+        boolean(s, box("_ss", (-0.02, -0.0168), (0.0232 + k * 0.0022, 0.0242 + k * 0.0022), (0.0450, 0.0560)))
+    return finish(s, 0.0010, lambda m, e: 0.6)
 
 
 def make_magbase():
-    return finish(prism("magazine_base", MAGBASE, -0.0150, 0.0150), 0.0030, lambda m, e: 0.7)
+    zt, zb = -0.0385, -0.0452
+    yb, yf = zt * TAN_GRIP - 0.0245, zt * TAN_GRIP + 0.0235
+    poly = [(yb - 0.0008, zb + 0.0030), (yb + 0.0010, zb), (yf + 0.0008, zb), (yf + 0.0022, zb + 0.0035), (yf + 0.0004, zt), (yb + 0.0006, zt)]
+    return finish(prism("magazine_base", poly, -0.0152, 0.0152), 0.0030, lambda m_, e: 0.7)
 
 
 def build():
-    poly_f = polymer("polymer_frame", grip_z=0.031); poly = polymer("polymer")
-    sl = steel("slide_nitride", (0.045, 0.047, 0.052), 0.34, 0.8)
-    br = steel("barrel_steel", (0.17, 0.17, 0.175), 0.26)
+    poly_f = polymer("polymer_frame", stipple=True); poly = polymer("polymer")
+    sl = steel("slide_nitride", (0.040, 0.042, 0.047), 0.36, 0.85)
+    br = steel("barrel_steel", (0.20, 0.20, 0.205), 0.28, 1.0, lines=True)
+    pin = steel("pin_steel", (0.10, 0.10, 0.105), 0.35, 1.0, wear=False)
     dark = L.principled("bore_dark", (0.01, 0.01, 0.01), rough=0.7)[0]
+    white = paint_white()
     parts = {"frame": make_frame(), "slide": make_slide(), "barrel": make_barrel(), "trigger": make_trigger(),
              "slide_stop": make_slide_stop(), "magazine_base": make_magbase()}
-    mats = {"frame": [poly_f], "slide": [sl], "barrel": [br, dark], "trigger": [poly], "slide_stop": [sl], "magazine_base": [poly]}
+    mats = {"frame": [poly_f, pin], "slide": [sl, white], "barrel": [br, dark], "trigger": [poly],
+            "slide_stop": [sl], "magazine_base": [poly]}
     for nm, o in parts.items():
         o.data.materials.clear()
         for m in mats[nm]: o.data.materials.append(m)
-    # 銃口の穴の中だけ暗く
-    for p in parts["barrel"].data.polygons:
+    for p in parts["barrel"].data.polygons:   # 銃口の穴の中だけ暗く
         c = p.center
-        if c.y > GK.Y_MUZZLE - 0.0125 and math.hypot(c.x, c.z - GK.BARREL_Z) < GK.BARREL_R * 0.56 and c.y < GK.Y_MUZZLE - 1e-4:
+        if c.y > GK.Y_MUZZLE - 0.0145 and math.hypot(c.x, c.z - GK.BARREL_Z) < GK.BARREL_R * 0.56 and c.y < GK.Y_MUZZLE - 1e-4:
             p.material_index = 1
-    # 原点=支点、親子(gun_kit.build_blend と同じ)
     root = bpy.data.objects.new("gun_root", None); bpy.context.scene.collection.objects.link(root)
     obs = {"gun_root": root}
-    for nm in GK.PART_NAMES:
-        o = parts[nm]; pv = Vector(GK.PIVOT[nm])
-        o.data.transform(Matrix.Translation(-pv)); o.location = pv
-        obs[nm] = o
+    for nm in GK.PART_NAMES:                  # 原点=支点、親子(gun_kit.build_blend と同じ)
+        o = parts[nm]; pv = Vector(GK.PIVOT[nm]); o.data.transform(Matrix.Translation(-pv)); o.location = pv; obs[nm] = o
     for nm in GK.PART_NAMES:
         o = obs[nm]; par = GK.PARENT[nm]
         o.parent = obs[par] if par else root; o.matrix_parent_inverse.identity()
@@ -232,7 +355,7 @@ if __name__ == "__main__":
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(f"{outdir}/model.blend"))
     GK.export_glb(bpy, os.path.abspath(f"{outdir}/model.glb"))
     with open(f"{outdir}/topo.json", "w", encoding="utf-8") as f: json.dump(reports, f, ensure_ascii=False, indent=1)
-    for o in objs:  # 確認描画はアニメーションを外して静止
+    for o in objs:
         if o.animation_data:
             for t in list(o.animation_data.nla_tracks): o.animation_data.nla_tracks.remove(t)
     GK.apply_pose(obs, GK.gun_pose(None, 0, 6, 0.0))
