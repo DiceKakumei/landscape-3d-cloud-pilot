@@ -195,6 +195,7 @@ def camera(shots, lens=50):
 def area(loc, energy, size, color=(1, 1, 1), target=(0, 0, 0)):
     d = bpy.data.lights.new("a", "AREA"); d.energy = energy; d.size = size; d.color = color
     o = bpy.data.objects.new("a", d); sc().collection.objects.link(o); o.location = loc
+    o.visible_camera = False  # 面光源そのものをカメラに写さない(文字盤の前に四角が出ていた)
     t = o.constraints.new("TRACK_TO"); t.target = empty("lt", target); t.track_axis = "TRACK_NEGATIVE_Z"
     return o
 
