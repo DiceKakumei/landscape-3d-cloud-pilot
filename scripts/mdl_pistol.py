@@ -33,6 +33,16 @@ def prism(name, poly, x0, x1):
     return new_obj(name, bm)
 
 
+def prism_z(name, poly_xy, z0, z1):
+    """x-y平面の多角形を z0〜z1 に押し出す(上から見た形で削る用)"""
+    bm = bmesh.new()
+    a = [bm.verts.new((x, y, z0)) for x, y in poly_xy]; b = [bm.verts.new((x, y, z1)) for x, y in poly_xy]
+    bm.faces.new(a[::-1]); bm.faces.new(b); n = len(poly_xy)
+    for i in range(n):
+        j = (i + 1) % n; bm.faces.new((a[i], a[j], b[j], b[i]))
+    return new_obj(name, bm)
+
+
 def box(name, x, y, z):
     return prism(name, [(y[0], z[0]), (y[1], z[0]), (y[1], z[1]), (y[0], z[1])], x[0], x[1])
 
@@ -257,7 +267,12 @@ def make_frame():
         boolean(f, box("_rail", (-0.03, 0.03), (y, y + 0.0042), (0.0405, 0.0440)))
     for s_ in (-1, 1):
         boolean(f, box("_lip", (s_ * 0.0135 - 0.0010, s_ * 0.0135 + 0.0010), (-0.025, 0.1585), (0.0566, 0.0590)))  # スライドとの合わせ目の段
-    finish(f, 0.0040, lambda m, e: 0.08 if (m.z < 0.0365 and m.y < 0.031) else (0.9 if m.y > 0.162 else 0.5), wmin=0.1)
+    # ビーバーテイル: 後ろへ行くほど細く(上から見て台形)。先端は下の finish で大きく丸める
+    for sx in (1, -1):
+        k = 0.004 / 0.0122
+        poly = [(sx * 0.0135, -0.0240), (sx * 0.04, -0.0240), (sx * 0.04, -0.06), (sx * (0.0135 - k * 0.036), -0.06)]
+        boolean(f, prism_z("_bt", poly if sx > 0 else poly[::-1], 0.030, 0.0600))
+    finish(f, 0.0040, lambda m, e: 0.08 if (m.z < 0.0365 and m.y < 0.031) else (0.9 if (m.y > 0.162 or m.y < -0.026) else 0.5), wmin=0.3)
     o = join([f, make_guard()], "frame")
     o = join([o, make_grip()], "frame")
     adds = []
