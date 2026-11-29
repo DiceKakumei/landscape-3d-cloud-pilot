@@ -49,6 +49,16 @@ def cyl(name, r, a0, a1, c, axis="Y", seg=32):
     return new_obj(name, bm)
 
 
+def rsec(hw, zb, zt, rt, rb, per=5, xoff=0.0):
+    """角丸の断面(x,z)。上の角の半径 rt、下の角の半径 rb。各角 per 点(円弧)"""
+    pts = []
+    for cx, cz, r, a0 in ((hw - rt, zt - rt, rt, 0), (-hw + rt, zt - rt, rt, 90), (-hw + rb, zb + rb, rb, 180), (hw - rb, zb + rb, rb, 270)):
+        for j in range(per):
+            a = math.radians(a0 + 90 * j / (per - 1))
+            pts.append((xoff + cx + r * math.cos(a), cz + r * math.sin(a)))
+    return pts
+
+
 def loft_y(name, rings):
     """y方向に断面リング [(y, [(x,z),...]), ...] を並べる(各リングは同じ点数)。両端は平らな蓋"""
     bm = bmesh.new(); R = [[bm.verts.new((x, y, z)) for x, z in sec] for y, sec in rings]; n = len(R[0])
@@ -73,19 +83,19 @@ def join(objs, name):
     return o
 
 
-def finish(o, width, weight=lambda m, e: 0.3, wmin=0.12, segs=4):
+def finish(o, width, weight=lambda m, e: 0.3, wmin=0.12, segs=6):
     """全部の角にR(重み×width。最小 wmin×width)。直角でガクッと曲がる角を残さない → Weighted Normal"""
     bm = bmesh.new(); bm.from_mesh(o.data)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
     bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-6)
     lay = bm.edges.layers.float.get("bevel_weight_edge") or bm.edges.layers.float.new("bevel_weight_edge")
     for e in bm.edges:
-        if len(e.link_faces) == 2 and e.link_faces[0].normal.angle(e.link_faces[1].normal, 0) > math.radians(8):
+        if len(e.link_faces) == 2 and e.link_faces[0].normal.angle(e.link_faces[1].normal, 0) > math.radians(30):
             e[lay] = max(wmin, min(1.0, weight((e.verts[0].co + e.verts[1].co) / 2, e)))
     bm.to_mesh(o.data); bm.free()
     for p in o.data.polygons: p.use_smooth = True
     bv = o.modifiers.new("bevel", "BEVEL"); bv.width = width; bv.segments = segs; bv.limit_method = "WEIGHT"
-    bv.harden_normals = True; bv.miter_outer = "MITER_ARC"; bv.use_clamp_overlap = True; bv.profile = 0.6
+    bv.harden_normals = True; bv.miter_outer = "MITER_ARC"; bv.use_clamp_overlap = True; bv.profile = 0.5
     o.modifiers.new("wn", "WEIGHTED_NORMAL").keep_sharp = True
     return o
 
@@ -214,25 +224,42 @@ def make_grip():
     return g
 
 
-# フレーム(グリップより上): ビーバーテイル→くびれ(親指の付け根)→グリップの中→用心金→ダストカバー
-FRAME = [(0.1637, 0.0579), (-0.0290, 0.0579), (-0.0352, 0.0556), (-0.0362, 0.0515), (-0.0335, 0.0478),
+# フレーム(グリップより上・用心金より後ろ): ビーバーテイル→くびれ(親指の付け根)→グリップの中→引き金の上
+FRAME = [(0.1000, 0.0579), (-0.0290, 0.0579), (-0.0352, 0.0556), (-0.0362, 0.0515), (-0.0335, 0.0478),
          (-0.0262, 0.0448), (-0.0190, 0.0418), (-0.0140, 0.0385), (-0.0100, 0.0340), (0.0290, 0.0340),
-         (0.0322, 0.0150), (0.0385, 0.0118), (0.0860, 0.0116), (0.0918, 0.0148), (0.0944, 0.0215),
-         (0.0952, 0.0330), (0.0972, 0.0418), (0.1600, 0.0418), (0.1637, 0.0452)]
-GUARD_HOLE = [(0.0398, 0.0438), (0.0395, 0.0255), (0.0450, 0.0172), (0.0842, 0.0170), (0.0893, 0.0232), (0.0900, 0.0438)]
+         (0.0345, 0.0425), (0.1000, 0.0425)]
+GUARD = [(0.0960, 0.0440), (0.0955, 0.0300), (0.0938, 0.0200), (0.0895, 0.0140), (0.0820, 0.0128),
+         (0.0480, 0.0128), (0.0400, 0.0152), (0.0345, 0.0215), (0.0315, 0.0290)]
+
+
+def dust_sec(y):
+    """ダストカバーの断面: 下の角はR5〜7mm、先端はスライドのノーズと同じに絞る"""
+    t = min(1.0, max(0.0, (y - 0.140) / 0.0237)); tt = t * t
+    return rsec(0.0135 - 0.0013 * tt, 0.0418 + 0.0030 * tt, GK.Z_SLIDE, 0.0008, 0.0050 + 0.0025 * tt)
+
+
+def make_guard():
+    """用心金: 角丸断面(厚さ5.5mm×幅19mm)を道に沿わせる。端はフレーム・グリップの中に埋める"""
+    bm = bmesh.new()
+    path = L.catmull([(0.0, y, z) for y, z in GUARD], 34)
+    L.sweep(bm, path, L.rounded_rect(0.0056, 0.0190, 0.0026, per_corner=3), up=(1, 0, 0))
+    g = L.obj_from_bm("_guard", bm, [], subsurf=2)
+    bpy.context.view_layer.objects.active = g; bpy.ops.object.modifier_apply(modifier="subd")
+    return g
 
 
 def make_frame():
     f = prism("frame", FRAME, -0.0135, 0.0135)
-    boolean(f, prism("_hole", GUARD_HOLE, -0.03, 0.03))
-    boolean(f, box("_tslot", (-0.0042, 0.0042), (0.0440, 0.0705), (0.0400, 0.0500)))         # 引き金の通る溝
+    ys = [0.0950, 0.120, 0.140, 0.147, 0.153, 0.158, 0.1615, 0.1637]
+    boolean(f, loft_y("_dust", [(y, dust_sec(y)) for y in ys]), "UNION")
+    boolean(f, box("_tslot", (-0.0042, 0.0042), (0.0440, 0.0705), (0.0380, 0.0500)))         # 引き金の通る溝
     for y in (0.110, 0.122, 0.134):                                                          # アクセサリーレールの溝
-        boolean(f, box("_rail", (-0.03, 0.03), (y, y + 0.0042), (0.0412, 0.0440)))
-    for s in (-1, 1):                                                                         # レールの段(両側の細い溝)
-        boolean(f, box("_rg", (s * 0.0135 - 0.0010, s * 0.0135 + 0.0010), (0.100, 0.150), (0.0436, 0.0448)))
-        boolean(f, box("_lip", (s * 0.0135 - 0.0010, s * 0.0135 + 0.0010), (-0.025, 0.158), (0.0565, 0.0590)))  # スライドとの合わせ目の段
-    finish(f, 0.0045, lambda m, e: (0.08 if (m.z < 0.0365 and m.y < 0.031) else 0.5) if m.z < 0.044 else 0.22, wmin=0.08)  # グリップとの境はRを最小に(なめらかにつなぐ)
-    o = join([f, make_grip()], "frame")
+        boolean(f, box("_rail", (-0.03, 0.03), (y, y + 0.0042), (0.0405, 0.0440)))
+    for s_ in (-1, 1):
+        boolean(f, box("_lip", (s_ * 0.0135 - 0.0010, s_ * 0.0135 + 0.0010), (-0.025, 0.1585), (0.0566, 0.0590)))  # スライドとの合わせ目の段
+    finish(f, 0.0040, lambda m, e: 0.08 if (m.z < 0.0365 and m.y < 0.031) else (0.9 if m.y > 0.162 else 0.5), wmin=0.1)
+    o = join([f, make_guard()], "frame")
+    o = join([o, make_grip()], "frame")
     adds = []
     mr = box("mag_release", (-0.0150, -0.0128), (0.0270, 0.0335), (0.0225, 0.0330)); bake(finish(mr, 0.0010, lambda m, e: 0.8)); adds.append(mr)
     for s in (-1, 1):
@@ -246,14 +273,13 @@ def make_frame():
 
 
 def slide_sec(y):
-    """スライドの断面(x,z)。上の角は大きな面取り、先端(y>0.142)は下側を絞る(ノーズ)"""
-    hw, zb, zt, c = 0.01275, GK.Z_SLIDE, 0.0800, 0.0030
-    t = min(1.0, max(0.0, (y - 0.142) / 0.020)); nb = 0.0005 + 0.0042 * t * t; hw -= 0.0006 * t
-    return [(hw - nb, zb), (hw, zb + nb), (hw, zt - c), (hw - c, zt), (-hw + c, zt), (-hw, zt - c), (-hw, zb + nb), (-hw + nb, zb)][::-1]
+    """スライドの断面(x,z)。上の角はR3.5mm、先端(y>0.140)は下の角のRを大きく・幅を絞る(ノーズ)"""
+    t = min(1.0, max(0.0, (y - 0.140) / 0.022)); tt = t * t
+    return rsec(0.01275 - 0.0007 * tt, GK.Z_SLIDE, 0.0800 - 0.0004 * tt, 0.0035 + 0.0008 * tt, 0.0008 + 0.0042 * tt)
 
 
 def make_slide():
-    ys = [-0.0275, -0.0265, 0.0, 0.060, 0.120, 0.142, 0.148, 0.153, 0.157, 0.1605, 0.1620]
+    ys = [-0.0275, -0.0268, 0.0, 0.060, 0.120, 0.140, 0.146, 0.151, 0.155, 0.158, 0.1605, 0.1620]
     s = loft_y("slide", [(y, slide_sec(y)) for y in ys])
     boolean(s, box("_rs", (-0.0062, 0.0062), (-0.0205, -0.0118), (0.0790, 0.0858)), "UNION")   # 照門
     boolean(s, box("_rsn", (-0.0013, 0.0013), (-0.0215, -0.0110), (0.0832, 0.0870)))           # U字の切り欠き
@@ -271,7 +297,7 @@ def make_slide():
             boolean(s, box("_fser", sx, (y, y + 0.0012), (0.0640, 0.0772)))
     boolean(s, box("_ext", (0.0120, 0.0134), (0.0395, 0.0625), (0.0655, 0.0712)), "UNION")    # エキストラクター(右)
     boolean(s, box("_extg", (0.0128, 0.03), (0.0392, 0.0628), (0.0652, 0.0655)))             # その周りの溝
-    finish(s, 0.0030, lambda m, e: 0.85 if m.z > 0.0785 and abs(m.x) > 0.009 else 0.2, wmin=0.12)
+    finish(s, 0.0022, lambda m, e: 1.0 if (m.y > 0.1600 or m.y < -0.0266) else 0.35, wmin=0.2)   # 前後の面の縁は大きく丸める
     dots = []                                                                                  # 照準の白い点(材質1)
     for x, y, z, r in ((-0.0036, -0.0206, 0.0836, 0.0008), (0.0036, -0.0206, 0.0836, 0.0008), (0.0, 0.1476, 0.0828, 0.0009)):
         d = bake(finish(cyl("dot", r, y - 0.0002, y + 0.0003, (x, z), axis="Y", seg=16), 0.0001, lambda m, e: 1.0))
