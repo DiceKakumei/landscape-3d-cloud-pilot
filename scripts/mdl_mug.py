@@ -70,4 +70,4 @@ def build():
 
 
 if __name__ == "__main__":
-    L.run(build, views=[("hero", (0.55, -0.80, 0.42)), ("side", (0.98, -0.12, 0.10))])
+    L.run(build, views=[("hero", (0.55, -0.80, 0.42)), ("side", (0.80, -0.58, 0.12))])

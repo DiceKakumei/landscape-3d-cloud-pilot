@@ -211,12 +211,12 @@ def studio(objs, hdri="assets/studio.hdr"):
     nt = w.node_tree; bg = nt.nodes["Background"]
     if os.path.exists(hdri):
         env = nt.nodes.new("ShaderNodeTexEnvironment"); env.image = bpy.data.images.load(os.path.abspath(hdri))
-        nt.links.new(env.outputs["Color"], bg.inputs["Color"]); bg.inputs["Strength"].default_value = 0.6
+        nt.links.new(env.outputs["Color"], bg.inputs["Color"]); bg.inputs["Strength"].default_value = 0.35
     else:
         bg.inputs["Color"].default_value = (0.6, 0.6, 0.62, 1); bg.inputs["Strength"].default_value = 0.5
     c = (lo + hi) / 2
     for name, loc, energy, s in (("key", (-1.2, -1.4, 1.6), 60, 1.2), ("rim", (1.4, 1.2, 1.2), 35, 0.8)):
-        L = bpy.data.lights.new(name, "AREA"); L.energy = energy * size ** 2 / 0.01; L.size = size * s * 2
+        L = bpy.data.lights.new(name, "AREA"); L.energy = energy * size ** 2 / 0.06; L.size = size * s * 2
         lo_ = bpy.data.objects.new(name, L); sc().collection.objects.link(lo_)
         lo_.location = c + Vector(loc) * size * 2.5
         lo_.rotation_euler = (c - lo_.location).to_track_quat("-Z", "Y").to_euler()

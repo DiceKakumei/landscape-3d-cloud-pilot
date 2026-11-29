@@ -38,6 +38,8 @@ jobs:
             echo "failed: $u"; rm -rf blender.tar.xz blender-5.0.1-linux-x64
           done
           mv blender-5.0.1-linux-x64 blender
+      - name: EGL for Workbench (headless)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libegl-mesa0 libgl1-mesa-dri libgles2
       - name: Live
         env:
           GH_TOKEN: ${{ github.token }}
