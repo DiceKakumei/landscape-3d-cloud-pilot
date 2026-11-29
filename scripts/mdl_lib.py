@@ -237,17 +237,19 @@ def aim_lights(c, face):
 SIX = [("v_right", (1, 0, 0)), ("v_left", (-1, 0, 0)), ("v_front", (0, 1, 0)), ("v_back", (0, -1, 0)), ("v_top", (0, 0, 1)), ("v_bottom", (0, 0, -1))]
 
 
-def render_six(objs, outdir, samples, width):
-    """上下前後左右の6方向(写実・Cycles)。下から撮るときは台を消す"""
+def render_six(objs, outdir, samples, width, flip=False, aspect=9 / 16, dist=4.0):
+    """上下前後左右の6方向(写実・Cycles)。下から撮るときは台を消す。
+    flip=True: 正面が-Y(人体など)。名前は物から見た向き(v_front=顔の側、v_right=キャラの右手の側)。aspect=高さ/幅、dist=大きさの何倍離れるか"""
     s = sc(); lo, hi = studio(objs); c = (lo + hi) / 2; size = max(hi - lo)
     s.render.engine = "CYCLES"; s.cycles.samples = samples; s.cycles.use_denoising = True; s.view_settings.view_transform = "Standard"
     for name, d in SIX:
+        if flip: d = (-d[0], -d[1], d[2])
         s.objects["backdrop"].hide_render = d[2] != 0
         aim_lights(c, d)
-        cam = camera(name, c + Vector(d) * size * 4.0, c, lens=85)
-        if d == (0, 0, 1): cam.rotation_euler = (0, 0, PI / 2)
-        if d == (0, 0, -1): cam.rotation_euler = (PI, 0, PI / 2)
-        shoot(cam, f"{outdir}/{name}.png", (width, int(width * 9 / 16)))
+        cam = camera(name, c + Vector(d) * size * dist, c, lens=85)
+        if d == (0, 0, 1): cam.rotation_euler = (0, 0, 0 if flip else PI / 2)
+        if d == (0, 0, -1): cam.rotation_euler = (PI, 0, 0 if flip else PI / 2)
+        shoot(cam, f"{outdir}/{name}.png", (width, int(width * aspect)))
     for o in list(s.objects):
         if o.name in ("backdrop", "key", "fill", "rim") or o.name in [n for n, _ in SIX]:
             bpy.data.objects.remove(o)
