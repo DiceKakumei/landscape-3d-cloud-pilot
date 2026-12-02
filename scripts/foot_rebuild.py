@@ -183,6 +183,7 @@ for o in bpy.data.objects:
             rb.append((o.name, m.name, m.is_bound))
 info["rebound"] = rb
 bm2 = bmesh.new(); bm2.from_mesh(body.data)
+info["open_edge_pos"] = [[round(c, 3) for c in ((e.verts[0].co + e.verts[1].co) / 2)] for e in bm2.edges if e.is_boundary][:40]
 info["non_quad"] = sum(len(f.verts) != 4 for f in bm2.faces); info["open_edges"] = sum(e.is_boundary for e in bm2.edges); info["nonmanifold"] = sum(len(e.link_faces) > 2 for e in bm2.edges); bm2.free()
 json.dump(info, open("out/foot_rebuild.json", "w"), ensure_ascii=False, indent=1)
 NEWFOOT = True
