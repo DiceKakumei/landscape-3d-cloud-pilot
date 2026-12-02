@@ -8,7 +8,24 @@ def lin(c): return tuple(((v / 255 + 0.055) / 1.055) ** 2.4 if v / 255 > 0.04045
 for n in ("BD_body", "OL_BD_body"):
     for m in bpy.data.objects[n].modifiers:
         if m.type == "DISPLACE" and m.name.startswith("under_"): m.show_render = m.show_viewport = False     # 服の下へ引っ込める補正を切る
-mix = bpy.data.materials["T_body"].node_tree.nodes["Mix"]; mix.inputs[7].default_value = lin((94, 94, 98))       # 下着の灰色を戻す
+nt = bpy.data.materials["T_body"].node_tree; N = nt.nodes; LK = nt.links
+em = N["Emission"]; src = em.inputs["Color"].links[0].from_socket
+def M(op, a=None, b=None, clamp=False):
+    n = N.new("ShaderNodeMath"); n.operation = op; n.use_clamp = clamp
+    for i, v in enumerate((a, b)):
+        if v is None: continue
+        if isinstance(v, (int, float)): n.inputs[i].default_value = v
+        else: LK.new(v, n.inputs[i])
+    return n.outputs[0]
+g = N.new("ShaderNodeNewGeometry"); sp = N.new("ShaderNodeSeparateXYZ"); LK.new(g.outputs["Position"], sp.inputs[0])
+ax = M("ABSOLUTE", sp.outputs[0]); z = sp.outputs[2]
+def band(v, lo, hi): return M("MULTIPLY", M("GREATER_THAN", v, lo), M("LESS_THAN", v, hi))
+bra = M("MULTIPLY", band(z, 1.26, 1.40), M("LESS_THAN", ax, 0.112))
+strap = M("MULTIPLY", band(z, 1.39, 1.46), band(ax, 0.045, 0.085))
+shorts = M("MULTIPLY", band(z, 0.86, 1.05), M("LESS_THAN", ax, 0.2))
+mask = M("MAXIMUM", M("MAXIMUM", bra, strap), shorts)
+mx = N.new("ShaderNodeMix"); mx.data_type = "RGBA"; LK.new(mask, mx.inputs[0]); LK.new(src, mx.inputs[6]); mx.inputs[7].default_value = lin((94, 94, 98))
+LK.new(mx.outputs[2], em.inputs["Color"])
 SHOW = ("BD_body", "OL_BD_body", "BD_footnail", "BD_crease", "BD_soft", "BD_nail", "BD_nail_line", "EAR", "OL_jaw")
 for o in bpy.data.objects:
     if o.type not in ("MESH", "CURVE"): continue
