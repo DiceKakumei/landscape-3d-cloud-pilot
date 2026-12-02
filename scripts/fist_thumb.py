@@ -22,7 +22,8 @@ def fingers():
         yaw = -(math.atan2(d.y, d.x) - (0 if d.x > 0 else math.pi)) * .6 if d.x > 0 else 0
         setR(f"{nm}1.{S}", Matrix.Rotation(yaw, 3, "Z") @ Matrix.Rotation(math.radians(FING["mcp"][k]), 3, ax))
         setR(f"{nm}2.{S}", Matrix.Rotation(math.radians(FING["pip"][k]), 3, ax)); setR(f"{nm}3.{S}", Matrix.Rotation(math.radians(FING["dip"][k]), 3, ax))
-reset(); fingers(); bpy.context.view_layer.update()
+exec(open('scripts/pose_fist2.py',encoding='utf-8').read())
+reset(); fist(rig, S, 1.0); bpy.context.view_layer.update()
 W = rig.matrix_world
 def pt(n, t): pb = rig.pose.bones[n]; return W @ (pb.head.lerp(pb.tail, t))
 mi, mm = pt(f"index2.{S}", .5), pt(f"middle2.{S}", .5)
@@ -51,7 +52,18 @@ err = (fk(p) - TARGET).length
 rot3 = lambda i: Matrix.Rotation(math.radians(p[3*i+2]), 3, "Z") @ Matrix.Rotation(math.radians(p[3*i+1]), 3, "Y") @ Matrix.Rotation(math.radians(p[3*i]), 3, "X")
 for i, nm in enumerate((f"thumb1.{S}", f"thumb2.{S}", f"thumb3.{S}")): setR(nm, rot3(i))
 bpy.context.view_layer.update()
-info = {"target": [round(v, 4) for v in TARGET], "tip_err_mm": round(err * 1000, 2), "thumb_xyz_deg": [round(v, 1) for v in p], "toward": TOWARD, "splay_deg": SPLAY,
+def _pen():
+    reset(); bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); ob = bpy.data.objects["BD_body"]; eo = ob.evaluated_get(dg); me = eo.to_mesh(); pts = []
+    for v, vo in zip(me.vertices, ob.data.vertices):
+        if sum(g.weight for g in vo.groups if ob.vertex_groups[g.group].name == "hand." + S) > .7: pts.append(eo.matrix_world @ v.co)
+    eo.to_mesh_clear(); return pts
+_P = _pen(); reset(); fist(rig, S, 1.0)
+for i, nm in enumerate((f"thumb1.{S}", f"thumb2.{S}", f"thumb3.{S}")): setR(nm, rot3(i))
+bpy.context.view_layer.update(); PEN = {}
+for nm in ("index", "middle", "ring", "pinky", "thumb"):
+    tip = W @ rig.pose.bones[f"{nm}3.{S}"].tail; near = [q.z for q in _P if (q.x - tip.x) ** 2 + (q.y - tip.y) ** 2 < .014 ** 2]
+    PEN[nm] = None if len(near) < 3 else {"above_palm_mm": round((tip.z - min(near)) * 1000, 1), "above_back_mm": round((tip.z - max(near)) * 1000, 1)}
+info = {"pen": PEN, "target": [round(v, 4) for v in TARGET], "tip_err_mm": round(err * 1000, 2), "thumb_xyz_deg": [round(v, 1) for v in p], "toward": TOWARD, "splay_deg": SPLAY,
         "tip_after_pose": [round(v, 4) for v in pt(f"thumb3.{S}", .75)]}
 json.dump(info, open("out/fist_thumb.json", "w"), indent=1)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("out/taiso_fist.blend"), copy=True)

@@ -4,7 +4,8 @@
 import math
 from mathutils import Vector, Matrix
 YAWK = {"index": .6, "middle": .6, "ring": .85, "pinky": 1.0}; EXTRA = {"pinky": 6.0}      # 付け根で広がりを戻す割合 / 小指のさらに内側への振り(度)
-FING = dict(mcp=(85, 90, 92, 92), pip=(105, 108, 108, 105), dip=(65, 68, 68, 68))
+# 第2関節・指先は文献値(105/65°)だと、この手では指先が手の甲側へ突き抜ける(fist_pen.py: 甲の面より2〜7mm内側+指先の太さ)。指先が手のひらの面に当たる角度へ減らした
+FING = dict(mcp=(85, 90, 92, 92), pip=(73, 76, 76, 74), dip=(39, 37, 41, 41))
 THUMB = [51.2, -11.8, 70.2, 13.7, -19.2, -8.8, 12.4, -17.4, -8.5]       # thumb1/2/3 の X,Y,Z 度(左手、骨ローカル軸基準でなく骨格空間)
 MX = Matrix.Diagonal((-1, 1, 1))
 def fist(rig, side="L", amount=1.0):
