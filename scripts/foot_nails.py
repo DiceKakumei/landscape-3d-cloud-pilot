@@ -5,21 +5,21 @@ for pb in rig.pose.bones: pb.rotation_quaternion = (1, 0, 0, 0)       # 直前�
 bpy.context.view_layer.update()
 dg = bpy.context.evaluated_depsgraph_get(); ev = body.evaluated_get(dg); bm0 = bmesh.new(); bm0.from_mesh(ev.to_mesh()); bm0.transform(body.matrix_world)
 bvh = BVHTree.FromBMesh(bm0)
-NU, NV = 5, 7
+NU, NV = 7, 9
 nb = bmesh.new(); gw = {}
 NAIL = {"big": (0.60, 0.50, 0.95), "t2": (0.62, 0.54, 0.94), "t3": (0.64, 0.55, 0.94), "t4": (0.66, 0.56, 0.94), "t5": (0.68, 0.57, 0.93)}   # 幅比, 開始t, 終端t
 for s_, sx in (("L", 1), ("R", -1)):
     for t, x, yo, ang, rw, rh, L, J in TOES:
         wf, t0, t1 = NAIL[t]; a = math.radians(ang) * sx; ax = Vector((math.sin(a), -math.cos(a), 0)); xs = Vector((sx * math.cos(a), sx * math.sin(a), 0))
-        base = Vector((x * sx, YB + yo, 0)); wn = rw * 1.12 * wf; rows = []
+        base = Vector((x * sx, YB + yo, 0)); wn = rw * 1.04 * wf; rows = []
         for iv in range(NV):
             v = iv / (NV - 1); tt = t0 + (t1 - t0) * v
-            w = wn * (0.84 + 0.16 * sm(v / 0.55)) if v < 0.6 else wn * math.sqrt(max(0.05, 1.0 - ((v - 0.6) / 0.4) ** 2 * 0.95))
+            w = wn * max(0.12, (1.0 - abs(2 * v - 1) ** 2.4) ** (1 / 2.4))   # 角の丸い輪郭(根元も先も丸める)
             row = []
             for iu in range(NU):
                 u = -1 + 2 * iu / (NU - 1); p = base + ax * (L * tt) + xs * (u * w)
                 hit = bvh.ray_cast(Vector((p.x, p.y, 0.08)), Vector((0, 0, -1)))
-                z = hit[0].z + 0.0006 if hit[0] is not None else ZS + 2 * rh
+                z = hit[0].z + 0.00025 if hit[0] is not None else ZS + 2 * rh
                 row.append(nb.verts.new(Vector((p.x, p.y, z))))
             rows.append(row)
         k = len(J) - 2
@@ -39,5 +39,5 @@ if mat is None:
 nme.materials.append(mat)
 am = nob.modifiers.new("Armature", "ARMATURE"); am.object = rig
 sb = nob.modifiers.new("Subsurf", "SUBSURF"); sb.levels = 2; sb.render_levels = 2
-sw = nob.modifiers.new("Shrink", "SHRINKWRAP"); sw.target = body; sw.wrap_method = "NEAREST_SURFACEPOINT"; sw.offset = 0.0004
+sw = nob.modifiers.new("Shrink", "SHRINKWRAP"); sw.target = body; sw.wrap_method = "NEAREST_SURFACEPOINT"; sw.offset = 0.00015
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("out/taiso_toes.blend"), copy=True)

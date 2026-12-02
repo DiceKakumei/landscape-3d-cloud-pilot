@@ -18,17 +18,17 @@ def wfix(y):
     return 0.0, 0.0
 CT = json.load(open("scripts/foot_contour.json")); TW = json.load(open("scripts/foot_topw.json"))
 # 指: 名前, 中心x, y のずれ, 開き角(度), 半幅, 半高, 長さ, 節の境(比), 列数
-TOES = [("big", 0.0277, 0.005, -1, 0.0137, 0.0145, 0.040, (0.0, 0.52, 1.0), 4),
-        ("t2", 0.0493, 0.005, 0, 0.0079, 0.0121, 0.039, (0.0, 0.38, 0.68, 1.0), 3),
-        ("t3", 0.0632, 0.008, 0, 0.0060, 0.0109, 0.034, (0.0, 0.38, 0.68, 1.0), 3),
-        ("t4", 0.0755, 0.011, 1, 0.0062, 0.0098, 0.029, (0.0, 0.38, 0.68, 1.0), 3),
-        ("t5", 0.0880, 0.015, 2, 0.0062, 0.0090, 0.023, (0.0, 0.38, 0.68, 1.0), 3)]
+TOES = [("big", 0.0277, 0.005, -1, 0.01288, 0.01305, 0.040, (0.0, 0.52, 1.0), 4),
+        ("t2", 0.0493, 0.005, 0, 0.00743, 0.01089, 0.039, (0.0, 0.38, 0.68, 1.0), 3),
+        ("t3", 0.0632, 0.008, 0, 0.00564, 0.00981, 0.034, (0.0, 0.38, 0.68, 1.0), 3),
+        ("t4", 0.0755, 0.011, 1, 0.00583, 0.00882, 0.029, (0.0, 0.38, 0.68, 1.0), 3),
+        ("t5", 0.0880, 0.015, 2, 0.00583, 0.00810, 0.023, (0.0, 0.38, 0.68, 1.0), 3)]
 TOES_NEW = TOES
 TMPL = {3: ([-1, 0, 1], [0.78, 1.0, 0.78]), 4: ([-1, -0.38, 0.38, 1], [0.74, 1.0, 1.0, 0.74])}
 TTS = [0.10, 0.27, 0.38, 0.46, 0.60, 0.68, 0.76, 0.84, 0.90, 0.95, 0.98, 1.0]
 def bump(t, c, w): return math.exp(-((t - c) / w) ** 2)
 def tprof(t, big):                                             # 指の太さの倍率: 第2関節で太く、関節の先でくびれ、指腹でふくらむ
-    return 1.0 + (0.09 if big else 0.06) * bump(t, 0.45, 0.10) - 0.05 * bump(t, 0.62, 0.07) + 0.10 * bump(t, 0.82, 0.12)
+    return 1.0 + (0.025 if big else 0.02) * bump(t, 0.45, 0.16) - 0.012 * bump(t, 0.62, 0.10) + 0.035 * bump(t, 0.80, 0.18)
 def bname(t, k, s): return f"{t}{k+1}.{s}"
 def arcpts(pts):
     d = [0.0]
@@ -90,7 +90,7 @@ for sg in (1, -1):
         if not last:
             D = at(CD, t); P = at(CP, t); wr = sm((t - 0.7) / 0.3); D = (D[0], D[1] + (0.0335 - D[1]) * wr); cyy = (D[0] + P[0]) / 2; czz = (D[1] + P[1]) / 2
             nv = Vector((0, D[0] - P[0], D[1] - P[1])); b = nv.length / 2; N = nv.normalized()
-            cxx = 0.0535 + 0.004 * sm((0.06 - cyy) / 0.12); cxx += (0.0543 - cxx) * wr; a = width_a(cyy); a += (0.0403 - a) * wr; p = 2.3 if t < 0.8 else 2.6
+            cxx = 0.0535 + 0.004 * sm((0.06 - cyy) / 0.12); cxx += (0.0543 - cxx) * wr; a = width_a(cyy); a *= 1.0 - 0.06 * sm(t / 0.15) * sm((0.65 - t) / 0.3); a += (0.0403 - a) * wr; p = 2.3 if t < 0.8 else 2.6
             c = Vector((sg * cxx, cyy, czz)); X = Vector((sg, 0, 0))
             for i, th in enumerate(thetas):
                 ct, st_ = math.cos(th), math.sin(th); e = 2.0 / (2.0 if (st_ < 0 and t < 0.6) else p)   # かかと・足裏は角張らせず楕円に
@@ -99,9 +99,9 @@ for sg in (1, -1):
                 P3 = Vector((P3.x * wb + sg * abs(r0[i].co.x) * (1 - wb), P3.y * wb + r0[i].co.y * (1 - wb), P3.z))
                 x, y, z = abs(P3.x), P3.y, P3.z; x0, y0, z0 = x, y, z
                 z += (ztop(x) - 0.0335) * sm((t - 0.5) / 0.5) * max(0.0, st_)   # 指の付け根へ、甲を小指側ほど先から低くする(段差をなくす)
-                if st_ < 0: z += 0.011 * (-st_) * sm((y + 0.045) / 0.035) * sm((0.07 - y) / 0.035) * (0.12 + 0.88 * sm((0.068 - x) / 0.03)) * wb   # 内側縦アーチ(内側が高く外側は接地)
-                if x0 < 0.0575: x -= 0.0070 * gs((y0 - 0.025) / 0.018, (z0 - 0.085) / 0.016)
-                else: x += 0.0070 * gs((y0 - 0.035) / 0.018, (z0 - 0.062) / 0.015)
+                if st_ < 0: z += 0.0075 * (-st_) * sm((y + 0.05) / 0.06) * sm((0.085 - y) / 0.06) * (0.12 + 0.88 * sm((0.068 - x) / 0.03)) * wb   # 内側縦アーチ(内側が高く外側は接地)
+                if x0 < 0.0575: x -= 0.0050 * gs((y0 - 0.025) / 0.018, (z0 - 0.085) / 0.016)
+                else: x += 0.0050 * gs((y0 - 0.035) / 0.018, (z0 - 0.062) / 0.015)
                 do_, di_ = wfix(y); sd = (x - cxx) / max(a, 1e-6); x += do_ * max(0.0, sd) + di_ * max(0.0, -sd)
                 v = bm.verts.new(Vector((sg * x, y, z))); ring[i] = v
                 u = ki * 8.0 / (NRG - 1); wsh = sm((z0 - 0.075) / 0.06) if u < 4.0 else 0.0; wto = sm((u - 5.0) / 3.0) if u > 5.0 else 0.0
@@ -144,7 +144,7 @@ for sg in (1, -1):
             tot = sum(ws) or 1.0
             pts = [(xr[q], -hr[q]) for q in range(m)] + [(xr[m - 1 - q], hr[m - 1 - q]) for q in range(m)]
             for sx_, uy in pts:
-                g_ = 1.0 - 0.5 * t; pf = tprof(t, tn == 'big'); v = bm.verts.new(Vector((cc.x, cc.y, 0)) + xs * (sx_ * rw * 1.12 * f * pf) + Vector((0, 0, ZS + g_ * f * pf * rh * (1 + uy * 1.08)))); ring.append(v)
+                g_ = 1.0 - 0.5 * t; pf = tprof(t, tn == 'big'); v = bm.verts.new(Vector((cc.x, cc.y, 0)) + xs * (sx_ * rw * 1.04 * f * pf) + Vector((0, 0, ZS + g_ * f * pf * rh * (1 + uy * 1.08)))); ring.append(v)
                 for k in range(ns):
                     if ws[k] / tot > 1e-4: grp(v, bname(tn, k, S), ws[k] / tot)
             bridge(prevr, ring); prevr = ring

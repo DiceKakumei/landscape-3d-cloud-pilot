@@ -25,6 +25,11 @@ def six(prefix):
         dv = Vector(d).normalized(); cam.location = C + dv * 3; q_ = (-dv).to_track_quat("-Z", "Y"); q_ = q_ @ Quaternion((0, 0, 1), math.pi) if vn in ("top", "sole") else q_; cam.rotation_euler = q_.to_euler()   # 上・底は参照と同じ向き(指が下/上)
         sc.render.filepath = os.path.abspath(f"out/{prefix}_{vn}.png"); bpy.ops.render.render(write_still=True)
 six("s")
+# 斜め前方・斜め後方(足首から指先まで入る)
+cd.ortho_scale = 0.32; C4 = Vector((0.059, -0.02, 0.06))
+for vn, d in (("o_front", (-0.7, -1, 0.45)), ("o_back", (0.7, 1, 0.45))):
+    dv = Vector(d).normalized(); cam.location = C4 + dv * 3; cam.rotation_euler = (-dv).to_track_quat("-Z", "Y").to_euler()
+    sc.render.filepath = os.path.abspath(f"out/{vn}.png"); bpy.ops.render.render(write_still=True)
 # かかとの確認
 cd.ortho_scale = 0.16; C3 = Vector((0.059, 0.05, 0.05))
 for vn, d in (("h_q", (0.7, 1, 0.5)), ("h_low", (0.4, 1, -0.35)), ("h_q2", (-0.7, 1, 0.5)), ("h_back", (0, 1, 0.02))):
