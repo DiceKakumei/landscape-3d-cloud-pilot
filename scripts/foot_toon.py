@@ -12,7 +12,7 @@ fm = bpy.data.materials.new("T_skin_foot"); fm.use_nodes = True; nt = fm.node_tr
 out = nt.nodes.new("ShaderNodeOutputMaterial"); d = nt.nodes.new("ShaderNodeBsdfDiffuse"); d.inputs["Color"].default_value = (1, 1, 1, 1)
 s2 = nt.nodes.new("ShaderNodeShaderToRGB"); L_.new(d.outputs[0], s2.inputs[0])
 cr = nt.nodes.new("ShaderNodeValToRGB"); cr.color_ramp.interpolation = "CONSTANT"; els = cr.color_ramp.elements
-els[0].position = 0.0; els[0].color = shade; els[1].position = 0.55; els[1].color = lit; L_.new(s2.outputs[0], cr.inputs[0])
+els[0].position = 0.0; els[0].color = shade; els[1].position = 0.5; els[1].color = lit; L_.new(s2.outputs[0], cr.inputs[0])
 g = nt.nodes.new("ShaderNodeNewGeometry"); sp = nt.nodes.new("ShaderNodeSeparateXYZ"); L_.new(g.outputs["Position"], sp.inputs[0])
 fz = nt.nodes.new("ShaderNodeMath"); fz.operation = "SUBTRACT"; fz.inputs[0].default_value = 0.14; L_.new(sp.outputs[2], fz.inputs[1])
 fz2 = nt.nodes.new("ShaderNodeMath"); fz2.operation = "MULTIPLY"; fz2.use_clamp = True; fz2.inputs[1].default_value = 40.0; L_.new(fz.outputs[0], fz2.inputs[0])   # z<0.10 で影あり、0.14 で影なし(足首でなじませる)
@@ -37,10 +37,10 @@ ol = bpy.data.objects["OL_BD_body"]; vg = ol.vertex_groups.new(name="footcut")
 vg.add([v.index for v in ol.data.vertices if v.co.x > 0.003 and v.co.z < 0.14], 1.0, "REPLACE")
 mk = ol.modifiers.new("footmask", "MASK"); mk.vertex_group = "footcut"
 with bpy.context.temp_override(object=ol, active_object=ol): bpy.ops.object.modifier_move_to_index(modifier="footmask", index=0)
-sc.render.engine = "BLENDER_EEVEE"; sc.eevee.taa_render_samples = 16; sc.render.film_transparent = False
+sc.render.engine = "BLENDER_EEVEE"; sc.eevee.taa_render_samples = 16; sc.render.film_transparent = True
 sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"; sc.render.resolution_x = sc.render.resolution_y = 700
 if sc.world is None: sc.world = bpy.data.worlds.new("w")
-sc.world.use_nodes = True; _bg = sc.world.node_tree.nodes["Background"]; _bg.inputs[0].default_value = (0.55, 0.60, 0.68, 1); _bg.inputs[1].default_value = 1.0
+sc.world.use_nodes = True; _bg = sc.world.node_tree.nodes["Background"]; _bg.inputs[0].default_value = (0, 0, 0, 1); _bg.inputs[1].default_value = 0.0
 for o in list(sc.objects):
     if o.type in ("LIGHT", "CAMERA"): bpy.data.objects.remove(o)
 ld = bpy.data.lights.new("sun", "SUN"); ld.energy = math.pi; ld.angle = 0.0; ld.use_shadow = False
@@ -50,12 +50,12 @@ cam = bpy.data.objects.new("cam", cd); sc.collection.objects.link(cam); sc.camer
 C = Vector((0.059, -0.02, 0.06))
 for vn, d in (("front", (0, -1, 0)), ("back", (0, 1, 0)), ("left", (1, 0, 0)), ("right", (-1, 0, 0)), ("qf", (-0.7, -1, 0.45)), ("qb", (0.7, 1, 0.45))):
     dv = Vector(d).normalized(); up = Vector((0, 0, 1)); side = up.cross(dv).normalized(); up2 = dv.cross(side)
-    sun.rotation_euler = (-(dv * .75 + side * .3 + up2 * .65).normalized()).to_track_quat("-Z", "Y").to_euler()
+    sun.rotation_euler = (-(dv * .35 + side * .65 + up2 * .7).normalized()).to_track_quat("-Z", "Y").to_euler()
     cam.location = C + dv * 3; cam.rotation_euler = (-dv).to_track_quat("-Z", "Y").to_euler()
     sc.render.filepath = os.path.abspath(f"out/toon_{vn}.png"); bpy.ops.render.render(write_still=True)
 cd.ortho_scale = 0.13; C2 = Vector((0.06, -0.09, 0.015))
 for vn, d in (("zq", (-0.6, -1, 0.5)), ("ztop", (0, -0.0001, 1))):
     dv = Vector(d).normalized(); up = Vector((0, 0, 1)); side = up.cross(dv).normalized(); up2 = dv.cross(side)
-    sun.rotation_euler = (-(dv * .75 + side * .3 + up2 * .65).normalized()).to_track_quat("-Z", "Y").to_euler()
+    sun.rotation_euler = (-(dv * .35 + side * .65 + up2 * .7).normalized()).to_track_quat("-Z", "Y").to_euler()
     cam.location = C2 + dv * 3; cam.rotation_euler = (-dv).to_track_quat("-Z", "Y").to_euler()
     sc.render.filepath = os.path.abspath(f"out/toon_{vn}.png"); bpy.ops.render.render(write_still=True)
