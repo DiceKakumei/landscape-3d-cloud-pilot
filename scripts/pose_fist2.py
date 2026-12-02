@@ -7,22 +7,25 @@ from mathutils import Vector, Matrix
 FING = dict(mcp=(85, 90, 92, 92), pip=(73, 76, 76, 74), dip=(39, 37, 41, 41))
 THUMB = [51.2, -11.8, 70.2, 13.7, -19.2, -8.8, 12.4, -17.4, -8.5]       # thumb1/2/3 の X,Y,Z 度(左手、骨ローカル軸基準でなく骨格空間)
 MX = Matrix.Diagonal((-1, 1, 1))
-PX = 0.02      # 握った時に指先が集まる点: 手首の関節から前へ PX(m)、人差し指の線上(人差し指を起点に、他の指がそこへ寄る)
+SHIFT = {"middle": 0.001, "ring": 0.003, "pinky": 0.005}     # 握ると付け根(拳骨の列)が人差し指側へ寄る量(m)
 def fist(rig, side="L", amount=1.0):
+    # ①付け根を寄せる: 指の向きを人差し指と平行にそろえ(付け根の鉛直軸まわり)、付け根の位置も人差し指側へ少し寄せる
+    # ②曲げる: そろった向きに垂直な軸で、全指まっすぐ曲げる(曲がる面は傾けない)
     B = rig.data.bones; sx = 1 if side == "L" else -1
     def put(nm, R):                                                       # R は左手系の骨格空間の回転。右手は x=0 の鏡写し
         if sx < 0: R = MX @ R @ MX
         L = B[nm].matrix_local.to_3x3(); rig.pose.bones[nm].rotation_quaternion = (L.inverted() @ R @ L).to_quaternion()
-    wr = B[f"hand.{side}"].head_local.copy(); wr.x *= sx
-    P = Vector((wr.x + PX, B[f"index1.{side}"].head_local.y, 0))
+    def dirn(nm):
+        d = B[f"{nm}3.{side}"].tail_local - B[f"{nm}1.{side}"].head_local; d.x *= sx; d.z = 0; return d.normalized()
+    phi_i = math.atan2(dirn("index").y, dirn("index").x)
+    axn = Vector((0, 0, 1)).cross(Vector((math.cos(phi_i), math.sin(phi_i), 0))).normalized()
     for k, nm in enumerate(("index", "middle", "ring", "pinky")):
-        bL = lambda i: B[f"{nm}{i}.{side}"]
-        h = bL(1).head_local.copy(); h.x *= sx; d = bL(3).tail_local - bL(1).head_local; d.x *= sx; d.z = 0; d.normalize()
-        phi = math.atan2(d.y, d.x); alpha = math.atan2(h.y - P.y, h.x - P.x)       # 開いた時の向き / 握った時の曲がる面の向き(付け根→手首側の集合点の反対)
-        ax = Vector((0, 0, 1)).cross(d).normalized(); axn = Vector((0, 0, 1)).cross(Vector((math.cos(alpha), math.sin(alpha), 0))).normalized()
-        yaw = (alpha - phi) * amount; f = lambda deg: math.radians(deg * amount)
+        d = dirn(nm); phi = math.atan2(d.y, d.x); ax = Vector((0, 0, 1)).cross(d).normalized()
+        yaw = (phi_i - phi) * amount; f = lambda deg: math.radians(deg * amount)
         put(f"{nm}1.{side}", Matrix.Rotation(f(FING["mcp"][k]), 3, axn) @ Matrix.Rotation(yaw, 3, "Z"))
         put(f"{nm}2.{side}", Matrix.Rotation(f(FING["pip"][k]), 3, ax)); put(f"{nm}3.{side}", Matrix.Rotation(f(FING["dip"][k]), 3, ax))
+        if nm in SHIFT:
+            L = B[f"{nm}1.{side}"].matrix_local.to_3x3(); rig.pose.bones[f"{nm}1.{side}"].location = L.inverted() @ Vector((0, -SHIFT[nm] * amount, 0))
     for i in range(3):
         x, y, z = [math.radians(v * amount) for v in THUMB[3 * i:3 * i + 3]]
         put(f"thumb{i+1}.{side}", Matrix.Rotation(z, 3, "Z") @ Matrix.Rotation(y, 3, "Y") @ Matrix.Rotation(x, 3, "X"))
