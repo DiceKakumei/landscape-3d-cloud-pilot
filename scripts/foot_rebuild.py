@@ -19,6 +19,16 @@ ST = [((0.0535, 0.0615, 0.130), 0, 0.0275, 0.031, 2.0),
       ((0.0580, -0.010, 0.0330), 88, 0.0370, 0.0300, 2.7),
       ((0.0585, -0.045, 0.0265), 90, 0.0405, 0.0235, 2.7),
       ((0.0585, -0.075, 0.0165), 90, 0.0400, 0.0135, 2.7)]
+DORSAL = [(0.029, 0.130), (0.029, 0.105), (0.027, 0.092), (0.020, 0.085), (0.008, 0.079), (-0.012, 0.071), (-0.040, 0.056), (-0.075, 0.032)]   # 甲(前側)の線 (y, z)
+def dorsal_t(cy, cz, al, default):
+    # 輪の中心から前(N)へ伸ばした線が甲の線と交わるまでの長さ
+    dy, dz = -math.cos(al), math.sin(al); best = None
+    for (y0, z0), (y1, z1) in zip(DORSAL[:-1], DORSAL[1:]):
+        ey, ez = y1 - y0, z1 - z0; den = dy * ez - dz * ey
+        if abs(den) < 1e-9: continue
+        t = ((y0 - cy) * ez - (z0 - cz) * ey) / den; u = ((y0 - cy) * dz - (z0 - cz) * dy) / den
+        if t > 0.004 and -1e-6 <= u <= 1 + 1e-6 and (best is None or t < best): best = t
+    return best if best is not None else default
 def flat(s):
     c, al, a, b, p = s; return [c[0], c[1], c[2], al, a, b, p]
 def cr(p0, p1, p2, p3, t): return [0.5 * ((2 * p1[i]) + (-p0[i] + p2[i]) * t + (2 * p0[i] - 5 * p1[i] + 4 * p2[i] - p3[i]) * t * t + (-p0[i] + 3 * p1[i] - 3 * p2[i] + p3[i]) * t ** 3) for i in range(7)]
@@ -51,11 +61,11 @@ for sg in (1, -1):
     prev = r0; rings = []
     for u in US:
         cxx, cyy, czz, al, a, b, p = station(u); al = math.radians(al)
-        c = Vector((sg * cxx, cyy, czz)); X = Vector((sg, 0, 0)); N = Vector((0, -math.cos(al), math.sin(al)))
+        c = Vector((sg * cxx, cyy, czz)); X = Vector((sg, 0, 0)); N = Vector((0, -math.cos(al), math.sin(al))); bf = dorsal_t(cyy, czz, al, b)
         ring = []
         for th in thetas:
             ct, st_ = math.cos(th), math.sin(th); e = 2.0 / p
-            x_ = a * math.copysign(abs(ct) ** e, ct); n_ = b * math.copysign(abs(st_) ** e, st_)
+            x_ = a * math.copysign(abs(ct) ** e, ct); n_ = (bf if st_ > 0 else b) * math.copysign(abs(st_) ** e, st_)
             P = c + X * x_ + N * n_
             # 土踏まず・くるぶし(位置で決まる補正。左足の式、右足は x を反転して使う)
             x, y, z = abs(P.x), P.y, P.z; x0, y0, z0 = x, y, z
