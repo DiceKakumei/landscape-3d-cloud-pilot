@@ -110,8 +110,8 @@ for sg in (1, -1):
         prevr = root
         for t in TTS:
             f = 1.0
-            if t > 0.97: f = 0.55
-            elif t > 0.9: f = 0.88
+            if t > 0.97: f = 0.72
+            elif t > 0.9: f = 0.92
             cc = base + ax * (Ln * t); ring = []
             tt = Ln * t; ns = len(J) - 1; ws = [1.0] * ns
             for k in range(ns - 1):
@@ -122,7 +122,7 @@ for sg in (1, -1):
             tot = sum(ws) or 1.0
             pts = [(xr[q], -hr[q]) for q in range(m)] + [(xr[m - 1 - q], hr[m - 1 - q]) for q in range(m)]
             for sx_, uy in pts:
-                v = bm.verts.new(cc + xs * (sx_ * rw * 1.12 * f) + Vector((0, 0, 1)) * (uy * rh * 1.08 * f)); ring.append(v)
+                g_ = 1.0 - 0.5 * t; v = bm.verts.new(Vector((cc.x, cc.y, 0)) + xs * (sx_ * rw * 1.12 * f) + Vector((0, 0, ZS + g_ * f * rh * (1 + uy * 1.08)))); ring.append(v)
                 for k in range(ns):
                     if ws[k] / tot > 1e-4: grp(v, bname(tn, k, S), ws[k] / tot)
             bridge(prevr, ring); prevr = ring
