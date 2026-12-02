@@ -1,0 +1,52 @@
+name: Blend job (指定した blend に指定スクリプトを流して out/ を zip で返す)
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'taiso.blend を置いた Release'
+        required: true
+      script:
+        description: 'scripts/ 内のファイル名(例: hair_diag.py)'
+        required: true
+      blend:
+        description: 'Release 内の blend 名'
+        default: 'taiso.blend'
+      frames:
+        default: ''
+      smp:
+        default: '2'
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Blender
+        id: bcache
+        uses: actions/cache@v4
+        with:
+          path: blender
+          key: blender-5.0.1-linux-x64
+      - name: Download Blender
+        if: steps.bcache.outputs.cache-hit != 'true'
+        run: |
+          for u in https://download.blender.org/release https://mirrors.ocf.berkeley.edu/blender/release https://ftp.nluug.nl/pub/graphics/blender/release https://mirror.clarkson.edu/blender/release; do
+            curl -L -f --retry 3 -o blender.tar.xz "$u/Blender5.0/blender-5.0.1-linux-x64.tar.xz" && tar -xf blender.tar.xz && break
+            echo "failed: $u"; rm -rf blender.tar.xz blender-5.0.1-linux-x64
+          done
+          mv blender-5.0.1-linux-x64 blender
+      - name: EGL
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libegl-mesa0 libgl1-mesa-dri libgles2
+      - name: Render
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FRAMES: ${{ inputs.frames }}
+          SMP: ${{ inputs.smp }}
+        run: |
+          mkdir -p out
+          gh release download "${{ inputs.tag }}" -p "${{ inputs.blend }}" -R "$GITHUB_REPOSITORY"
+          ./blender/blender -b "${{ inputs.blend }}" --python-exit-code 1 --python "scripts/${{ inputs.script }}" -- 0 1
+          zip -q -0 jobs.zip out/*
+          gh release upload "${{ inputs.tag }}" jobs.zip --clobber -R "$GITHUB_REPOSITORY"
