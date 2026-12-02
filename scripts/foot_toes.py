@@ -64,8 +64,8 @@ for s, sx in (("L", 1), ("R", -1)):
             tot = sum(ws) or 1.0
             for v in vs:
                 for k in range(ns):
-                    if ws[k] / tot > 1e-4: vg.setdefault(bname(t, k, s), []).append((v.index, ws[k] / tot))
-bm.normal_update(); bm.to_mesh(me); bm.free()
+                    if ws[k] / tot > 1e-4: vg.setdefault(bname(t, k, s), []).append((v, ws[k] / tot))
+bm.verts.index_update(); vg = {n_: [(v.index, w) for v, w in l] for n_, l in vg.items()}; bm.normal_update(); bm.to_mesh(me); bm.free()
 ob = bpy.data.objects.new("BD_toes", me); sc.collection.objects.link(ob)
 for n_, lst in vg.items():
     g = ob.vertex_groups.new(name=n_)
