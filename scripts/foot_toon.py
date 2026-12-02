@@ -7,10 +7,7 @@ for pb in rig.pose.bones: pb.location = (0, 0, 0); pb.rotation_mode = "QUATERNIO
 bpy.context.view_layer.update()
 body = bpy.data.objects["BD_body"]
 def lin(c): return tuple(((v / 255 + 0.055) / 1.055) ** 2.4 if v / 255 > 0.04045 else v / 255 / 12.92 for v in c)
-m0 = body.data.materials[0]; lit = (0.97, 0.92, 0.89, 1.0)
-for n_ in m0.node_tree.nodes:
-    if n_.type == "EMISSION": lit = tuple(n_.inputs["Color"].default_value)
-shade = (lit[0] * 0.90, lit[1] * 0.80, lit[2] * 0.82, 1.0)
+lit = lin((250, 235, 228)); shade = lin((228, 190, 188))   # 体の肌色(以前の描画から)と、その影色
 fm = bpy.data.materials.new("T_skin_foot"); fm.use_nodes = True; nt = fm.node_tree; nt.nodes.clear(); L_ = nt.links
 out = nt.nodes.new("ShaderNodeOutputMaterial"); d = nt.nodes.new("ShaderNodeBsdfDiffuse"); d.inputs["Color"].default_value = (1, 1, 1, 1)
 s2 = nt.nodes.new("ShaderNodeShaderToRGB"); L_.new(d.outputs[0], s2.inputs[0])
