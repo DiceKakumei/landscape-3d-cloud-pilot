@@ -27,3 +27,4 @@ for vn, d in (("t_left", (1, 0, 0.05)), ("t_front", (0, -1, 0.35)), ("t_top", (0
 
 exec(open("scripts/foot_views.py", encoding="utf-8").read())
 exec(open("scripts/foot_boots.py", encoding="utf-8").read())
+exec(open("scripts/foot_six.py", encoding="utf-8").read())
