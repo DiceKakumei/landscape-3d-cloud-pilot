@@ -12,7 +12,7 @@ for k, (cx, cy, cz, sx, sy, sz) in enumerate(((-0.5, 0, 0.5, 1.0, 2, 1.2), (0.5,
     for o in FOOT:
         bo = o.modifiers.new(f"cut{k}", "BOOLEAN"); bo.operation = "DIFFERENCE"; bo.object = cb; bo.solver = "EXACT"
 sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"; sc.view_settings.exposure = 1.2
-sh = sc.display.shading; sh.light = "STUDIO"; sh.color_type = "SINGLE"; sh.single_color = (0.93, 0.93, 0.95)
+sh = sc.display.shading; sh.show_xray = False; sh.light = "STUDIO"; sh.color_type = "SINGLE"; sh.single_color = (0.93, 0.93, 0.95)
 sh.show_cavity = True; sh.cavity_type = "BOTH"; sh.cavity_ridge_factor = 0.8; sh.cavity_valley_factor = 1.2; sh.show_shadows = True; sh.shadow_intensity = 0.35
 sh.background_type = "VIEWPORT"; sh.background_color = (0.13, 0.14, 0.17)
 sc.render.resolution_x = sc.render.resolution_y = 700
