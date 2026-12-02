@@ -12,13 +12,16 @@ n_sq = 0
 for v in body.data.vertices:
     if v.co.z < 0.075 and v.co.y < YB + 0.002 and abs(v.co.x) > 0.005:
         v.co.y = YB + 0.002 + (v.co.y - (YB + 0.002)) * 0.12; n_sq += 1
+for v in body.data.vertices:
+    if v.co.z < 0.075 and v.co.y < YB + 0.035 and abs(v.co.x) > 0.005:
+        f_ = sm((YB + 0.035 - v.co.y) / 0.035); v.co.z = 0.0035 + (v.co.z - 0.0035) * (1 - 0.45 * f_)
 # 2) 足指の設計(左足。x は内側(親指)→外側)
 TOES = [  # 名前, x, yオフセット, 開き角(度,+で外), 半幅, 半高, 長さ, 節の境(比)
-    ("big", 0.0265, 0.000, -2, 0.0110, 0.0088, 0.040, (0.0, 0.52, 1.0)),
-    ("t2", 0.0450, 0.001, 0, 0.0078, 0.0070, 0.034, (0.0, 0.38, 0.68, 1.0)),
-    ("t3", 0.0610, 0.004, 3, 0.0072, 0.0066, 0.031, (0.0, 0.38, 0.68, 1.0)),
-    ("t4", 0.0750, 0.008, 6, 0.0066, 0.0060, 0.027, (0.0, 0.38, 0.68, 1.0)),
-    ("t5", 0.0875, 0.013, 9, 0.0060, 0.0055, 0.022, (0.0, 0.38, 0.68, 1.0))]
+    ("big", 0.0265, 0.000, -2, 0.0125, 0.0105, 0.040, (0.0, 0.52, 1.0)),
+    ("t2", 0.0450, 0.001, 0, 0.0085, 0.0082, 0.034, (0.0, 0.38, 0.68, 1.0)),
+    ("t3", 0.0610, 0.004, 3, 0.0078, 0.0076, 0.031, (0.0, 0.38, 0.68, 1.0)),
+    ("t4", 0.0750, 0.008, 6, 0.0071, 0.0070, 0.027, (0.0, 0.38, 0.68, 1.0)),
+    ("t5", 0.0875, 0.013, 9, 0.0065, 0.0064, 0.022, (0.0, 0.38, 0.68, 1.0))]
 def bname(t, k, s): return f"{t}{k+1}.{s}"
 bpy.context.view_layer.objects.active = rig; bpy.ops.object.mode_set(mode="EDIT"); eb = rig.data.edit_bones
 for s, sx in (("L", 1), ("R", -1)):
@@ -110,7 +113,10 @@ shots("rest")
 for s in "LR":
     for t, *_r, J in TOES:
         for k in range(len(J) - 1): R(bname(t, k, s), Matrix.Rotation(math.radians((28, 30, 24)[k] if t != "big" else (24, 30)[k]), 3, "X"))
-bpy.context.view_layer.update(); shots("curl")
+bpy.context.view_layer.update()
+dg = bpy.context.evaluated_depsgraph_get(); ev = ob.evaluated_get(dg); zs = [v.co.z for v in ev.data.vertices]
+json.dump({"toes_ev_zmin_curl": min(zs), "n": len(zs), "vgroups": len(ob.vertex_groups), "arm_mod": [(m.type, m.object.name if m.object else None, m.show_viewport) for m in ob.modifiers], "pose_q_big1": list(rig.pose.bones["big1.L"].rotation_quaternion)}, open("out/dbg.json", "w"))
+shots("curl")
 for pb in rig.pose.bones: pb.rotation_quaternion = (1, 0, 0, 0)
 for s in "LR": R("toe." + s, Matrix.Rotation(math.radians(-35), 3, "X"))
 bpy.context.view_layer.update(); shots("up")
