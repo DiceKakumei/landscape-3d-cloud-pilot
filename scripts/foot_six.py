@@ -1,7 +1,7 @@
 # 足だけの六面図(平行投影・同縮尺・足以外は写さない): 評価後メッシュを複製し、左足(x>0.003)かつ z<0.14 だけ残して撮る。foot_all2 の後に exec する
 import bmesh
 dg = bpy.context.evaluated_depsgraph_get(); parts = []
-for nm in ("BD_body", "BD_nail", "BD_nail_line"):
+for nm in ("BD_body",):
     o = bpy.data.objects.get(nm)
     if not o: continue
     ev = o.evaluated_get(dg); me = bpy.data.meshes.new_from_object(ev); me.transform(o.matrix_world); parts.append(me)
