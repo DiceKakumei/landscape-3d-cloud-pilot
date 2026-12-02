@@ -24,3 +24,5 @@ cd.ortho_scale = 0.2
 for vn, d in (("t_left", (1, 0, 0.05)), ("t_front", (0, -1, 0.35)), ("t_top", (0, -0.001, 1)), ("t_sole", (0, -0.001, -1))):
     dv = Vector(d).normalized(); cam.location = C + Vector((0, -0.02, -0.03)) + dv * 3; cam.rotation_euler = (-dv).to_track_quat("-Z", "Y").to_euler()
     sc.render.filepath = os.path.abspath(f"out/{vn}.png"); bpy.ops.render.render(write_still=True)
+
+exec(open("scripts/foot_views.py", encoding="utf-8").read())
