@@ -122,7 +122,7 @@ for sg in (1, -1):
             tot = sum(ws) or 1.0
             pts = [(xr[q], -hr[q]) for q in range(m)] + [(xr[m - 1 - q], hr[m - 1 - q]) for q in range(m)]
             for sx_, uy in pts:
-                v = bm.verts.new(cc + xs * (sx_ * rw * 0.93 * f) + Vector((0, 0, 1)) * (uy * rh * f)); ring.append(v)
+                v = bm.verts.new(cc + xs * (sx_ * rw * 1.12 * f) + Vector((0, 0, 1)) * (uy * rh * 1.08 * f)); ring.append(v)
                 for k in range(ns):
                     if ws[k] / tot > 1e-4: grp(v, bname(tn, k, S), ws[k] / tot)
             bridge(prevr, ring); prevr = ring
