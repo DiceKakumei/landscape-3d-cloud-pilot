@@ -10,6 +10,12 @@ bpy.context.view_layer.update()
 def sm(x): x = max(0.0, min(1.0, x)); return x * x * (3 - 2 * x)
 def gs(a, b): return math.exp(-(a * a + b * b))
 ZCUT = 0.125; NR = 24; YB = -0.077; ZS = 0.0035
+WF = json.load(open("scripts/foot_widthfix.json"))
+def wfix(y):
+    if y <= WF[0][0] or y >= WF[-1][0]: return 0.0, 0.0
+    for (y0, o0, i0), (y1, o1, i1) in zip(WF[:-1], WF[1:]):
+        if y0 <= y <= y1: f = (y - y0) / max(y1 - y0, 1e-9); return o0 + (o1 - o0) * f, i0 + (i1 - i0) * f
+    return 0.0, 0.0
 CT = json.load(open("scripts/foot_contour.json")); TW = json.load(open("scripts/foot_topw.json"))
 # 指: 名前, 中心x, y のずれ, 開き角(度), 半幅, 半高, 長さ, 節の境(比), 列数
 TOES = [("big", 0.0277, 0.005, -1, 0.0137, 0.0145, 0.045, (0.0, 0.52, 1.0), 4),
@@ -80,6 +86,7 @@ for sg in (1, -1):
                 x, y, z = abs(P3.x), P3.y, P3.z; x0, y0, z0 = x, y, z
                 if x0 < 0.0575: x -= 0.0045 * gs((y0 - 0.025) / 0.018, (z0 - 0.085) / 0.016)
                 else: x += 0.0045 * gs((y0 - 0.035) / 0.018, (z0 - 0.062) / 0.015)
+                do_, di_ = wfix(y); sd = (x - cxx) / max(a, 1e-6); x += do_ * max(0.0, sd) + di_ * max(0.0, -sd)
                 v = bm.verts.new(Vector((sg * x, y, z))); ring[i] = v
                 u = ki * 8.0 / (NRG - 1); wsh = sm((z0 - 0.075) / 0.06) if u < 4.0 else 0.0; wto = sm((u - 5.0) / 3.0) if u > 5.0 else 0.0
                 grp(v, "shin." + S, wsh); grp(v, "foot." + S, (1 - wsh) * (1 - wto)); grp(v, "toe." + S, (1 - wsh) * wto)
