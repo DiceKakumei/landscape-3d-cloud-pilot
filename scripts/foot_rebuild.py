@@ -12,11 +12,11 @@ def gs(a, b): return math.exp(-(a * a + b * b))
 ZCUT = 0.125; NR = 24; YB = -0.077; ZS = 0.0035
 CT = json.load(open("scripts/foot_contour.json")); TW = json.load(open("scripts/foot_topw.json"))
 # 指: 名前, 中心x, y のずれ, 開き角(度), 半幅, 半高, 長さ, 節の境(比), 列数
-TOES = [("big", 0.0262, 0.000, -2, 0.0122, 0.0125, 0.040, (0.0, 0.52, 1.0), 4),
-        ("t2", 0.0460, 0.001, 0, 0.0075, 0.0112, 0.034, (0.0, 0.38, 0.68, 1.0), 3),
-        ("t3", 0.0610, 0.004, 3, 0.0075, 0.0102, 0.031, (0.0, 0.38, 0.68, 1.0), 3),
-        ("t4", 0.0750, 0.008, 6, 0.0065, 0.0092, 0.027, (0.0, 0.38, 0.68, 1.0), 3),
-        ("t5", 0.0880, 0.013, 9, 0.0065, 0.0082, 0.022, (0.0, 0.38, 0.68, 1.0), 3)]
+TOES = [("big", 0.0277, 0.005, -1, 0.0137, 0.0125, 0.045, (0.0, 0.52, 1.0), 4),
+        ("t2", 0.0493, 0.005, 0, 0.0079, 0.0105, 0.045, (0.0, 0.38, 0.68, 1.0), 3),
+        ("t3", 0.0632, 0.008, 0, 0.0060, 0.0095, 0.039, (0.0, 0.38, 0.68, 1.0), 3),
+        ("t4", 0.0755, 0.011, 1, 0.0062, 0.0085, 0.032, (0.0, 0.38, 0.68, 1.0), 3),
+        ("t5", 0.0880, 0.015, 2, 0.0062, 0.0078, 0.026, (0.0, 0.38, 0.68, 1.0), 3)]
 TOES_NEW = TOES
 TMPL = {3: ([-1, 0, 1], [0.78, 1.0, 0.78]), 4: ([-1, -0.38, 0.38, 1], [0.74, 1.0, 1.0, 0.74])}
 TTS = [0.10, 0.27, 0.38, 0.46, 0.60, 0.68, 0.76, 0.88, 0.96, 1.0]
@@ -39,7 +39,7 @@ def width_a(yc):
     if w is None: return 0.0275 + 0.004 * sm((yc - 0.04) / 0.05)
     return 0.0275 + 0.012 * max(0.0, min(1.15, (w - 134) / 60.0))
 NRG = 16
-TS = [k / (NRG - 1) for k in range(NRG)]; TS[0] = 0.04
+TS = [k / (NRG - 1) for k in range(NRG)]; TS[0] = 0.04; TS[NRG - 2] = 0.90
 bm = bmesh.new(); bm.from_mesh(body.data); bm.verts.ensure_lookup_table()
 old_n = len(bm.verts)
 dead = [v for v in bm.verts if 0.005 < abs(v.co.x) < 0.2 and v.co.z < ZCUT]
@@ -97,8 +97,8 @@ for sg in (1, -1):
             for run, hh in ((dors, hd), (plan, hp)):
                 for j, i in enumerate(run):
                     zz = sum(hh[j]) / len(hh[j])
-                    v = bm.verts.new(Vector((sg * colx[j], YB, zz))); ring[i] = v
                     ow = [ti for (jj, ti) in owners if jj == j]
+                    v = bm.verts.new(Vector((sg * colx[j], YB + sum(TOES[q][2] for q in ow) / len(ow), zz))); ring[i] = v
                     for ti in ow: grp(v, bname(TOES[ti][0], 0, S), 1.0 / len(ow))
             ring_last = ring
         bridge(prev, ring); prev = ring
