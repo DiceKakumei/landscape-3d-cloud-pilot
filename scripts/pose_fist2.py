@@ -22,3 +22,21 @@ def fist(rig, side="L", amount=1.0):
     for i in range(3):
         x, y, z = [math.radians(v * amount) for v in THUMB[3 * i:3 * i + 3]]
         put(f"thumb{i+1}.{side}", Matrix.Rotation(z, 3, "Z") @ Matrix.Rotation(y, 3, "Y") @ Matrix.Rotation(x, 3, "X"))
+
+# ---- 指を寄せる/広げる(付け根を中指の向きへ寄せる): spread(rig, side, amount) ----
+# amount 0=基本の広がり、+1=4本が中指と平行にぴったり揃う、-1=基本の1.5倍に広げる。親指は +1 で人差し指側へ20°寄る。
+# 握り(fist)を設定した後に呼べる(付け根の今の回転へ、鉛直軸の回転を左から掛ける)。
+def spread(rig, side="L", amount=0.0):
+    B = rig.data.bones; sx = 1 if side == "L" else -1
+    def ang(nm):
+        d = B[f"{nm}3.{side}"].tail_local - B[f"{nm}1.{side}"].head_local; d.x *= sx; return math.atan2(d.y, d.x)
+    phi_m = ang("middle")
+    def add(nm, yaw):                                                    # yaw は左手系の鉛直軸まわり(rad)
+        L = B[nm].matrix_local.to_3x3(); pb = rig.pose.bones[nm]
+        Rcur = L @ pb.rotation_quaternion.to_matrix() @ L.inverted()
+        Rn = Matrix.Rotation(yaw, 3, "Z"); Rn = MX @ Rn @ MX if sx < 0 else Rn
+        pb.rotation_quaternion = (L.inverted() @ (Rn @ Rcur) @ L).to_quaternion()
+    for nm in ("index", "ring", "pinky"):
+        d_ = ang(nm) - phi_m
+        add(f"{nm}1.{side}", -d_ * amount * (1.0 if amount >= 0 else 0.5))
+    add(f"thumb1.{side}", math.radians(20) * amount)
