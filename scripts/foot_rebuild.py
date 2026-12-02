@@ -83,9 +83,11 @@ for sg in (1, -1):
             for i, th in enumerate(thetas):
                 ct, st_ = math.cos(th), math.sin(th); e = 2.0 / p
                 P3 = c + X * (a * math.copysign(abs(ct) ** e, ct)) + N * (b * math.copysign(abs(st_) ** e, st_))
+                wb = sm(t / 0.3)                                                # 足首側は脚の輪の形から滑らかに移る(つなぎ目の段をなくす)
+                P3 = Vector((P3.x * wb + sg * abs(r0[i].co.x) * (1 - wb), P3.y * wb + r0[i].co.y * (1 - wb), P3.z))
                 x, y, z = abs(P3.x), P3.y, P3.z; x0, y0, z0 = x, y, z
-                if x0 < 0.0575: x -= 0.0045 * gs((y0 - 0.025) / 0.018, (z0 - 0.085) / 0.016)
-                else: x += 0.0045 * gs((y0 - 0.035) / 0.018, (z0 - 0.062) / 0.015)
+                if x0 < 0.0575: x -= 0.0070 * gs((y0 - 0.025) / 0.018, (z0 - 0.085) / 0.016)
+                else: x += 0.0070 * gs((y0 - 0.035) / 0.018, (z0 - 0.062) / 0.015)
                 do_, di_ = wfix(y); sd = (x - cxx) / max(a, 1e-6); x += do_ * max(0.0, sd) + di_ * max(0.0, -sd)
                 v = bm.verts.new(Vector((sg * x, y, z))); ring[i] = v
                 u = ki * 8.0 / (NRG - 1); wsh = sm((z0 - 0.075) / 0.06) if u < 4.0 else 0.0; wto = sm((u - 5.0) / 3.0) if u > 5.0 else 0.0
