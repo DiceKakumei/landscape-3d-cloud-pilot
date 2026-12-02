@@ -14,6 +14,6 @@ def shot(tag, d):
     sun.rotation_euler = (-(dv * .75 + side * .3 + up * .65).normalized()).to_track_quat("-Z", "Y").to_euler()
     cam.location = Vector((0, 0, 1.55)) + dv * 3; cam.rotation_euler = (-dv).to_track_quat("-Z", "Y").to_euler()
     sc.render.filepath = os.path.abspath(f"out/{tag}.png"); bpy.ops.render.render(write_still=True)
-for f in (770, 785, 800, 815, 840, 860):
+for f in (300, 345, 400, 440, 660, 680, 700, 720, 740, 760, 880, 1000):
     sc.frame_set(f); bpy.context.view_layer.update()
-    for vn, d in (("f", (0, -1, 0)), ("b", (0, 1, 0)), ("l", (1, 0, 0))): shot(f"arm_{f}_{vn}", d)
+    for vn, d in (("f", (0, -1, 0)), ("b", (0, 1, 0))): shot(f"arm_{f}_{vn}", d)
