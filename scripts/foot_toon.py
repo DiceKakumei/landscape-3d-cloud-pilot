@@ -7,12 +7,12 @@ for pb in rig.pose.bones: pb.location = (0, 0, 0); pb.rotation_mode = "QUATERNIO
 bpy.context.view_layer.update()
 body = bpy.data.objects["BD_body"]
 def lin(c): return tuple(((v / 255 + 0.055) / 1.055) ** 2.4 if v / 255 > 0.04045 else v / 255 / 12.92 for v in c) + (1.0,)
-lit = lin((250, 235, 228)); shade = lin((228, 190, 188))   # 体の肌色(以前の描画から)と、その影色
+lit = lin((250, 235, 228)); shade = lin((214, 168, 168))   # 体の肌色(以前の描画から)と、その影色
 fm = bpy.data.materials.new("T_skin_foot"); fm.use_nodes = True; nt = fm.node_tree; nt.nodes.clear(); L_ = nt.links
 out = nt.nodes.new("ShaderNodeOutputMaterial"); d = nt.nodes.new("ShaderNodeBsdfDiffuse"); d.inputs["Color"].default_value = (1, 1, 1, 1)
 s2 = nt.nodes.new("ShaderNodeShaderToRGB"); L_.new(d.outputs[0], s2.inputs[0])
 cr = nt.nodes.new("ShaderNodeValToRGB"); cr.color_ramp.interpolation = "CONSTANT"; els = cr.color_ramp.elements
-els[0].position = 0.0; els[0].color = shade; els[1].position = 0.30; els[1].color = lit; L_.new(s2.outputs[0], cr.inputs[0])
+els[0].position = 0.0; els[0].color = shade; els[1].position = 0.55; els[1].color = lit; L_.new(s2.outputs[0], cr.inputs[0])
 g = nt.nodes.new("ShaderNodeNewGeometry"); sp = nt.nodes.new("ShaderNodeSeparateXYZ"); L_.new(g.outputs["Position"], sp.inputs[0])
 fz = nt.nodes.new("ShaderNodeMath"); fz.operation = "SUBTRACT"; fz.inputs[0].default_value = 0.14; L_.new(sp.outputs[2], fz.inputs[1])
 fz2 = nt.nodes.new("ShaderNodeMath"); fz2.operation = "MULTIPLY"; fz2.use_clamp = True; fz2.inputs[1].default_value = 40.0; L_.new(fz.outputs[0], fz2.inputs[0])   # z<0.10 で影あり、0.14 で影なし(足首でなじませる)
@@ -30,12 +30,17 @@ for k, (cx, cy, cz, sx, sy, sz) in enumerate(((-0.5, 0, 0.5, 1.0, 2, 1.2), (0.5,
     cb = bpy.data.objects.new(f"cutbox{k}", me); cb.location = (cx + 0.003, cy, cz); cb.scale = (sx, sy, sz); sc.collection.objects.link(cb); cb.hide_render = True
     for n in KEEP:
         o = bpy.data.objects.get(n)
-        if o and n != "BD_footnail" or (o and n == "BD_footnail"):
+        if o and n == "OL_BD_body": continue
+        if o:
             bo = o.modifiers.new(f"cut{k}", "BOOLEAN"); bo.operation = "DIFFERENCE"; bo.object = cb; bo.solver = "EXACT"
+ol = bpy.data.objects["OL_BD_body"]; vg = ol.vertex_groups.new(name="footcut")
+vg.add([v.index for v in ol.data.vertices if v.co.x > 0.003 and v.co.z < 0.14], 1.0, "REPLACE")
+mk = ol.modifiers.new("footmask", "MASK"); mk.vertex_group = "footcut"
+with bpy.context.temp_override(object=ol, active_object=ol): bpy.ops.object.modifier_move_to_index(modifier="footmask", index=0)
 sc.render.engine = "BLENDER_EEVEE"; sc.eevee.taa_render_samples = 16; sc.render.film_transparent = False
 sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"; sc.render.resolution_x = sc.render.resolution_y = 700
 if sc.world is None: sc.world = bpy.data.worlds.new("w")
-sc.world.use_nodes = True; _bg = sc.world.node_tree.nodes["Background"]; _bg.inputs[0].default_value = (0.86, 0.88, 0.92, 1); _bg.inputs[1].default_value = 1.0
+sc.world.use_nodes = True; _bg = sc.world.node_tree.nodes["Background"]; _bg.inputs[0].default_value = (0.55, 0.60, 0.68, 1); _bg.inputs[1].default_value = 1.0
 for o in list(sc.objects):
     if o.type in ("LIGHT", "CAMERA"): bpy.data.objects.remove(o)
 ld = bpy.data.lights.new("sun", "SUN"); ld.energy = math.pi; ld.angle = 0.0; ld.use_shadow = False
