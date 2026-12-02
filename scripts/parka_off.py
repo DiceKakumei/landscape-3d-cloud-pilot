@@ -27,7 +27,7 @@ for n in SRC:
 bpy.ops.object.select_all(action="DESELECT")
 for c in cps: c.select_set(True)
 bpy.context.view_layer.objects.active = cps[0]; bpy.ops.object.join()
-PK = bpy.context.view_layer.objects.active; PK.name = "PK"; PK.hide_render = True; PK.parent = None
+PK = bpy.context.view_layer.objects.active; PK.name = "PK"; PK.parent = None
 PK.matrix_world = Matrix.Identity(4)
 vg = PK.vertex_groups.new(name="pull"); n_pull = 0
 for v in PK.data.vertices:
@@ -60,19 +60,14 @@ def collider(src, name, drop_hands=False):
 collider("BD_body", "COL_body", True); collider("CL_shirt", "COL_shirt"); collider("CL_pants", "COL_pants")
 fl = bpy.data.meshes.new("COL_floor"); bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=2, y_segments=2, size=3.0); bm.to_mesh(fl); bm.free()
 fo = bpy.data.objects.new("COL_floor", fl); fo.location = (0, 0.3, 0.0); sc.collection.objects.link(fo); fo.modifiers.new("Collision", "COLLISION"); fo.collision.cloth_friction = 8.0; fo.hide_render = True
-# ---- 4) 付属品を PK に追従(Surface Deform。フレーム1=初期の形で結合)
-bpy.context.view_layer.update(); sc.frame_set(1)
-ACC_PRE = ("CL_facing", "CL_zip", "CL_ziptape", "CL_rib", "CL_cuffrib", "CL_kpocket", "CL_ktop", "CL_hood_rim", "CL_hood_center", "CL_hole")
-acc = [o for o in bpy.data.objects if o.type == "MESH" and (o.name in SRC or o.name.startswith(ACC_PRE) or o.name in ("OL_CL_parka", "OL_CL_hood") or o.name.startswith("OL_CL_facing"))]
-bound = {}
-for o in acc:
-    ms = [m for m in o.modifiers if m.type == "SUBSURF"]
-    sd = o.modifiers.new("SD", "SURFACE_DEFORM"); sd.target = PK; sd.falloff = 4.0
-    idx = 1 if o.modifiers[0].type == "ARMATURE" else 0          # SD を Armature の直後・細分化の前へ(先に並べてから結合する)
-    with bpy.context.temp_override(object=o, active_object=o): bpy.ops.object.modifier_move_to_index(modifier="SD", index=idx)
-    with bpy.context.temp_override(object=o, active_object=o): bpy.ops.object.surfacedeform_bind(modifier="SD")
-    bound[o.name] = bool(sd.is_bound)
-log["acc_n"] = len(acc); log["acc_unbound"] = [k for k, v in bound.items() if not v]
+# ---- 4) 描画用: PK 自体を細分化し、反転した外殻(Solidify)で輪郭を付ける(付属品の追従は壊れやすいので今回は付けない)
+sub0 = bpy.data.objects["CL_parka"].modifiers["sub"]
+olm = bpy.data.objects["OL_CL_parka"].data.materials[0]; ln = [m for m in bpy.data.objects["OL_CL_parka"].modifiers if m.name == "line"]
+for _ in range(2): PK.data.materials.append(olm)
+so = PK.modifiers.new("Outline", "SOLIDIFY"); so.thickness = abs(ln[0].strength) if ln else 0.0016; so.offset = 1.0; so.use_flip_normals = True; so.use_rim = False; so.material_offset = 2
+sb = PK.modifiers.new("Subsurf", "SUBSURF"); sb.levels = sub0.levels; sb.render_levels = sub0.render_levels
+log["outline_thickness"] = so.thickness; log["pk_mats"] = [m.name for m in PK.data.materials]
+acc = [o for o in bpy.data.objects if o.type == "MESH" and (o.name in SRC or o.name.startswith(("CL_facing", "CL_zip", "CL_ziptape", "CL_rib", "CL_cuffrib", "CL_kpocket", "CL_ktop", "CL_hood_", "CL_hole", "OL_CL_parka", "OL_CL_hood", "OL_CL_facing")))]
 # ---- 5) アニメ: 取っ手とピンの強さ
 def key_h(f, loc): h.location = (0, 0.05 + loc[0], 1.35 + loc[1]); h.keyframe_insert("location", frame=f)
 h.location = (0, 0.05, 1.35); h.keyframe_insert("location", frame=1)
@@ -83,9 +78,10 @@ SHOWP = ("HR_", "OL_HR_", "N_", "OL_N_", "FC_", "CL_", "OL_CL_")
 SHOWN = ("BD_body", "OL_BD_body", "BD_footnail", "BD_crease", "BD_soft", "BD_nail", "BD_nail_line", "EAR", "OL_jaw")
 for o in bpy.data.objects:
     if o.type not in ("MESH", "CURVE"): continue
-    if o.name == "PK" or o.name.startswith(("COL_", "pk_")): o.hide_render = True; continue
+    if o.name.startswith(("COL_", "pk_")): o.hide_render = True; continue
+    if o.name == "PK": o.hide_render = False; continue
+    if o in acc: o.hide_render = True; continue
     o.hide_render = not (o.name in SHOWN or o.name.startswith(SHOWP))
-for o in ("CL_parka", "CL_hood", "CL_hood_neck", "CL_hood_under"): bpy.data.objects[o].hide_render = False
 sc.render.engine = "BLENDER_EEVEE"; sc.eevee.taa_render_samples = 8; sc.render.film_transparent = True
 sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"; sc.render.resolution_x = sc.render.resolution_y = 640
 sc.world.use_nodes = True; bg = sc.world.node_tree.nodes["Background"]; bg.inputs[0].default_value = (0, 0, 0, 1); bg.inputs[1].default_value = 0.0
