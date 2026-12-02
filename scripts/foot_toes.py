@@ -13,8 +13,8 @@ for v in body.data.vertices:
     if v.co.z < 0.075 and v.co.y < YB + 0.002 and abs(v.co.x) > 0.005:
         v.co.y = YB + 0.002 + (v.co.y - (YB + 0.002)) * 0.12; n_sq += 1
 for v in body.data.vertices:
-    if v.co.z < 0.075 and v.co.y < YB + 0.035 and abs(v.co.x) > 0.005:
-        f_ = sm((YB + 0.035 - v.co.y) / 0.035); v.co.z = 0.0035 + (v.co.z - 0.0035) * (1 - 0.45 * f_)
+    if v.co.z < 0.095 and v.co.y < YB + 0.07 and abs(v.co.x) > 0.005:
+        f_ = sm((YB + 0.07 - v.co.y) / 0.07); v.co.z = 0.0035 + (v.co.z - 0.0035) * (1 - 0.6 * f_)
 # 2) 足指の設計(左足。x は内側(親指)→外側)
 TOES = [  # 名前, x, yオフセット, 開き角(度,+で外), 半幅, 半高, 長さ, 節の境(比)
     ("big", 0.0265, 0.000, -2, 0.0125, 0.0105, 0.040, (0.0, 0.52, 1.0)),
