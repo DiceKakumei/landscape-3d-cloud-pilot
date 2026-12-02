@@ -1,6 +1,7 @@
 # 足だけの六面図(厳密な平行投影・同縮尺): 明るい灰色のクレイ+ambient occlusion風(cavity)+影、背景は暗い灰色。右足・体・髪は箱のBooleanで切って写さない(左足 x>0.003 かつ z<0.14 だけ)
 # カメラ: front=+yから(正面)/back=-yから/left=+xから(左足の外側)/right=-xから(左足の内側)/top/sole。foot_all2 の最後に exec する
 import bmesh
+from mathutils import Quaternion
 FOOT = [o for o in bpy.data.objects if o.name in ("BD_body", "BD_footnail")]
 for o in bpy.data.objects:
     if o not in FOOT: o.hide_render = True; o.hide_viewport = o.type in ("CURVE", "CURVES")
@@ -21,7 +22,7 @@ VIEWS = (("front", (0, -1, 0)), ("back", (0, 1, 0)), ("left", (1, 0, 0)), ("righ
 C = Vector((0.059, -0.025, 0.07)); cd.ortho_scale = 0.30; cd.clip_start = 0.01; cd.clip_end = 100
 def six(prefix):
     for vn, d in VIEWS:
-        dv = Vector(d).normalized(); cam.location = C + dv * 3; cam.rotation_euler = (-dv).to_track_quat("-Z", "-Y" if vn in ("top", "sole") else "Y").to_euler()   # 上・底は参照と同じ向き(指が下/上)
+        dv = Vector(d).normalized(); cam.location = C + dv * 3; q_ = (-dv).to_track_quat("-Z", "Y"); q_ = q_ @ Quaternion((0, 0, 1), math.pi) if vn in ("top", "sole") else q_; cam.rotation_euler = q_.to_euler()   # 上・底は参照と同じ向き(指が下/上)
         sc.render.filepath = os.path.abspath(f"out/{prefix}_{vn}.png"); bpy.ops.render.render(write_still=True)
 six("s")
 # 足指の拡大
