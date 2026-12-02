@@ -1,6 +1,8 @@
 # 足指の爪: 足指の甲に載る小さな面(格子)を作る。位置は体の表面へレイキャストで合わせ、骨(各指の先の節)に付け、Shrinkwrapで常に表面へ密着させる
 import bmesh
 from mathutils.bvhtree import BVHTree
+for pb in rig.pose.bones: pb.rotation_quaternion = (1, 0, 0, 0)       # 直前の確認用ポーズ(足指を反らせた姿)を戻してから表面を測る
+bpy.context.view_layer.update()
 dg = bpy.context.evaluated_depsgraph_get(); ev = body.evaluated_get(dg); bm0 = bmesh.new(); bm0.from_mesh(ev.to_mesh()); bm0.transform(body.matrix_world)
 bvh = BVHTree.FromBMesh(bm0)
 NU, NV = 5, 7
