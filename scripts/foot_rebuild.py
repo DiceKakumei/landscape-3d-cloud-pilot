@@ -55,6 +55,9 @@ for sg in (1, -1):
     rings0[sg] = [v for v in bm.verts if v.co.x * sg > 0.005 and abs(v.co.x) < 0.2 and v.co.z < 0.16 and any(len(e.link_faces) == 1 for e in v.link_edges)]
 info = {"deleted": len(dead), "ring0": {str(k): len(v) for k, v in rings0.items()}}
 assert all(len(v) == NR for v in rings0.values()), info
+# 皮膚をブーツの下で5mm縮める DISPLACE(under_boots)の重み: 脚の輪の値から、足首で0へ寄せる(段差をなくす。素足は参照どおりの大きさ)
+gi = body.vertex_groups["under_boots"].index; dl = bm.verts.layers.deform.active
+w0 = [v[dl].get(gi, 0.0) for sg_ in (1, -1) for v in rings0[sg_]]; ub = sum(w0) / len(w0); info["under_boots_ring0_avg"] = ub
 newfaces = []; wts = {}
 def grp(v, name, w): wts.setdefault(id(v), []).append((v, name, w))
 def bridge(a, b):
@@ -91,7 +94,7 @@ for sg in (1, -1):
                 do_, di_ = wfix(y); sd = (x - cxx) / max(a, 1e-6); x += do_ * max(0.0, sd) + di_ * max(0.0, -sd)
                 v = bm.verts.new(Vector((sg * x, y, z))); ring[i] = v
                 u = ki * 8.0 / (NRG - 1); wsh = sm((z0 - 0.075) / 0.06) if u < 4.0 else 0.0; wto = sm((u - 5.0) / 3.0) if u > 5.0 else 0.0
-                grp(v, "shin." + S, wsh); grp(v, "foot." + S, (1 - wsh) * (1 - wto)); grp(v, "toe." + S, (1 - wsh) * wto)
+                grp(v, "under_boots", ub * (1 - wb)); grp(v, "shin." + S, wsh); grp(v, "foot." + S, (1 - wsh) * (1 - wto)); grp(v, "toe." + S, (1 - wsh) * wto)
         else:
             colx = []; hd = [[] for _ in range(12)]; hp = [[] for _ in range(12)]; owners = []
             j0 = 0
@@ -137,10 +140,6 @@ for sg in (1, -1):
             bridge(prevr, ring); prevr = ring
         for q in range(m - 1):
             f_ = bm.faces.new((prevr[q], prevr[q + 1], prevr[2 * m - 2 - q], prevr[2 * m - 1 - q])); f_.smooth = True; newfaces.append(f_)
-# 皮膚をブーツの下で5mm縮める DISPLACE(under_boots)の重みを、脚の輪(切り口)の平均値で新しい頂点にも与える(段差の原因だった)
-gi = body.vertex_groups["under_boots"].index; dl = bm.verts.layers.deform.active
-w0 = [v[dl].get(gi, 0.0) for sg_ in (1, -1) for v in rings0[sg_]]; ub = sum(w0) / len(w0); info["under_boots_ring0_avg"] = ub
-for key in list(wts.keys()): grp(wts[key][0][0], "under_boots", ub)
 bm.verts.index_update(); bm.faces.ensure_lookup_table()
 bmesh.ops.recalc_face_normals(bm, faces=newfaces)
 for f in newfaces: f.material_index = 0
