@@ -45,3 +45,11 @@ wm = wire.modifiers.new("w", "WIREFRAME"); wm.thickness = 0.00035; wm.offset = 1
 sh.color_type = "OBJECT"; body.color = (0.93, 0.93, 0.95, 1); wire.color = (0.05, 0.05, 0.1, 1); sh.show_shadows = False; sh.show_cavity = False
 C = Vector((0.059, -0.025, 0.07)); cd.ortho_scale = 0.30
 six("w")
+
+# 爪あり/なしの切り分け(下から・横から)
+nl = bpy.data.objects["BD_footnail"]; cd.ortho_scale = 0.12
+for tag, hid in (("n1", False), ("n0", True)):
+    nl.hide_render = hid
+    for vn, d in (("low", (0.3, -1, -0.5)), ("side", (1, 0, 0.0))):
+        dv = Vector(d).normalized(); cam.location = C2 + dv * 3; cam.rotation_euler = (-dv).to_track_quat("-Z", "Y").to_euler()
+        sc.render.filepath = os.path.abspath(f"out/{tag}_{vn}.png"); bpy.ops.render.render(write_still=True)
