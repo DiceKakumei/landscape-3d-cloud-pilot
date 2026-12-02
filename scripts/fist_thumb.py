@@ -13,10 +13,15 @@ def reset():
     for pb in rig.pose.bones: pb.location = (0, 0, 0); pb.rotation_mode = "QUATERNION"; pb.rotation_quaternion = (1, 0, 0, 0)
 yi = B["index1." + S].head_local.y; yp = B["pinky1." + S].head_local.y; TOWARD = 1 if yi > yp else -1
 FING = dict(mcp=(85, 90, 92, 92), pip=(105, 108, 108, 105), dip=(65, 68, 68, 68)); CONV = {"ring": 3, "pinky": 8}
+SPLAY = {}
 def fingers():
+    # 曲げ軸は指ごとの向き(開いた時の広がり)に垂直な軸 = ẑ×d。付け根で、広がりの60%を内側へ戻す(握ると指が揃う)
     for k, nm in enumerate(("index", "middle", "ring", "pinky")):
-        setR(f"{nm}1.{S}", Matrix.Rotation(math.radians(CONV.get(nm, 0)) * TOWARD, 3, "Z") @ Matrix.Rotation(math.radians(FING["mcp"][k]), 3, "Y"))
-        setR(f"{nm}2.{S}", Matrix.Rotation(math.radians(FING["pip"][k]), 3, "Y")); setR(f"{nm}3.{S}", Matrix.Rotation(math.radians(FING["dip"][k]), 3, "Y"))
+        d = (B[f"{nm}3.{S}"].tail_local - B[f"{nm}1.{S}"].head_local); d.z = 0; d.normalize()
+        ax = Vector((0, 0, 1)).cross(d).normalized(); phi = math.atan2(d.y, d.x) * (1 if d.x > 0 else -1); SPLAY[nm] = round(math.degrees(phi), 1)
+        yaw = -(math.atan2(d.y, d.x) - (0 if d.x > 0 else math.pi)) * .6 if d.x > 0 else 0
+        setR(f"{nm}1.{S}", Matrix.Rotation(yaw, 3, "Z") @ Matrix.Rotation(math.radians(FING["mcp"][k]), 3, ax))
+        setR(f"{nm}2.{S}", Matrix.Rotation(math.radians(FING["pip"][k]), 3, ax)); setR(f"{nm}3.{S}", Matrix.Rotation(math.radians(FING["dip"][k]), 3, ax))
 reset(); fingers(); bpy.context.view_layer.update()
 W = rig.matrix_world
 def pt(n, t): pb = rig.pose.bones[n]; return W @ (pb.head.lerp(pb.tail, t))
@@ -46,7 +51,7 @@ err = (fk(p) - TARGET).length
 rot3 = lambda i: Matrix.Rotation(math.radians(p[3*i+2]), 3, "Z") @ Matrix.Rotation(math.radians(p[3*i+1]), 3, "Y") @ Matrix.Rotation(math.radians(p[3*i]), 3, "X")
 for i, nm in enumerate((f"thumb1.{S}", f"thumb2.{S}", f"thumb3.{S}")): setR(nm, rot3(i))
 bpy.context.view_layer.update()
-info = {"target": [round(v, 4) for v in TARGET], "tip_err_mm": round(err * 1000, 2), "thumb_xyz_deg": [round(v, 1) for v in p], "toward": TOWARD,
+info = {"target": [round(v, 4) for v in TARGET], "tip_err_mm": round(err * 1000, 2), "thumb_xyz_deg": [round(v, 1) for v in p], "toward": TOWARD, "splay_deg": SPLAY,
         "tip_after_pose": [round(v, 4) for v in pt(f"thumb3.{S}", .75)]}
 json.dump(info, open("out/fist_thumb.json", "w"), indent=1)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("out/taiso_fist.blend"), copy=True)
