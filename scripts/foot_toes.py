@@ -115,7 +115,7 @@ for s in "LR":
         for k in range(len(J) - 1): R(bname(t, k, s), Matrix.Rotation(math.radians((28, 30, 24)[k] if t != "big" else (24, 30)[k]), 3, "X"))
 bpy.context.view_layer.update()
 dg = bpy.context.evaluated_depsgraph_get(); ev = ob.evaluated_get(dg); zs = [v.co.z for v in ev.data.vertices]
-json.dump({"toes_ev_zmin_curl": min(zs), "n": len(zs), "vgroups": len(ob.vertex_groups), "arm_mod": [(m.type, getattr(getattr(m, "object", None), "name", None), m.show_viewport) for m in ob.modifiers], "pose_q_big1": list(rig.pose.bones["big1.L"].rotation_quaternion)}, open("out/dbg.json", "w"))
+json.dump({"toes_ev_zmin_curl": min(zs), "n": len(zs), "vgroups": len(ob.vertex_groups), "arm_mod": [(m.type, getattr(getattr(m, "object", None), "name", None), m.show_viewport) for m in ob.modifiers], "pose_q_big1": list(rig.pose.bones["big1.L"].rotation_quaternion), "tip_rest": list(ob.data.vertices[NR * 7 - 1].co), "tip_ev": list(ev.data.vertices[NR * 7 - 1].co), "tip_w": [(ob.vertex_groups[g.group].name, round(g.weight, 3)) for g in ob.data.vertices[NR * 7 - 1].groups], "arm_use_vg": ob.modifiers[0].use_vertex_groups, "pb_matrix": [list(r) for r in rig.pose.bones["big1.L"].matrix], "use_deform": rig.data.bones["big1.L"].use_deform, "ob_parent": str(ob.parent), "rig_pose_position": rig.data.pose_position}, open("out/dbg.json", "w"))
 shots("curl")
 for pb in rig.pose.bones: pb.rotation_quaternion = (1, 0, 0, 0)
 for s in "LR": R("toe." + s, Matrix.Rotation(math.radians(-35), 3, "X"))
