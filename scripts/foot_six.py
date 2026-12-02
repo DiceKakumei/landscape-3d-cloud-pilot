@@ -47,6 +47,10 @@ C = Vector((0.059, -0.025, 0.07)); cd.ortho_scale = 0.30
 six("w")
 
 # 爪あり/なしの切り分け(下から・横から)
+wire.hide_render = True
+for m in body.modifiers:
+    if m.type in ("SUBSURF", "DISPLACE"): m.show_render = True
+sh.color_type = "SINGLE"; sh.show_shadows = True; sh.show_cavity = True
 nl = bpy.data.objects["BD_footnail"]; cd.ortho_scale = 0.12
 for tag, hid in (("n1", False), ("n0", True)):
     nl.hide_render = hid
