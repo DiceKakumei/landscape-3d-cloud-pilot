@@ -9,12 +9,14 @@ def sm(x): x = max(0.0, min(1.0, x)); return x * x * (3 - 2 * x)
 YB = -0.077                                                  # 足指の付け根の線(y)
 # 1) 足の先端を縮める(頂点を動かすだけ。位相は変えない)
 n_sq = 0
-for v in body.data.vertices:
-    if v.co.z < 0.075 and v.co.y < YB + 0.002 and abs(v.co.x) > 0.005:
-        v.co.y = YB + 0.002 + (v.co.y - (YB + 0.002)) * 0.0; n_sq += 1
-for v in body.data.vertices:
-    if v.co.z < 0.095 and v.co.y < YB + 0.07 and abs(v.co.x) > 0.005:
-        f_ = sm((YB + 0.07 - v.co.y) / 0.07); v.co.z = 0.0035 + (v.co.z - 0.0035) * (1 - 0.3 * f_)
+if not globals().get('NEWFOOT'):
+    n_sq = 0
+    for v in body.data.vertices:
+        if v.co.z < 0.075 and v.co.y < YB + 0.002 and abs(v.co.x) > 0.005:
+            v.co.y = YB + 0.002 + (v.co.y - (YB + 0.002)) * 0.0; n_sq += 1
+    for v in body.data.vertices:
+        if v.co.z < 0.095 and v.co.y < YB + 0.07 and abs(v.co.x) > 0.005:
+            f_ = sm((YB + 0.07 - v.co.y) / 0.07); v.co.z = 0.0035 + (v.co.z - 0.0035) * (1 - 0.3 * f_)
 # 2) 足指の設計(左足。x は内側(親指)→外側)
 TOES = [  # 名前, x, yオフセット, 開き角(度,+で外), 半幅, 半高, 長さ, 節の境(比)
     ("big", 0.0265, 0.000, -2, 0.0125, 0.0125, 0.040, (0.0, 0.52, 1.0)),
