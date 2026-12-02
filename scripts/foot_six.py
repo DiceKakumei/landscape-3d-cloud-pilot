@@ -11,15 +11,17 @@ for k, (cx, cy, cz, sx, sy, sz) in enumerate(((-0.5, 0, 0.5, 1.0, 2, 1.2), (0.5,
     for o in FOOT:
         bo = o.modifiers.new(f"cut{k}", "BOOLEAN"); bo.operation = "DIFFERENCE"; bo.object = cb; bo.solver = "EXACT"
 sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"
-sh = sc.display.shading; sh.light = "STUDIO"; sh.color_type = "SINGLE"; sh.single_color = (0.82, 0.82, 0.84)
+sh = sc.display.shading; sh.light = "STUDIO"; sh.color_type = "SINGLE"; sh.single_color = (0.93, 0.93, 0.95)
 sh.show_cavity = True; sh.cavity_type = "BOTH"; sh.cavity_ridge_factor = 0.8; sh.cavity_valley_factor = 1.2; sh.show_shadows = True; sh.shadow_intensity = 0.35
 sh.background_type = "VIEWPORT"; sh.background_color = (0.13, 0.14, 0.17)
 sc.render.resolution_x = sc.render.resolution_y = 700
+if sc.world is None: sc.world = bpy.data.worlds.new("w")
+sc.world.color = (0.07, 0.08, 0.11); sh.background_type = "WORLD"
 VIEWS = (("front", (0, -1, 0)), ("back", (0, 1, 0)), ("left", (1, 0, 0)), ("right", (-1, 0, 0)), ("top", (0, -0.0001, 1)), ("sole", (0, -0.0001, -1)))
 C = Vector((0.059, -0.025, 0.07)); cd.ortho_scale = 0.30; cd.clip_start = 0.01; cd.clip_end = 100
 def six(prefix):
     for vn, d in VIEWS:
-        dv = Vector(d).normalized(); cam.location = C + dv * 3; cam.rotation_euler = (-dv).to_track_quat("-Z", "Y").to_euler()
+        dv = Vector(d).normalized(); cam.location = C + dv * 3; cam.rotation_euler = (-dv).to_track_quat("-Z", "-Y" if vn in ("top", "sole") else "Y").to_euler()   # 上・底は参照と同じ向き(指が下/上)
         sc.render.filepath = os.path.abspath(f"out/{prefix}_{vn}.png"); bpy.ops.render.render(write_still=True)
 six("s")
 # 足指の拡大
@@ -34,6 +36,6 @@ wire = body.copy(); wire.data = body.data; wire.name = "wire6"; sc.collection.ob
 for m in list(wire.modifiers):
     if m.type in ("SUBSURF", "DISPLACE"): wire.modifiers.remove(m)
 wm = wire.modifiers.new("w", "WIREFRAME"); wm.thickness = 0.00035; wm.offset = 1.0; wm.use_even_offset = True
-sh.color_type = "OBJECT"; body.color = (0.82, 0.82, 0.84, 1); wire.color = (0.05, 0.05, 0.1, 1); sh.show_shadows = False; sh.show_cavity = False
+sh.color_type = "OBJECT"; body.color = (0.93, 0.93, 0.95, 1); wire.color = (0.05, 0.05, 0.1, 1); sh.show_shadows = False; sh.show_cavity = False
 C = Vector((0.059, -0.025, 0.07)); cd.ortho_scale = 0.30
 six("w")

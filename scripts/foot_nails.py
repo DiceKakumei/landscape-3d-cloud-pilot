@@ -5,7 +5,7 @@ dg = bpy.context.evaluated_depsgraph_get(); ev = body.evaluated_get(dg); bm0 = b
 bvh = BVHTree.FromBMesh(bm0)
 NU, NV = 5, 7
 nb = bmesh.new(); gw = {}
-NAIL = {"big": (0.62, 0.44, 0.93), "t2": (0.66, 0.50, 0.93), "t3": (0.68, 0.50, 0.93), "t4": (0.70, 0.52, 0.93), "t5": (0.72, 0.54, 0.92)}   # 幅比, 開始t, 終端t
+NAIL = {"big": (0.60, 0.50, 0.95), "t2": (0.62, 0.54, 0.94), "t3": (0.64, 0.55, 0.94), "t4": (0.66, 0.56, 0.94), "t5": (0.68, 0.57, 0.93)}   # 幅比, 開始t, 終端t
 for s_, sx in (("L", 1), ("R", -1)):
     for t, x, yo, ang, rw, rh, L, J in TOES:
         wf, t0, t1 = NAIL[t]; a = math.radians(ang) * sx; ax = Vector((math.sin(a), -math.cos(a), 0)); xs = Vector((sx * math.cos(a), sx * math.sin(a), 0))

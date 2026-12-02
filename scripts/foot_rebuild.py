@@ -93,7 +93,7 @@ for sg in (1, -1):
             cxx = 0.0535 + 0.004 * sm((0.06 - cyy) / 0.12); cxx += (0.0543 - cxx) * wr; a = width_a(cyy); a += (0.0403 - a) * wr; p = 2.3 if t < 0.8 else 2.6
             c = Vector((sg * cxx, cyy, czz)); X = Vector((sg, 0, 0))
             for i, th in enumerate(thetas):
-                ct, st_ = math.cos(th), math.sin(th); e = 2.0 / p
+                ct, st_ = math.cos(th), math.sin(th); e = 2.0 / (2.0 if (st_ < 0 and t < 0.6) else p)   # かかと・足裏は角張らせず楕円に
                 P3 = c + X * (a * math.copysign(abs(ct) ** e, ct)) + N * (b * math.copysign(abs(st_) ** e, st_))
                 wb = sm(t / 0.3)                                                # 足首側は脚の輪の形から滑らかに移る(つなぎ目の段をなくす)
                 P3 = Vector((P3.x * wb + sg * abs(r0[i].co.x) * (1 - wb), P3.y * wb + r0[i].co.y * (1 - wb), P3.z))
