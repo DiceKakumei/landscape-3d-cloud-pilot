@@ -14,3 +14,9 @@ for vn, d in (("front", (0, -1, 0)), ("back", (0, 1, 0)), ("left", (1, 0, 0)), (
     dv = Vector(d).normalized(); cam.location = C + dv * 3; cam.rotation_euler = (-dv).to_track_quat("-Z", "Y").to_euler()
     cd.clip_start = 0.01; cd.clip_end = 100
     sc.render.filepath = os.path.abspath(f"out/s_{vn}.png"); bpy.ops.render.render(write_still=True)
+
+# 足指の拡大(斜め前・横・上)
+cd.ortho_scale = 0.12; C2 = Vector((0.06, -0.09, 0.015))
+for vn, d in (("z_q", (0.6, -1, 0.5)), ("z_side", (1, 0, 0.05)), ("z_top", (0, -0.0001, 1)), ("z_q2", (-0.6, -1, 0.5))):
+    dv = Vector(d).normalized(); cam.location = C2 + dv * 3; cam.rotation_euler = (-dv).to_track_quat("-Z", "Y").to_euler()
+    sc.render.filepath = os.path.abspath(f"out/{vn}.png"); bpy.ops.render.render(write_still=True)
