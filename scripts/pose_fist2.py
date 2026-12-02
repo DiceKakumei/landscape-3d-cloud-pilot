@@ -3,23 +3,25 @@
 # 親指: 先端が曲げた人差し指・中指の背側に載る角度(fist_thumb.py の数値探索の結果)。右手は x=0 の鏡写し。
 import math
 from mathutils import Vector, Matrix
-YAWK = {"index": .6, "middle": .6, "ring": .85, "pinky": 1.0}; EXTRA = {"pinky": 6.0}      # 付け根で広がりを戻す割合 / 小指のさらに内側への振り(度)
 # 第2関節・指先は文献値(105/65°)だと、この手では指先が手の甲側へ突き抜ける(fist_pen.py: 甲の面より2〜7mm内側+指先の太さ)。指先が手のひらの面に当たる角度へ減らした
 FING = dict(mcp=(85, 90, 92, 92), pip=(73, 76, 76, 74), dip=(39, 37, 41, 41))
 THUMB = [51.2, -11.8, 70.2, 13.7, -19.2, -8.8, 12.4, -17.4, -8.5]       # thumb1/2/3 の X,Y,Z 度(左手、骨ローカル軸基準でなく骨格空間)
 MX = Matrix.Diagonal((-1, 1, 1))
+PX = 0.02      # 握った時に指先が集まる点: 手首の関節から前へ PX(m)、人差し指の線上(人差し指を起点に、他の指がそこへ寄る)
 def fist(rig, side="L", amount=1.0):
     B = rig.data.bones; sx = 1 if side == "L" else -1
-    def put(nm, R):                                                       # R は左手の骨格空間の回転。右手は鏡写しにして与える
+    def put(nm, R):                                                       # R は左手系の骨格空間の回転。右手は x=0 の鏡写し
         if sx < 0: R = MX @ R @ MX
         L = B[nm].matrix_local.to_3x3(); rig.pose.bones[nm].rotation_quaternion = (L.inverted() @ R @ L).to_quaternion()
-    def Lname(nm): return nm
+    wr = B[f"hand.{side}"].head_local.copy(); wr.x *= sx
+    P = Vector((wr.x + PX, B[f"index1.{side}"].head_local.y, 0))
     for k, nm in enumerate(("index", "middle", "ring", "pinky")):
         bL = lambda i: B[f"{nm}{i}.{side}"]
-        d = bL(3).tail_local - bL(1).head_local; d.x *= sx; d.z = 0; d.normalize()     # 左手系に直した向き
-        ax = Vector((0, 0, 1)).cross(d).normalized(); yaw = (-math.atan2(d.y, d.x) * YAWK[nm] - math.radians(EXTRA.get(nm, 0))) * amount
-        f = lambda deg: math.radians(deg * amount)
-        put(f"{nm}1.{side}", Matrix.Rotation(yaw, 3, "Z") @ Matrix.Rotation(f(FING["mcp"][k]), 3, ax))
+        h = bL(1).head_local.copy(); h.x *= sx; d = bL(3).tail_local - bL(1).head_local; d.x *= sx; d.z = 0; d.normalize()
+        phi = math.atan2(d.y, d.x); alpha = math.atan2(h.y - P.y, h.x - P.x)       # 開いた時の向き / 握った時の曲がる面の向き(付け根→手首側の集合点の反対)
+        ax = Vector((0, 0, 1)).cross(d).normalized(); axn = Vector((0, 0, 1)).cross(Vector((math.cos(alpha), math.sin(alpha), 0))).normalized()
+        yaw = (alpha - phi) * amount; f = lambda deg: math.radians(deg * amount)
+        put(f"{nm}1.{side}", Matrix.Rotation(f(FING["mcp"][k]), 3, axn) @ Matrix.Rotation(yaw, 3, "Z"))
         put(f"{nm}2.{side}", Matrix.Rotation(f(FING["pip"][k]), 3, ax)); put(f"{nm}3.{side}", Matrix.Rotation(f(FING["dip"][k]), 3, ax))
     for i in range(3):
         x, y, z = [math.radians(v * amount) for v in THUMB[3 * i:3 * i + 3]]
