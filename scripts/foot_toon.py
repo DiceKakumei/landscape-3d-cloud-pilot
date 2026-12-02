@@ -5,6 +5,26 @@ os.makedirs("out", exist_ok=True); sc = bpy.context.scene; rig = bpy.data.object
 if rig.animation_data: rig.animation_data.action = None
 for pb in rig.pose.bones: pb.location = (0, 0, 0); pb.rotation_mode = "QUATERNION"; pb.rotation_quaternion = (1, 0, 0, 0)
 bpy.context.view_layer.update()
+body = bpy.data.objects["BD_body"]
+def lin(c): return tuple(((v / 255 + 0.055) / 1.055) ** 2.4 if v / 255 > 0.04045 else v / 255 / 12.92 for v in c)
+m0 = body.data.materials[0]; lit = (0.97, 0.92, 0.89, 1.0)
+for n_ in m0.node_tree.nodes:
+    if n_.type == "EMISSION": lit = tuple(n_.inputs["Color"].default_value)
+shade = (lit[0] * 0.90, lit[1] * 0.80, lit[2] * 0.82, 1.0)
+fm = bpy.data.materials.new("T_skin_foot"); fm.use_nodes = True; nt = fm.node_tree; nt.nodes.clear(); L_ = nt.links
+out = nt.nodes.new("ShaderNodeOutputMaterial"); d = nt.nodes.new("ShaderNodeBsdfDiffuse"); d.inputs["Color"].default_value = (1, 1, 1, 1)
+s2 = nt.nodes.new("ShaderNodeShaderToRGB"); L_.new(d.outputs[0], s2.inputs[0])
+cr = nt.nodes.new("ShaderNodeValToRGB"); cr.color_ramp.interpolation = "CONSTANT"; els = cr.color_ramp.elements
+els[0].position = 0.0; els[0].color = shade; els[1].position = 0.30; els[1].color = lit; L_.new(s2.outputs[0], cr.inputs[0])
+g = nt.nodes.new("ShaderNodeNewGeometry"); sp = nt.nodes.new("ShaderNodeSeparateXYZ"); L_.new(g.outputs["Position"], sp.inputs[0])
+fz = nt.nodes.new("ShaderNodeMath"); fz.operation = "SUBTRACT"; fz.inputs[0].default_value = 0.14; L_.new(sp.outputs[2], fz.inputs[1])
+fz2 = nt.nodes.new("ShaderNodeMath"); fz2.operation = "MULTIPLY"; fz2.use_clamp = True; fz2.inputs[1].default_value = 40.0; L_.new(fz.outputs[0], fz2.inputs[0])   # z<0.10 で影あり、0.14 で影なし(足首でなじませる)
+mx = nt.nodes.new("ShaderNodeMix"); mx.data_type = "RGBA"; L_.new(fz2.outputs[0], mx.inputs[0]); mx.inputs[6].default_value = lit; L_.new(cr.outputs[0], mx.inputs[7])
+e = nt.nodes.new("ShaderNodeEmission"); L_.new(mx.outputs[2], e.inputs["Color"]); L_.new(e.outputs[0], out.inputs[0])
+body.data.materials.append(fm); fi = len(body.data.materials) - 1
+for p in body.data.polygons:
+    if sum(body.data.vertices[v].co.z for v in p.vertices) / len(p.vertices) < 0.14 and abs(body.data.vertices[p.vertices[0]].co.x) > 0.005: p.material_index = fi
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("out/taiso_toes.blend"), copy=True)
 KEEP = ("BD_body", "OL_BD_body", "BD_footnail", "BD_crease", "BD_soft")
 for o in list(bpy.data.objects):
     if o.name not in KEEP: o.hide_render = True; o.hide_viewport = o.type in ("CURVE", "CURVES", "LIGHT", "CAMERA") or o.hide_viewport
@@ -18,7 +38,7 @@ for k, (cx, cy, cz, sx, sy, sz) in enumerate(((-0.5, 0, 0.5, 1.0, 2, 1.2), (0.5,
 sc.render.engine = "BLENDER_EEVEE"; sc.eevee.taa_render_samples = 16; sc.render.film_transparent = False
 sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"; sc.render.resolution_x = sc.render.resolution_y = 700
 if sc.world is None: sc.world = bpy.data.worlds.new("w")
-sc.world.use_nodes = False; sc.world.color = (0.86, 0.88, 0.92)
+sc.world.use_nodes = True; _bg = sc.world.node_tree.nodes["Background"]; _bg.inputs[0].default_value = (0.86, 0.88, 0.92, 1); _bg.inputs[1].default_value = 1.0
 for o in list(sc.objects):
     if o.type in ("LIGHT", "CAMERA"): bpy.data.objects.remove(o)
 ld = bpy.data.lights.new("sun", "SUN"); ld.energy = math.pi; ld.angle = 0.0; ld.use_shadow = False
