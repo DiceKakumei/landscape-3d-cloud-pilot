@@ -3,6 +3,7 @@ import bpy, os, math
 from mathutils import Vector
 exec(open("scripts/foot_rebuild.py", encoding="utf-8").read())
 exec(open("scripts/foot_toes.py", encoding="utf-8").read())
+exec(open("scripts/foot_nails.py", encoding="utf-8").read())
 for pb in rig.pose.bones: pb.rotation_quaternion = (1, 0, 0, 0)
 bpy.context.view_layer.update(); cd.ortho_scale = 0.26
 for o in bpy.data.objects:
