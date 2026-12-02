@@ -45,6 +45,12 @@ def width_a(yc):
     if w is None: return 0.0275 + 0.004 * sm((yc - 0.04) / 0.05)
     return 0.0275 + 0.012 * max(0.0, min(1.15, (w - 134) / 60.0))
 NRG = 16
+_XT = [0.0277, 0.0493, 0.0632, 0.0755, 0.0880]; _ZT = [ZS + 2 * t_[5] for t_ in TOES]
+def ztop(x):                                                   # 足指の甲の高さ(x ごと)。親指側が高く小指側へ低い
+    if x <= _XT[0]: return _ZT[0]
+    for i in range(4):
+        if x <= _XT[i + 1]: f = (x - _XT[i]) / (_XT[i + 1] - _XT[i]); return _ZT[i] + (_ZT[i + 1] - _ZT[i]) * f
+    return _ZT[4]
 TS = [k / (NRG - 1) for k in range(NRG)]; TS[0] = 0.04; TS[NRG - 2] = 0.90
 bm = bmesh.new(); bm.from_mesh(body.data); bm.verts.ensure_lookup_table()
 old_n = len(bm.verts)
@@ -89,6 +95,7 @@ for sg in (1, -1):
                 wb = sm(t / 0.3)                                                # 足首側は脚の輪の形から滑らかに移る(つなぎ目の段をなくす)
                 P3 = Vector((P3.x * wb + sg * abs(r0[i].co.x) * (1 - wb), P3.y * wb + r0[i].co.y * (1 - wb), P3.z))
                 x, y, z = abs(P3.x), P3.y, P3.z; x0, y0, z0 = x, y, z
+                z += (ztop(x) - 0.0335) * sm((t - 0.5) / 0.5) * max(0.0, st_)   # 指の付け根へ、甲を小指側ほど先から低くする(段差をなくす)
                 if x0 < 0.0575: x -= 0.0070 * gs((y0 - 0.025) / 0.018, (z0 - 0.085) / 0.016)
                 else: x += 0.0070 * gs((y0 - 0.035) / 0.018, (z0 - 0.062) / 0.015)
                 do_, di_ = wfix(y); sd = (x - cxx) / max(a, 1e-6); x += do_ * max(0.0, sd) + di_ * max(0.0, -sd)

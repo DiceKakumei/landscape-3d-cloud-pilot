@@ -1,7 +1,7 @@
 # 足だけの六面図(平行投影・同縮尺・足以外は写さない): 評価後メッシュを複製し、左足(x>0.003)かつ z<0.14 だけ残して撮る。foot_all2 の後に exec する
 import bmesh
 for o in bpy.data.objects:
-    if o.type == "MESH" and o is not body: o.hide_render = True
+    if o is not body: o.hide_render = True; o.hide_viewport = o.type in ("CURVE", "CURVES")
 body.hide_render = False
 for k, (cx, cy, cz, sx, sy, sz) in enumerate(((-0.5, 0, 0.5, 1.0, 2, 1.2), (0.5, 0, 1.14, 2.0, 4, 2.0))):   # 右半分(x<0.003)と z>0.14 を切り落とす箱
     me = bpy.data.meshes.new(f"cutbox{k}"); bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0); bm.to_mesh(me); bm.free()
