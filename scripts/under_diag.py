@@ -1,12 +1,5 @@
 import bpy, json, os
 os.makedirs("out", exist_ok=True)
-b = bpy.data.objects["BD_body"]; r = {"objs": [(o.name, o.type, o.hide_render) for o in bpy.data.objects if o.type in ("MESH", "CURVES", "CURVE")], "mods": {o.name: [(m.name, m.type) for m in o.modifiers] for o in (b, bpy.data.objects["OL_BD_body"])}, "mats": []}
-for m in b.data.materials:
-    d = {"name": m.name, "nodes": []}
-    if m.node_tree:
-        for n in m.node_tree.nodes:
-            d["nodes"].append({"n": n.name, "t": n.bl_idname, "in": [(i.name, list(i.default_value) if hasattr(i.default_value, "__len__") else i.default_value, i.is_linked) for i in n.inputs if hasattr(i, "default_value") and i.type in ("RGBA", "VALUE")][:8]})
-    r["mats"].append(d)
-r["mat_index_counts"] = {}
-for p in b.data.polygons: r["mat_index_counts"][p.material_index] = r["mat_index_counts"].get(p.material_index, 0) + 1
-json.dump(r, open("out/under_diag.json", "w"), ensure_ascii=False, indent=1)
+nt = bpy.data.materials["T_body"].node_tree
+r = {"links": [(l.from_node.name, l.from_socket.identifier, l.to_node.name, l.to_socket.identifier) for l in nt.links], "ramp": [(e.position, list(e.color)) for e in nt.nodes["Color Ramp"].color_ramp.elements], "ramp_interp": nt.nodes["Color Ramp"].color_ramp.interpolation, "attrs": [(n.name, n.attribute_name, n.attribute_type) for n in nt.nodes if n.bl_idname == "ShaderNodeAttribute"], "ops": {n.name: (n.operation, [round(i.default_value, 4) for i in n.inputs[:2]]) for n in nt.nodes if n.bl_idname == "ShaderNodeMath"}}
+json.dump(r, open("out/under_diag.json", "w"), ensure_ascii=False, indent=0)
