@@ -16,17 +16,17 @@ res["body_z<0.06_x>0"] = {"n": len(foot), "min": [round(min(v[i] for v in foot),
 res["vgroups_foot"] = [g.name for g in b.vertex_groups if any(k in g.name for k in ("foot", "toe", "shin"))]
 json.dump(res, open("out/foot_diag2.json", "w"), ensure_ascii=False, indent=1)
 for o in bpy.data.objects:
-    if o.type == "MESH" and not o.name.endswith("BD_body"): o.hide_render = True
-sc.render.engine = "BLENDER_EEVEE"; sc.eevee.taa_render_samples = 4; sc.render.film_transparent = True
+    if o.type == "MESH" and o.name != "BD_body": o.hide_render = True
+sc.render.engine = "BLENDER_WORKBENCH"; sc.display.shading.light = "STUDIO"; sc.display.shading.color_type = "SINGLE"; sc.display.shading.single_color = (0.9, 0.7, 0.6); sc.render.film_transparent = False
 sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"; sc.render.resolution_x = sc.render.resolution_y = 500
 for o in list(sc.objects):
     if o.type in ("LIGHT", "CAMERA"): bpy.data.objects.remove(o)
 ld = bpy.data.lights.new("sun", "SUN"); ld.energy = math.pi; ld.angle = 0.0; ld.use_shadow = False
 sun = bpy.data.objects.new("sun", ld); sc.collection.objects.link(sun)
-cd = bpy.data.cameras.new("cam"); cd.type = "ORTHO"; cd.ortho_scale = 0.6
+cd = bpy.data.cameras.new("cam"); cd.type = "ORTHO"; cd.ortho_scale = 0.32
 cam = bpy.data.objects.new("cam", cd); sc.collection.objects.link(cam); sc.camera = cam
-C = Vector((0.06, -0.03, 0.15))
-for vn, d in (("front", (0, -1, 0)), ("right", (-1, 0, 0)), ("left", (1, 0, 0))):
+C = Vector((0.06, -0.01, 0.07))
+for vn, d in (("front", (0, -1, 0.05)), ("right", (-1, 0, 0.05)), ("left", (1, 0, 0.05)), ("back", (0, 1, 0.05)), ("top", (0, -0.001, 1)), ("sole", (0, -0.001, -1))):
     dv = Vector(d); up = Vector((0, 0, 1)); side = up.cross(dv).normalized(); up = dv.cross(side)
     sun.rotation_euler = (-(dv * .75 + side * .3 + up * .65).normalized()).to_track_quat("-Z", "Y").to_euler()
     cam.location = C + dv * 3; cam.rotation_euler = (-dv).to_track_quat("-Z", "Y").to_euler()
