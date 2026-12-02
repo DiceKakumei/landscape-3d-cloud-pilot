@@ -9,35 +9,28 @@ bpy.context.view_layer.update()
 def sm(x): x = max(0.0, min(1.0, x)); return x * x * (3 - 2 * x)
 def gs(a, b): return math.exp(-(a * a + b * b))
 ZCUT = 0.125; NR = 24
-# 駅(左足): 中心(x,y,z), 輪の傾き(度。0=水平で下向き、90=前向き), 半幅a, 半厚b, 角の丸さp
-ST = [((0.0535, 0.0615, 0.130), 0, 0.0275, 0.031, 2.0),
-      ((0.0540, 0.0620, 0.100), 0, 0.0290, 0.033, 2.0),
-      ((0.0550, 0.0620, 0.075), 10, 0.0310, 0.036, 2.1),
-      ((0.0560, 0.0605, 0.052), 35, 0.0315, 0.0345, 2.3),
-      ((0.0570, 0.0500, 0.037), 65, 0.0315, 0.0345, 2.5),
-      ((0.0575, 0.0250, 0.0355), 82, 0.0340, 0.0325, 2.6),
-      ((0.0580, -0.010, 0.0330), 88, 0.0370, 0.0300, 2.7),
-      ((0.0585, -0.045, 0.0265), 90, 0.0405, 0.0235, 2.7),
-      ((0.0585, -0.075, 0.0165), 90, 0.0400, 0.0135, 2.7)]
-DORSAL = [(0.029, 0.130), (0.029, 0.105), (0.027, 0.092), (0.020, 0.085), (0.008, 0.079), (-0.012, 0.071), (-0.040, 0.056), (-0.075, 0.032)]   # 甲(前側)の線 (y, z)
-def dorsal_t(cy, cz, al, default):
-    # 輪の中心から前(N)へ伸ばした線が甲の線と交わるまでの長さ
-    dy, dz = -math.cos(al), math.sin(al); best = None
-    for (y0, z0), (y1, z1) in zip(DORSAL[:-1], DORSAL[1:]):
-        ey, ez = y1 - y0, z1 - z0; den = dy * ez - dz * ey
-        if abs(den) < 1e-9: continue
-        t = ((y0 - cy) * ez - (z0 - cz) * ey) / den; u = ((y0 - cy) * dz - (z0 - cz) * dy) / den
-        if t > 0.004 and -1e-6 <= u <= 1 + 1e-6 and (best is None or t < best): best = t
-    return best if best is not None else default
-def flat(s):
-    c, al, a, b, p = s; return [c[0], c[1], c[2], al, a, b, p]
-def cr(p0, p1, p2, p3, t): return [0.5 * ((2 * p1[i]) + (-p0[i] + p2[i]) * t + (2 * p0[i] - 5 * p1[i] + 4 * p2[i] - p3[i]) * t * t + (-p0[i] + 3 * p1[i] - 3 * p2[i] + p3[i]) * t ** 3) for i in range(7)]
-F = [flat(s) for s in ST]
-def station(u):
-    i = min(int(u), len(F) - 2); t = u - i
-    return cr(F[max(i - 1, 0)], F[i], F[i + 1], F[min(i + 2, len(F) - 1)], t)
-US = [0.5 + 0.5 * k for k in range(15)]            # 0.5, 1.0, ... 7.5 → 駅7.5手前まで(最後は駅8)
-US = [u for u in US if u < 8] + [8.0]
+# 輪(左足): 参照画像の側面輪郭(foot_contour.json: D=前(甲)側, P=後ろ・底側。ankle→ball)の弦で決める
+CT = json.load(open("scripts/foot_contour.json")); TW = json.load(open("scripts/foot_topw.json"))
+def arcpts(pts):
+    d = [0.0]
+    for p, q in zip(pts[:-1], pts[1:]): d.append(d[-1] + math.hypot(q[0] - p[0], q[1] - p[1]))
+    return pts, [x / d[-1] for x in d]
+def at(curve, t):
+    pts, d = curve
+    for i in range(len(d) - 1):
+        if d[i] <= t <= d[i + 1]:
+            f = (t - d[i]) / max(d[i + 1] - d[i], 1e-9); return (pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f)
+    return tuple(pts[-1])
+CD, CP = arcpts(CT["D"]), arcpts(CT["P"])
+def width_a(yc):
+    # 上面図の幅(足首=134px → つけ根=194px)を 0.0275 → 0.0395 に写す
+    w = None
+    for (y0, w0), (y1, w1) in zip(TW[:-1], TW[1:]):
+        if y1 <= yc <= y0: w = w0 + (w1 - w0) * (y0 - yc) / (y0 - y1); break
+    if w is None: return 0.0275 + 0.004 * sm((yc - 0.04) / 0.05)
+    return 0.0275 + 0.012 * max(0.0, min(1.15, (w - 134) / 60.0))
+NRG = 16
+TS = [(k / (NRG - 1)) ** 1.0 for k in range(NRG)]; TS[0] = 0.04
 bm = bmesh.new(); bm.from_mesh(body.data); bm.verts.ensure_lookup_table()
 old_n = len(bm.verts)
 # 1) 切り離し
@@ -59,18 +52,17 @@ for sg in (1, -1):
     phis = [math.atan2(v.co.y - cy, v.co.x - cx) for v in r0]
     thetas = [math.atan2(-math.sin(p), sg * math.cos(p)) for p in phis]
     prev = r0; rings = []
-    for u in US:
-        cxx, cyy, czz, al, a, b, p = station(u); al = math.radians(al)
-        c = Vector((sg * cxx, cyy, czz)); X = Vector((sg, 0, 0)); N = Vector((0, -math.cos(al), math.sin(al))); bf = dorsal_t(cyy, czz, al, b)
+    for ki, t in enumerate(TS):
+        D = at(CD, t); P = at(CP, t); cyy = (D[0] + P[0]) / 2; czz = (D[1] + P[1]) / 2
+        nv = Vector((0, D[0] - P[0], D[1] - P[1])); b = nv.length / 2; N = nv.normalized()
+        cxx = 0.0535 + 0.004 * sm((0.06 - cyy) / 0.12); a = width_a(cyy); p = 2.3 if t < 0.8 else 2.6
+        c = Vector((sg * cxx, cyy, czz)); X = Vector((sg, 0, 0)); u = ki * 8.0 / (NRG - 1)
         ring = []
         for th in thetas:
             ct, st_ = math.cos(th), math.sin(th); e = 2.0 / p
-            x_ = a * math.copysign(abs(ct) ** e, ct); n_ = (bf if st_ > 0 else b) * math.copysign(abs(st_) ** e, st_)
-            P = c + X * x_ + N * n_
-            # 土踏まず・くるぶし(位置で決まる補正。左足の式、右足は x を反転して使う)
-            x, y, z = abs(P.x), P.y, P.z; x0, y0, z0 = x, y, z
-            ar = sm((y0 + 0.045) / 0.03) * (1 - sm((y0 - 0.035) / 0.03)); m = 1 - sm((x0 - 0.02) / 0.045)
-            z += 0.012 * ar * m * (1 - sm((z0 - 0.01) / 0.04)); x += 0.007 * ar * m * (1 - sm((z0 - 0.005) / 0.05))
+            x_ = a * math.copysign(abs(ct) ** e, ct); n_ = b * math.copysign(abs(st_) ** e, st_)
+            P3 = c + X * x_ + N * n_
+            x, y, z = abs(P3.x), P3.y, P3.z; x0, y0, z0 = x, y, z
             if x0 < 0.0575: x -= 0.0045 * gs((y0 - 0.025) / 0.018, (z0 - 0.085) / 0.016)
             else: x += 0.0045 * gs((y0 - 0.035) / 0.018, (z0 - 0.062) / 0.015)
             v = bm.verts.new(Vector((sg * x, y, z))); ring.append(v)
