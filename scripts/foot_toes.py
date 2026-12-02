@@ -11,7 +11,7 @@ YB = -0.077                                                  # 足指の付け�
 n_sq = 0
 for v in body.data.vertices:
     if v.co.z < 0.075 and v.co.y < YB + 0.002 and abs(v.co.x) > 0.005:
-        v.co.y = YB + 0.002 + (v.co.y - (YB + 0.002)) * 0.12; n_sq += 1
+        v.co.y = YB + 0.002 + (v.co.y - (YB + 0.002)) * 0.0; n_sq += 1
 for v in body.data.vertices:
     if v.co.z < 0.095 and v.co.y < YB + 0.07 and abs(v.co.x) > 0.005:
         f_ = sm((YB + 0.07 - v.co.y) / 0.07); v.co.z = 0.0035 + (v.co.z - 0.0035) * (1 - 0.6 * f_)
