@@ -137,6 +137,10 @@ for sg in (1, -1):
             bridge(prevr, ring); prevr = ring
         for q in range(m - 1):
             f_ = bm.faces.new((prevr[q], prevr[q + 1], prevr[2 * m - 2 - q], prevr[2 * m - 1 - q])); f_.smooth = True; newfaces.append(f_)
+# 皮膚をブーツの下で5mm縮める DISPLACE(under_boots)の重みを、脚の輪(切り口)の平均値で新しい頂点にも与える(段差の原因だった)
+gi = body.vertex_groups["under_boots"].index; dl = bm.verts.layers.deform.active
+w0 = [v[dl].get(gi, 0.0) for sg_ in (1, -1) for v in rings0[sg_]]; ub = sum(w0) / len(w0); info["under_boots_ring0_avg"] = ub
+for key in list(wts.keys()): grp(wts[key][0][0], "under_boots", ub)
 bm.verts.index_update(); bm.faces.ensure_lookup_table()
 bmesh.ops.recalc_face_normals(bm, faces=newfaces)
 for f in newfaces: f.material_index = 0
