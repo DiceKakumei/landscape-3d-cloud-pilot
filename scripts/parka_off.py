@@ -79,8 +79,6 @@ def key_h(f, loc): h.location = (0, 0.05 + loc[0], 1.35 + loc[1]); h.keyframe_in
 h.location = (0, 0.05, 1.35); h.keyframe_insert("location", frame=1)
 key_h(10, (0, 0)); key_h(34, (0.14, -0.12)); key_h(60, (0.26, -0.55)); key_h(66, (0.30, -0.60))
 cs.pin_stiffness = 1.0; cs.keyframe_insert("pin_stiffness", frame=62); cs.pin_stiffness = 0.0; cs.keyframe_insert("pin_stiffness", frame=67)
-for fc in (h.animation_data.action.fcurves if h.animation_data else []):
-    for kp in fc.keyframe_points: kp.interpolation = "BEZIER"
 # ---- 6) 描画設定(下着描画と同じ)
 SHOWP = ("HR_", "OL_HR_", "N_", "OL_N_", "FC_", "CL_", "OL_CL_")
 SHOWN = ("BD_body", "OL_BD_body", "BD_footnail", "BD_crease", "BD_soft", "BD_nail", "BD_nail_line", "EAR", "OL_jaw")
