@@ -37,7 +37,7 @@ for v in PK.data.vertices:
 log["pk_verts"] = len(PK.data.vertices); log["pull_verts"] = n_pull
 am = PK.modifiers.new("Armature", "ARMATURE"); am.object = rig
 h = bpy.data.objects.new("pull_handle", None); h.empty_display_type = "PLAIN_AXES"; h.location = (0, 0.05, 1.35); sc.collection.objects.link(h)
-hk = PK.modifiers.new("Hook", "HOOK"); hk.object = h; hk.vertex_group = "pull"; hk.matrix_inverse = h.matrix_world.inverted(); hk.center = h.location; hk.strength = 1.0
+hk = PK.modifiers.new("Hook", "HOOK"); hk.object = h; hk.vertex_group = "pull"; hk.matrix_inverse = Matrix.Translation(-Vector(h.location)); hk.center = h.location; hk.strength = 1.0
 cl = PK.modifiers.new("Cloth", "CLOTH"); cs = cl.settings
 cs.quality = 6; cs.mass = 0.25; cs.tension_stiffness = 25; cs.compression_stiffness = 25; cs.shear_stiffness = 12; cs.bending_stiffness = 1.0
 cs.tension_damping = 6; cs.compression_damping = 6; cs.shear_damping = 6; cs.bending_damping = 0.6; cs.air_damping = 1.2
@@ -68,11 +68,10 @@ bound = {}
 for o in acc:
     ms = [m for m in o.modifiers if m.type == "SUBSURF"]
     sd = o.modifiers.new("SD", "SURFACE_DEFORM"); sd.target = PK; sd.falloff = 4.0
+    idx = 1 if o.modifiers[0].type == "ARMATURE" else 0          # SD を Armature の直後・細分化の前へ(先に並べてから結合する)
+    with bpy.context.temp_override(object=o, active_object=o): bpy.ops.object.modifier_move_to_index(modifier="SD", index=idx)
     with bpy.context.temp_override(object=o, active_object=o): bpy.ops.object.surfacedeform_bind(modifier="SD")
     bound[o.name] = bool(sd.is_bound)
-    # SD を Armature の直後・細分化の前へ
-    idx = 1 if o.modifiers[0].type == "ARMATURE" else 0
-    with bpy.context.temp_override(object=o, active_object=o): bpy.ops.object.modifier_move_to_index(modifier="SD", index=idx)
 log["acc_n"] = len(acc); log["acc_unbound"] = [k for k, v in bound.items() if not v]
 # ---- 5) アニメ: 取っ手とピンの強さ
 def key_h(f, loc): h.location = (0, 0.05 + loc[0], 1.35 + loc[1]); h.keyframe_insert("location", frame=f)
