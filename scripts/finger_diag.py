@@ -20,3 +20,6 @@ for nm in ("index", "middle", "ring", "pinky"):
         n = f"{nm}{i}.L"; L = rig.data.bones[n].matrix_local.to_3x3(); rig.pose.bones[n].rotation_quaternion = (L.inverted() @ Matrix.Rotation(math.radians(ang), 3, "Y") @ L).to_quaternion()
 b = ev(); d = [(x - y).length for x, y in zip(a, b)]; r["max_disp"] = max(d); r["moved"] = sum(1 for x in d if x > 0.003); r["tail_index3"] = list(rig.pose.bones["index3.L"].tail)
 json.dump(r, open("out/finger_diag.json", "w"), indent=1)
+r["drv"] = sorted({f.data_path + "[%d]" % f.array_index for f in rig.animation_data.drivers if "index" in f.data_path or "hand.L" in f.data_path})
+r["bones"] = {n: {"head": list(rig.data.bones[n].head_local), "tail": list(rig.data.bones[n].tail_local), "posed_tail": list(rig.pose.bones[n].tail), "q": list(rig.pose.bones[n].rotation_quaternion), "scale": list(rig.pose.bones[n].scale)} for n in ("hand.L", "index1.L", "index2.L", "index3.L", "middle3.L")}
+json.dump(r, open("out/finger_diag.json", "w"), indent=1)
