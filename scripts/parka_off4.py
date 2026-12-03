@@ -96,27 +96,33 @@ for c in cs0:
     cc = cen(c)
     if abs(cc.x) > 0.2: slv[1 if cc.x > 0 else -1] = c
 hood = [c for c in cs0 if c is not body and abs(cen(c).x) < 0.2][0]
+def bloops(es):
+    es = list(es); seen = set(); out = []
+    for e in es:
+        if e in seen: continue
+        st = [e]; seen.add(e); g = []
+        while st:
+            a = st.pop(); g.append(a)
+            for v in a.verts:
+                for e2 in v.link_edges:
+                    if e2 in set(es) and e2 not in seen: seen.add(e2); st.append(e2)
+        out.append(g)
+    return out
 for sx, sl in slv.items():
-    xs = sorted(set(round(abs(v.co.x), 4) for v in sl)); inner = [v for v in sl if round(abs(v.co.x), 4) == xs[0]]
-    yc = sum(v.co.y for v in inner) / len(inner); zc = sum(v.co.z for v in inner) / len(inner)
+    ys = [v.co.y for v in sl if v.co.x * sx < 0.3]; zs = [v.co.z for v in sl if v.co.x * sx < 0.3]; yc = sum(ys) / len(ys); zc = sum(zs) / len(zs)
     near = [v.co.x * sx for v in body if v.is_valid and abs(v.co.y - yc) < 0.04 and abs(v.co.z - zc) < 0.04 and v.co.x * sx > 0.02]; xw = max(near)
-    xc = min(x for x in xs if x >= xw - 0.002)
-    ring = [v for v in sl if round(abs(v.co.x), 4) == xc]; r = sum(math.hypot(v.co.y - yc, v.co.z - zc) for v in ring) / len(ring)
-    dv = [v for v in sl if abs(v.co.x) < xc - 1e-4]; bmesh.ops.delete(bm, geom=dv, context="VERTS")
-    fs = [f for f in body_faces] if False else None
-    bm.verts.ensure_lookup_table()
-    bset = set(v.index for v in body if v.is_valid)
-    df = []
-    for f in bm.faces:
-        fc = f.calc_center_median()
-        if fc.x * sx > xw - 0.05 and math.hypot(fc.y - yc, fc.z - zc) < r + 0.008 and all(v.co.x * sx < xc - 0.003 or abs(v.co.x) < 0.2 + 0 for v in f.verts) and abs(fc.x) < xc + 0.03:
-            if all(abs(v.co.x) < xc + 0.03 for v in f.verts): df.append(f)
+    dv = [v for v in sl if v.co.x * sx < xw + 0.012]; bmesh.ops.delete(bm, geom=dv, context="VERTS")
+    sset = set(v for v in sl if v.is_valid)
+    sbe = [e for e in bm.edges if e.is_boundary and e.verts[0] in sset and e.verts[1] in sset]
+    lp = sorted(bloops(sbe), key=lambda g: sum(abs(e.verts[0].co.x) for e in g) / len(g)); ring_e = lp[0]
+    rv = [v for e in ring_e for v in e.verts]; r = sum(math.hypot(v.co.y - yc, v.co.z - zc) for v in rv) / len(rv)
+    df = [f for f in bm.faces if f.calc_center_median().x * sx > xw - 0.05 and math.hypot(f.calc_center_median().y - yc, f.calc_center_median().z - zc) < r + 0.004 and not any(v in sset for v in f.verts)]
     bmesh.ops.delete(bm, geom=df, context="FACES")
-    log.setdefault("armhole", []).append({"sx": sx, "xw": round(xw, 3), "xc": round(xc, 3), "r": round(r, 3), "ring": len(ring), "del_sleeve_verts": len(dv), "del_body_faces": len(df)})
-    ring_e = [e for e in bm.edges if e.is_boundary and all(abs(abs(v.co.x) - xc) < 1e-4 for v in e.verts) and e.verts[0].co.x * sx > 0]
-    hole_e = [e for e in bm.edges if e.is_boundary and e not in ring_e and (e.verts[0].co.x + e.verts[1].co.x) / 2 * sx > xw - 0.06 and math.hypot((e.verts[0].co.y + e.verts[1].co.y) / 2 - yc, (e.verts[0].co.z + e.verts[1].co.z) / 2 - zc) < r + 0.025 and abs((e.verts[0].co.x + e.verts[1].co.x) / 2) < xc + 0.04]
-    log["armhole"][-1].update({"ring_edges": len(ring_e), "hole_edges": len(hole_e)})
-    if ring_e and hole_e: bmesh.ops.bridge_loops(bm, edges=ring_e + hole_e, use_pairs=False, use_cyclic=False, use_merge=False)
+    sset = set(v for v in sset if v.is_valid)
+    hole_all = [e for e in bm.edges if e.is_boundary and e.verts[0] not in sset and e.verts[1] not in sset and (e.verts[0].co.x + e.verts[1].co.x) / 2 * sx > xw - 0.06 and math.hypot((e.verts[0].co.y + e.verts[1].co.y) / 2 - yc, (e.verts[0].co.z + e.verts[1].co.z) / 2 - zc) < r + 0.03]
+    hl = sorted(bloops(hole_all), key=len, reverse=True); hole_e = hl[0] if hl else []
+    log.setdefault("armhole", []).append({"sx": sx, "xw": round(xw, 3), "r": round(r, 3), "del_sleeve_verts": len(dv), "del_body_faces": len(df), "ring_edges": len(ring_e), "hole_edges": len(hole_e), "hole_loops": [len(g) for g in hl], "sleeve_loops": [len(g) for g in lp]})
+    if ring_e and hole_e: bmesh.ops.bridge_loops(bm, edges=list(ring_e) + list(hole_e), use_pairs=False, use_cyclic=False, use_merge=False)
 # フード: 襟ぐりの近い境界頂点を溶接(2cm以内)
 bm.verts.ensure_lookup_table(); bm.verts.index_update()
 cs1 = comps(bm); body2 = max(cs1, key=len); hood2 = [c for c in cs1 if c is not body2 and len(c) > 900]
@@ -281,7 +287,7 @@ def render_view(vn, tag):
     sc.render.filepath = os.path.abspath(f"out/p_{vn}_{tag:03d}.png"); bpy.ops.render.render(write_still=True)
 # ---- 9) シミュレーション(順にフレームを進める。手は前フレームの布の位置を読んで届く)
 def cluster_c(name, Pq): idx, w = clusters[name]; return (Pq[idx] * w[:, None]).sum(0) / w.sum()
-edges = np.array([[e.vertices[0], e.vertices[1]] for e in SIM.data.edges]); rest_len = np.linalg.norm(P0[edges[:, 0]] - P0[edges[:, 1]], axis=1)
+edges = np.array([[e.vertices[0], e.vertices[1]] for e in SIM.data.edges]); rest_len = None
 Pprev = P0.copy(); shifts = {}; PARAMS = {}; POS = {}; metrics = []; t0 = time.time()
 for f in range(1, N + 1):
     prm = params(f); tip = {s: TJ[s](f) for s in "LR"}
@@ -298,6 +304,7 @@ for f in range(1, N + 1):
         if f == h["fg"]: shifts[h["name"] + "_off"] = off = Vector(cluster_c(h["name"], Pprev)) - real[s]
         hk.matrix_inverse = Matrix.Translation(-ic + off)
     sc.frame_set(f); P = evpos(SIM); POS[f] = P.copy()
+    if rest_len is None: rest_len = np.maximum(np.linalg.norm(P[edges[:, 0]] - P[edges[:, 1]], axis=1), 1e-6)
     sp = np.linalg.norm(P - Pprev, axis=1) * FPS; stretch = np.linalg.norm(P[edges[:, 0]] - P[edges[:, 1]], axis=1) / rest_len
     metrics.append({"f": f, "zmin": round(float(P[:, 2].min()), 3), "zmax": round(float(P[:, 2].max()), 3), "vmax": round(float(sp.max()), 2), "stretch_max": round(float(stretch.max()), 2), "stretch_p99": round(float(np.percentile(stretch, 99)), 2), "t": round(time.time() - t0, 1),
                     "held": {h["name"]: [round(float(x), 3) for x in cluster_c(h["name"], P)] for h in HOLDS}, "tip": {s: [round(x, 3) for x in real[s]] for s in "LR"}})
