@@ -261,6 +261,16 @@ def apply_bind(P):
     for n, (o, ia, ib, ic, W, H, _z) in bind.items():
         A, B, Cc = P[ia], P[ib], P[ic]; nm = np.cross(B - A, Cc - A); ln_ = np.linalg.norm(nm, axis=1, keepdims=True); nm = nm / np.maximum(ln_, 1e-12)
         o.data.vertices.foreach_set("co", (W[:, :1] * A + W[:, 1:2] * B + W[:, 2:] * Cc + H[:, None] * nm).ravel()); o.data.update()
+if globals().get("DIAG"):
+    pose_frame(dict(prm_planned(1))); upd(); dg = {}
+    def bbx(a): return [[round(float(x), 3) for x in a.min(0)], [round(float(x), 3) for x in a.max(0)]]
+    allq = {n: np.array(v[0].data.vertices and [list(x.co) for x in v[0].data.vertices]) for n, v in bind.items()}
+    before = {n: bbx(evpos(v[0])) for n, v in bind.items()}
+    apply_bind(evpos(SKIN)); upd()
+    for n, (o, ia, ib, ic, W, H, _z) in bind.items():
+        dg[n] = {"mods": [m.type for m in o.modifiers], "sk": bool(o.data.shape_keys), "before_noarm": before[n], "after": bbx(evpos(o)), "Hmax": round(float(np.abs(H).max()), 4), "Wabs": round(float(np.abs(W).max()), 3), "raw": bbx(allq[n])}
+    json.dump(dg, open("out/parka_off4_diag.json", "w"), indent=0)
+    raise SystemExit
 # ---- 8) 描画設定
 SHOWP = ("HR_", "OL_HR_", "N_", "OL_N_", "FC_", "CL_", "OL_CL_")
 SHOWN = ("BD_body", "OL_BD_body", "BD_footnail", "BD_crease", "BD_soft", "BD_nail", "BD_nail_line", "EAR", "OL_jaw")
