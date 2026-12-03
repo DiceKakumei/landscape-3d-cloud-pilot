@@ -15,8 +15,6 @@ if rig.animation_data: rig.animation_data.action = None
 def sm(x): x = max(0.0, min(1.0, x)); return x * x * (3 - 2 * x)
 def upd(): bpy.context.view_layer.update()
 log = {}
-# 元から非表示の物(未使用パーツ)は束縛も表示もしない
-HID0 = {o.name for o in bpy.data.objects if o.hide_render or (o.users_collection and all(c.hide_render for c in o.users_collection))}
 pbs = rig.pose.bones; rb = rig.data.bones
 def reset_pose():
     for pb in pbs: pb.location = (0, 0, 0); pb.rotation_mode = "QUATERNION"; pb.rotation_quaternion = (1, 0, 0, 0); pb.scale = (1, 1, 1)
@@ -210,7 +208,7 @@ cl = SIM.modifiers.new("Cloth", "CLOTH"); cs = cl.settings
 cs.quality = 6; cs.mass = 0.25; cs.tension_stiffness = 25; cs.compression_stiffness = 25; cs.shear_stiffness = 12; cs.bending_stiffness = 1.0
 cs.tension_damping = 6; cs.compression_damping = 6; cs.shear_damping = 6; cs.bending_damping = 0.6; cs.air_damping = 1.2
 cs.vertex_group_mass = "pin"; cs.pin_stiffness = 1.0
-co = cl.collision_settings; co.use_collision = True; co.distance_min = 0.006; co.collision_quality = 3; co.use_self_collision = True; co.self_distance_min = 0.005; co.self_friction = 5.0
+co = cl.collision_settings; co.use_collision = True; co.distance_min = 0.002; co.collision_quality = 3; co.use_self_collision = True; co.self_distance_min = 0.002; co.self_friction = 5.0
 cl.point_cache.frame_start = 1; cl.point_cache.frame_end = N
 sc.use_gravity = True; sc.gravity = (0, 0, -9.81)
 def collider(src, name, drop_hands=False):
@@ -222,7 +220,7 @@ def collider(src, name, drop_hands=False):
                 if gi[g.group].startswith(("hand.", "thumb", "index", "middle", "ring", "pinky", "f_")) and g.weight > 0.3: dl.append(v); break
         bmesh.ops.delete(bm2, geom=list(set(dl)), context="VERTS"); bm2.to_mesh(c.data); bm2.free()
     a = c.modifiers.new("Armature", "ARMATURE"); a.object = rig
-    c.modifiers.new("Collision", "COLLISION"); c.collision.thickness_outer = 0.004; c.collision.cloth_friction = 2.0; c.hide_render = True
+    c.modifiers.new("Collision", "COLLISION"); c.collision.thickness_outer = 0.001; c.collision.cloth_friction = 2.0; c.hide_render = True
     return c
 collider("BD_body", "COL_body", True); collider("CL_shirt", "COL_shirt"); collider("CL_pants", "COL_pants")
 fl = bpy.data.meshes.new("COL_floor"); bm3 = bmesh.new(); bmesh.ops.create_grid(bm3, x_segments=2, y_segments=2, size=3.0); bm3.to_mesh(fl); bm3.free()
@@ -238,7 +236,7 @@ bvh = BVHTree.FromPolygons([tuple(x) for x in P0], tris)
 PARKA_OBJ = ["CL_parka", "CL_hood", "CL_hood_neck", "CL_hood_under"]
 PFX = ("CL_facing", "CL_zip", "CL_ziptape", "CL_rib", "CL_cuffrib", "CL_cuffseam", "CL_armseam", "CL_ribseam", "CL_kpocket", "CL_ktop", "CL_hood_center", "CL_hood_rim", "CL_hole", "CL_side")
 base_set = set(PARKA_OBJ) | {o.name for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(PFX)}
-BOUND = [o for o in bpy.data.objects if o.type == "MESH" and o.name not in HID0 and (o.name in base_set or (o.name.startswith("OL_") and o.name[3:] in base_set))]
+BOUND = [o for o in bpy.data.objects if o.type == "MESH" and (o.name in base_set or (o.name.startswith("OL_") and o.name[3:] in base_set))]
 bind = {}
 def frames_(A, B, C):
     e1 = B - A; e1 = e1 / np.maximum(np.linalg.norm(e1, axis=1, keepdims=True), 1e-12)
@@ -258,6 +256,9 @@ for o in BOUND:
         w = poly_3d_calc([Vector(P0[a]), Vector(P0[b]), Vector(P0[c])], loc)
         ia[k], ib[k], ic[k] = a, b, c; W[k] = (w[0], w[1], w[2]); H[k] = frames_(P0[[a]], P0[[b]], P0[[c]])[0] @ (p - np.array(loc))
     bind[o.name] = (o, ia, ib, ic, W, H, np.max(np.abs(wsp - q)) if False else 0)
+far = [n for n, v in bind.items() if np.linalg.norm(v[5], axis=1).max() > 0.08]
+log["unbound_far"] = sorted(far)
+for n in far: del bind[n]
 log["bound_objects"] = len(bind); log["bound_verts"] = int(sum(len(v[1]) for v in bind.values()))
 for n, (o, *_r) in bind.items():
     for m in list(o.modifiers):
@@ -270,14 +271,13 @@ def apply_bind(P):
         o.data.vertices.foreach_set("co", co.ravel()); o.data.update()
 # 自己チェック: 束縛した瞬間の形に戻せること(誤差0.1mm未満)、遠すぎる束縛が無いこと
 log["bind_far"] = {n: round(float(np.linalg.norm(v[5], axis=1).max()), 3) for n, v in bind.items() if np.linalg.norm(v[5], axis=1).max() > 0.06}
-log["hidden_skipped"] = sorted(n for n in HID0 if n.startswith(("CL_", "OL_CL_")))
 # ---- 8) 描画設定
 SHOWP = ("HR_", "OL_HR_", "N_", "OL_N_", "FC_", "CL_", "OL_CL_")
 SHOWN = ("BD_body", "OL_BD_body", "BD_footnail", "BD_crease", "BD_soft", "BD_nail", "BD_nail_line", "EAR", "OL_jaw")
 for o in bpy.data.objects:
     if o.type not in ("MESH", "CURVE"): continue
     if o.name.startswith(("COL_", "simsrc_")) or o.name in ("SIM", "SKIN"): o.hide_render = True; continue
-    o.hide_render = o.name in HID0 or not (o.name in SHOWN or o.name.startswith(SHOWP))
+    o.hide_render = not (o.name in SHOWN or o.name.startswith(SHOWP))
 sc.render.engine = "BLENDER_EEVEE"; sc.eevee.taa_render_samples = 8; sc.render.film_transparent = True
 sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"; sc.render.resolution_x = sc.render.resolution_y = 640
 sc.world.use_nodes = True; bg = sc.world.node_tree.nodes["Background"]; bg.inputs[0].default_value = (0, 0, 0, 1); bg.inputs[1].default_value = 0.0
@@ -319,6 +319,20 @@ for f in range(1, N + 1):
     sp = np.linalg.norm(P - Pprev, axis=1) * FPS; stretch = np.linalg.norm(P[edges[:, 0]] - P[edges[:, 1]], axis=1) / rest_len
     metrics.append({"f": f, "zmin": round(float(P[:, 2].min()), 3), "zmax": round(float(P[:, 2].max()), 3), "vmax": round(float(sp.max()), 2), "stretch_max": round(float(stretch.max()), 2), "stretch_p99": round(float(np.percentile(stretch, 99)), 2), "t": round(time.time() - t0, 1),
                     "held": {h["name"]: [round(float(x), 3) for x in cluster_c(h["name"], P)] for h in HOLDS}, "tip": {s: [round(x, 3) for x in real[s]] for s in "LR"}})
+    st_ = stretch > 1.5
+    if st_.any():
+        mid = (SIM_rest[edges[st_, 0]] + SIM_rest[edges[st_, 1]]) / 2
+        metrics[-1]["stretched"] = {"n": int(st_.sum()), "sleeve": int((np.abs(mid[:, 0]) > 0.17).sum()), "hood": int((mid[:, 2] > 1.42).sum()), "rest_len_mm": round(float(np.median(rest_len[st_]) * 1000), 1)}
+    if f == 1 or f % 10 == 0:
+        pen = {}
+        for cn in ("COL_body", "COL_shirt"):
+            ev = bpy.data.objects[cn].evaluated_get(bpy.context.evaluated_depsgraph_get()); bt = BVHTree.FromPolygons([tuple(v.co) for v in ev.data.vertices], [list(p.vertices) for p in ev.data.polygons])
+            n_ = 0
+            for p in P:
+                loc, nrm, ti, dist = bt.find_nearest(Vector(p), 0.03)
+                if loc is not None and dist > 0.002 and (Vector(p) - loc).dot(nrm) < -0.7 * dist: n_ += 1
+            pen[cn] = n_
+        metrics[-1]["inside"] = pen
     Pprev = P
 log["metrics"] = metrics
 json.dump(log, open("out/parka_off4.json", "w"), ensure_ascii=False, indent=1)
