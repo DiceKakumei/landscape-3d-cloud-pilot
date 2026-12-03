@@ -459,6 +459,25 @@ for f in range(1, N + 1):
             pen[cn] = n_
         metrics[-1]["inside"] = pen
     Pprev = P
+# 表示用の貫通除去: シャツ/体の内側に入った布の頂点を表面の外へ(計算結果そのものは変えない。数値の inside は除去前)
+cnt = []
+for f in range(1, N + 1):
+    pose_frame(PARAMS[f]); dg = bpy.context.evaluated_depsgraph_get(); trees = []
+    for cn in ("COL_shirt", "COL_body"):
+        ev = bpy.data.objects[cn].evaluated_get(dg); trees.append(BVHTree.FromPolygons([tuple(v.co) for v in ev.data.vertices], [list(q.vertices) for q in ev.data.polygons]))
+    P = POS[f]; D = np.zeros_like(P); n_ = 0
+    for i in range(NV):
+        p = Vector(P[i])
+        for bt in trees:
+            loc, nrm, ti, dist = bt.find_nearest(p, 0.035)
+            if loc is None: continue
+            sd = (p - loc).dot(nrm)
+            if sd < 0.007 and (sd > 0 or -sd > 0.6 * dist): p = loc + nrm * 0.007; n_ += 1
+        D[i] = np.array(p) - P[i]
+    S_ = np.array([(D[i] + D[adj[i]].mean(0)) / 2 if adj[i] else D[i] for i in range(NV)])
+    m_ = np.linalg.norm(D, axis=1) > np.linalg.norm(S_, axis=1); S_[m_] = D[m_]      # 押し出し量は減らさず、周りをなじませる
+    POS[f] = P + S_; cnt.append(n_)
+log["depenetrated_max"] = int(max(cnt))
 log["metrics"] = metrics
 json.dump(log, open("out/parka_off5.json", "w"), ensure_ascii=False, indent=1)
 unsolo()
