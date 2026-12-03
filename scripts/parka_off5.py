@@ -367,6 +367,7 @@ for m, _ in sv: m.show_viewport = False
 upd(); Q0 = {o.name: evpos(o) for o in BOUND}      # T字
 pose_frame(PARAMS[1]); Q1 = {o.name: evpos(o) for o in BOUND}; reset_pose(); upd()      # 最初の姿勢
 for m, v in sv: m.show_viewport = v
+bvh1 = BVHTree.FromPolygons([tuple(x) for x in P1], tris); n_fb = [0]
 for o in BOUND:
     had_sk = bool(o.data.shape_keys); q = Q0[o.name]; q1 = Q1[o.name]
     M = np.array(o.matrix_world); wsp = q @ M[:3, :3].T + M[:3, 3]; wsp1 = q1 @ M[:3, :3].T + M[:3, 3]
@@ -375,11 +376,16 @@ for o in BOUND:
         loc, nrm, ti, dist = bvh.find_nearest(Vector(p)); a, b, c = tris[ti]
         w = poly_3d_calc([Vector(P0[a]), Vector(P0[b]), Vector(P0[c])], loc)
         ia[k], ib[k], ic[k] = a, b, c; W[k] = (w[0], w[1], w[2]); H[k] = frames_(P1[[a]], P1[[b]], P1[[c]])[0] @ (wsp1[k] - W[k] @ P1[[a, b, c]])
+        if np.linalg.norm(H[k]) > 0.03:      # T字で選んだ層が最初の姿勢で離れる所(脇の縫合部など)は、最初の姿勢で最も近い面に付ける
+            loc, nrm, ti, dist = bvh1.find_nearest(Vector(wsp1[k])); a, b, c = tris[ti]
+            w = poly_3d_calc([Vector(P1[a]), Vector(P1[b]), Vector(P1[c])], loc); ia[k], ib[k], ic[k] = a, b, c; W[k] = (w[0], w[1], w[2])
+            H[k] = frames_(P1[[a]], P1[[b]], P1[[c]])[0] @ (wsp1[k] - np.array(loc)); n_fb[0] += 1
     if had_sk: o.shape_key_clear(); log.setdefault("shapekeys_cleared", []).append(o.name)
     bind[o.name] = (o, ia, ib, ic, W, H, np.max(np.abs(wsp - q)) if False else 0)
 far = [n for n, v in bind.items() if np.linalg.norm(v[5], axis=1).max() > 0.08]
 log["unbound_far"] = sorted(far)
 for n in far: del bind[n]
+log["bind_fallback"] = n_fb[0]; assert "CL_parka" in bind and "CL_hood" in bind, "本体が束縛されていない: " + str(far[:5])
 log["bound_objects"] = len(bind); log["bound_verts"] = int(sum(len(v[1]) for v in bind.values()))
 for n, (o, *_r) in bind.items():
     for m in list(o.modifiers):
@@ -433,7 +439,7 @@ for f in range(1, N + 1):
     real = pose_frame(PARAMS[f])
     sc.frame_set(f); pose_frame(PARAMS[f]); P = evpos(SIM); POS[f] = P.copy()
     if f % 10 == 0: print("sim", f, round(time.time() - t0, 1), flush=True)
-    if rest_len is None: rest_len = np.maximum(np.linalg.norm(P[edges[:, 0]] - P[edges[:, 1]], axis=1), 1e-6)
+    if rest_len is None: rest_len = np.maximum(np.linalg.norm(SIM_rest[edges[:, 0]] - SIM_rest[edges[:, 1]], axis=1), 0.003)      # 基準は元の型紙(T字)
     sp = np.linalg.norm(P - Pprev, axis=1) * FPS; stretch = np.linalg.norm(P[edges[:, 0]] - P[edges[:, 1]], axis=1) / rest_len
     metrics.append({"f": f, "zmin": round(float(P[:, 2].min()), 3), "zmax": round(float(P[:, 2].max()), 3), "vmax": round(float(sp.max()), 2), "stretch_max": round(float(stretch.max()), 2), "stretch_p99": round(float(np.percentile(stretch, 99)), 2), "t": round(time.time() - t0, 1),
                     "held": {h["name"]: [round(float(x), 3) for x in cluster_c(h["name"], P)] for h in HOLDS}, "tip": {s: [round(x, 3) for x in real[s]] for s in "LR"}, "in_sleeve": {s: in_sleeve(s, P) for s in "LR"}, "slide": {s: round(SLIDE.get(s, {}).get(f, 0.0), 3) for s in "LR"}})
