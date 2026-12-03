@@ -99,7 +99,7 @@ hood = [c for c in cs0 if c is not body and abs(cen(c).x) < 0.2][0]
 for sx, sl in slv.items():
     xs = sorted(set(round(abs(v.co.x), 4) for v in sl)); inner = [v for v in sl if round(abs(v.co.x), 4) == xs[0]]
     yc = sum(v.co.y for v in inner) / len(inner); zc = sum(v.co.z for v in inner) / len(inner)
-    near = [v.co.x * sx for v in body if abs(v.co.y - yc) < 0.04 and abs(v.co.z - zc) < 0.04 and v.co.x * sx > 0.02]; xw = max(near)
+    near = [v.co.x * sx for v in body if v.is_valid and abs(v.co.y - yc) < 0.04 and abs(v.co.z - zc) < 0.04 and v.co.x * sx > 0.02]; xw = max(near)
     xc = min(x for x in xs if x >= xw - 0.002)
     ring = [v for v in sl if round(abs(v.co.x), 4) == xc]; r = sum(math.hypot(v.co.y - yc, v.co.z - zc) for v in ring) / len(ring)
     dv = [v for v in sl if abs(v.co.x) < xc - 1e-4]; bmesh.ops.delete(bm, geom=dv, context="VERTS")
