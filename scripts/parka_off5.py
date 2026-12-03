@@ -218,7 +218,7 @@ SIM.vertex_groups.new(name="pin")
 for s in "LR":
     vg = SIM.vertex_groups.new(name="slv" + s)
     for i in np.where(TAG == SIDE[s])[0]:
-        u = abs(SIM_rest[i][0]); w = 1.0 if u > XA[s] + 0.11 else 0.9 * sm((u - XA[s] - 0.02) / 0.09)
+        u = abs(SIM_rest[i][0]); w = 1.0 if u > XE[s] - 0.03 else 0.92 * sm((u - XA[s] - 0.02) / (XE[s] - XA[s] - 0.05))
         vg.add([int(i)], float(w), "REPLACE")
 # ---- 6) 目標形状(全フレーム)
 # 抜く袖: 持つ手(holder)が袖口を引く。 slide=(開始, 終了) の間は袖が肩→腕→手先→持つ手 の線に沿う
@@ -316,7 +316,7 @@ SIM.hide_render = True
 solo()
 pinw = {}
 for s in "LR":
-    ids = np.where(TAG == SIDE[s])[0]; pinw[s] = ids[np.abs(SIM_rest[ids, 0]) > XA[s] + 0.03]
+    ids = np.where(TAG == SIDE[s])[0]; pinw[s] = ids[np.abs(SIM_rest[ids, 0]) > XE[s] - 0.08]      # 脇の凹みを押すと辺が伸びるので肘側だけ
 held = np.unique(np.concatenate([clusters[h["name"]][0] for h in HOLDS])); pidx = np.unique(np.concatenate([pinw["L"], pinw["R"], held]))
 adj = [[] for _ in range(NV)]
 for e_ in SIM.data.edges: a_, b_ = e_.vertices; adj[a_].append(b_); adj[b_].append(a_)
@@ -344,7 +344,7 @@ for f in range(1, N + 1):
 log["pushed_max"] = int(max(pushed))
 print("goals done", round(time.time() - T0, 1), flush=True); unsolo()
 # ---- 7) 見た目のメッシュをSIMへ束縛(静止姿勢=最初の姿勢の入力形状に対して)
-reset_pose(); upd(); P0 = SIM_rest.copy()
+pose_frame(PARAMS[1]); P1 = evpos(SKIN); reset_pose(); upd(); P0 = SIM_rest.copy()
 tris = []
 for p in SIM.data.polygons:
     vs = list(p.vertices)
@@ -359,20 +359,22 @@ def frames_(A, B, C):
     e1 = B - A; e1 = e1 / np.maximum(np.linalg.norm(e1, axis=1, keepdims=True), 1e-12)
     n = np.cross(B - A, C - A); n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
     return np.stack([e1, np.cross(n, e1), n], axis=1)      # 行=接線,従法線,法線
+BOUND = [o for o in BOUND if len(o.data.vertices)]
 for o in BOUND:
-    if len(o.data.vertices) == 0: continue
     if o.data.users > 1: o.data = o.data.copy()
-    had_sk = bool(o.data.shape_keys)
-    sv = [(m, m.show_viewport) for m in o.modifiers if m.type != "ARMATURE"]
-    for m, _ in sv: m.show_viewport = False
-    upd(); q = evpos(o)
-    for m, v in sv: m.show_viewport = v
-    M = np.array(o.matrix_world); wsp = q @ M[:3, :3].T + M[:3, 3]
+sv = [(m, m.show_viewport) for o in BOUND for m in o.modifiers if m.type != "ARMATURE"]
+for m, _ in sv: m.show_viewport = False
+upd(); Q0 = {o.name: evpos(o) for o in BOUND}      # T字
+pose_frame(PARAMS[1]); Q1 = {o.name: evpos(o) for o in BOUND}; reset_pose(); upd()      # 最初の姿勢
+for m, v in sv: m.show_viewport = v
+for o in BOUND:
+    had_sk = bool(o.data.shape_keys); q = Q0[o.name]; q1 = Q1[o.name]
+    M = np.array(o.matrix_world); wsp = q @ M[:3, :3].T + M[:3, 3]; wsp1 = q1 @ M[:3, :3].T + M[:3, 3]
     ia = np.zeros(len(q), int); ib = ia.copy(); ic = ia.copy(); W = np.zeros((len(q), 3)); H = np.zeros((len(q), 3))
     for k, p in enumerate(wsp):
         loc, nrm, ti, dist = bvh.find_nearest(Vector(p)); a, b, c = tris[ti]
         w = poly_3d_calc([Vector(P0[a]), Vector(P0[b]), Vector(P0[c])], loc)
-        ia[k], ib[k], ic[k] = a, b, c; W[k] = (w[0], w[1], w[2]); H[k] = frames_(P0[[a]], P0[[b]], P0[[c]])[0] @ (p - np.array(loc))
+        ia[k], ib[k], ic[k] = a, b, c; W[k] = (w[0], w[1], w[2]); H[k] = frames_(P1[[a]], P1[[b]], P1[[c]])[0] @ (wsp1[k] - W[k] @ P1[[a, b, c]])
     if had_sk: o.shape_key_clear(); log.setdefault("shapekeys_cleared", []).append(o.name)
     bind[o.name] = (o, ia, ib, ic, W, H, np.max(np.abs(wsp - q)) if False else 0)
 far = [n for n, v in bind.items() if np.linalg.norm(v[5], axis=1).max() > 0.08]
