@@ -8,7 +8,7 @@ import numpy as np
 from mathutils import Vector, Matrix, Quaternion
 from mathutils.bvhtree import BVHTree
 from mathutils.interpolate import poly_3d_calc
-MODE = globals().get("MODE", "sim"); STEP = globals().get("STEP", 10); VSEL = globals().get("VSEL", ("front", "side")); SAVE = globals().get("SAVE", False); NMAX = globals().get("NMAX", 175)
+MODE = globals().get("MODE", "sim"); STEP = globals().get("STEP", 10); VSEL = globals().get("VSEL", ("front", "side")); SAVE = globals().get("SAVE", False); NMAX = globals().get("NMAX", 190)
 os.makedirs("out", exist_ok=True); sc = bpy.context.scene; rig = bpy.data.objects["BD_rig"]
 N = NMAX; FPS = 30; sc.render.fps = FPS; sc.frame_start = 1; sc.frame_end = N
 if rig.animation_data: rig.animation_data.action = None
@@ -64,9 +64,7 @@ def pose_frame(prm):
         c = prm["curl"][s]; sx = SIDE[s]
         for nm in ("index", "middle", "ring", "pinky"):
             for i, ang in ((1, 60), (2, 70), (3, 45)): setR(f"{nm}{i}.{s}", Matrix.Rotation(math.radians(ang) * sx * c, 3, "Y"))
-        for i, ang in ((1, 20), (2, 25), (3, 30)):
-            try: setR(f"thumb{i}.{s}", Matrix.Rotation(math.radians(ang) * sx * c, 3, "Y"))
-            except Exception: pass
+        for i, ang in ((1, 25), (2, 30), (3, 30)): setR(f"thumb{i}.{s}", Matrix.Rotation(math.radians(ang) * c, 3, "X"))
     upd(); return tips
 # ---- 3) 計算用の布(SIM): CL_parka+CL_hood をコピーして結合 → 縫合
 cps = []
@@ -157,7 +155,7 @@ EXTL = lw("L", 0.10, -0.40, 1.30); EXTR = lw("R", 0.10, -0.40, 1.30); HANG = lw(
 KEYS = {
  "L": [(1, rtip["L"]), (15, GP("L")), (26, MID("L")), (37, PULL("L")), (40, PULL("L")), (56, FRL), (64, FRL),
        (76, lw("L", 0.20, 0.05, 1.12)), (80, lw("L", 0.20, 0.05, 1.12)), (89, lw("L", 0.0, -0.20, 1.17)), (96, lw("L", 0.0, -0.20, 1.17)),
-       (108, lw("R", 0.12, -0.24, 1.16)), (121, lw("L", 0.10, -0.36, 1.18)), (129, lw("L", 0.10, -0.36, 1.18)), (148, rtip["L"])],
+       (108, lw("R", 0.12, -0.24, 1.16)), (119, lw("L", 0.10, -0.34, 1.18)), (140, lw("L", 0.10, -0.34, 1.18)), (162, rtip["L"])],
  "R": [(1, rtip["R"]), (15, GP("R")), (26, MID("R")), (37, PULL("R")), (40, PULL("R")), (60, FRL), (66, FRL),
        (78, lw("L", 0.0, -0.30, 1.21)), (88, lw("R", 0.06, -0.21, 1.18)), (96, lw("R", 0.06, -0.21, 1.18)),
        (108, lw("R", 0.20, 0.05, 1.12)), (120, lw("R", 0.22, -0.03, 1.05)), (134, rtip["R"])]}
@@ -166,7 +164,7 @@ TJ = {s: traj(KEYS[s]) for s in "LR"}
 HOLDS = [dict(name="panelL", s="L", fg=15, on=(13, 17), off=(40, 46), a0=5, R=0.045, kind="panel"),
          dict(name="panelR", s="R", fg=15, on=(13, 17), off=(40, 46), a0=5, R=0.045, kind="panel"),
          dict(name="cuffL", s="R", fg=60, on=(58, 63), off=(92, 98), a0=44, R=0.035, kind="cuff"),
-         dict(name="cuffR", s="L", fg=90, on=(88, 93), off=(122, 128), a0=78, R=0.035, kind="cuff")]
+         dict(name="cuffR", s="L", fg=90, on=(88, 93), off=(138, 145), a0=78, R=0.035, kind="cuff")]
 def curl(s, f):
     c = 0.0
     for h in HOLDS:
@@ -256,6 +254,7 @@ def frames_(A, B, C):
 for o in BOUND:
     if len(o.data.vertices) == 0: continue
     if o.data.users > 1: o.data = o.data.copy()
+    had_sk = bool(o.data.shape_keys)
     sv = [(m, m.show_viewport) for m in o.modifiers if m.type != "ARMATURE"]
     for m, _ in sv: m.show_viewport = False
     upd(); q = evpos(o)
@@ -266,6 +265,7 @@ for o in BOUND:
         loc, nrm, ti, dist = bvh.find_nearest(Vector(p)); a, b, c = tris[ti]
         w = poly_3d_calc([Vector(P0[a]), Vector(P0[b]), Vector(P0[c])], loc)
         ia[k], ib[k], ic[k] = a, b, c; W[k] = (w[0], w[1], w[2]); H[k] = frames_(P0[[a]], P0[[b]], P0[[c]])[0] @ (p - np.array(loc))
+    if had_sk: o.shape_key_clear(); log.setdefault("shapekeys_cleared", []).append(o.name)
     bind[o.name] = (o, ia, ib, ic, W, H, np.max(np.abs(wsp - q)) if False else 0)
 far = [n for n, v in bind.items() if np.linalg.norm(v[5], axis=1).max() > 0.08]
 log["unbound_far"] = sorted(far)
@@ -298,8 +298,8 @@ ld = bpy.data.lights.new("sun", "SUN"); ld.energy = math.pi; ld.angle = 0.0; ld.
 sun = bpy.data.objects.new("sun", ld); sc.collection.objects.link(sun)
 cd = bpy.data.cameras.new("cam"); cd.type = "ORTHO"; cd.clip_start = 0.01; cd.clip_end = 100
 cam = bpy.data.objects.new("cam", cd); sc.collection.objects.link(cam); sc.camera = cam
-VIEWS = {"front": ((0, -1, 0.08), (0, 0.1, 0.85), 1.9), "back": ((0, 1, 0.08), (0, 0.1, 0.85), 1.9), "left": ((1, 0, 0.05), (0, 0.1, 0.85), 1.9), "right": ((-1, 0, 0.05), (0, 0.1, 0.85), 1.9),
-         "qfront": ((-0.6, -0.8, 0.15), (0, 0.1, 0.85), 1.9), "qback": ((0.6, 0.8, 0.15), (0, 0.1, 0.85), 1.9), "upper": ((-0.5, -0.85, 0.1), (0, 0.0, 1.15), 1.0), "side": ((1, 0, 0.05), (0, 0.1, 0.85), 1.9)}
+VIEWS = {"front": ((0, -1, 0.08), (0, 0.1, 0.85), 2.2), "back": ((0, 1, 0.08), (0, 0.1, 0.85), 2.2), "left": ((1, 0, 0.05), (0, 0.1, 0.85), 2.2), "right": ((-1, 0, 0.05), (0, 0.1, 0.85), 2.2),
+         "qfront": ((-0.6, -0.8, 0.15), (0, 0.1, 0.85), 2.2), "qback": ((0.6, 0.8, 0.15), (0, 0.1, 0.85), 2.2), "upper": ((-0.5, -0.85, 0.1), (0, 0.0, 1.15), 1.0), "side": ((1, 0, 0.05), (0, 0.1, 0.85), 2.2)}
 def render_view(vn, tag):
     d, C, sc_ = VIEWS[vn]; cd.ortho_scale = sc_
     dv = Vector(d).normalized(); up = Vector((0, 0, 1)); side = up.cross(dv).normalized(); up2 = dv.cross(side)
@@ -334,7 +334,8 @@ for f in range(1, N + 1):
     if st_.any():
         mid = (SIM_rest[edges[st_, 0]] + SIM_rest[edges[st_, 1]]) / 2
         metrics[-1]["stretched"] = {"n": int(st_.sum()), "sleeve": int((np.abs(mid[:, 0]) > 0.17).sum()), "hood": int((mid[:, 2] > 1.42).sum()), "rest_len_mm": round(float(np.median(rest_len[st_]) * 1000), 1)}
-    if f == 1 or f % 10 == 0:
+    metrics[-1]["grip_mm"] = {h["name"]: round(float((Vector(cluster_c(h["name"], P)) - real[h["s"]]).length * 1000), 1) for h in HOLDS if h["on"][1] <= f <= h["off"][0]}
+    if True:
         pen = {}
         for cn in ("COL_body", "COL_shirt"):
             ev = bpy.data.objects[cn].evaluated_get(bpy.context.evaluated_depsgraph_get()); bt = BVHTree.FromPolygons([tuple(v.co) for v in ev.data.vertices], [list(p.vertices) for p in ev.data.polygons])
@@ -353,4 +354,20 @@ frames = [f for f in range(1, N + 1) if f % STEP == 0 or f == 1 or f == N]
 for f in frames:
     pose_frame(PARAMS[f]); apply_bind(POS[f]); upd()
     for vn in VSEL: render_view(vn, f)
-if SAVE: bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("out/taiso_parka_off_v4.blend"), copy=True)
+# ---- 11) 再生できる .blend を別名で保存(骨はキーフレーム、布に追従する見た目メッシュは1フレーム1シェイプキー)
+if SAVE:
+    keys = {}
+    for n, v in bind.items(): v[0].shape_key_add(name="Basis", from_mix=False)
+    for f in range(1, N + 1):
+        pose_frame(PARAMS[f]); apply_P = POS[f]
+        for pb in pbs: pb.keyframe_insert("rotation_quaternion", frame=f); pb.keyframe_insert("location", frame=f)
+        A_ = apply_P
+        for n, (o, ia, ib, ic, W, H, _z) in bind.items():
+            A, B, Cc = A_[ia], A_[ib], A_[ic]
+            co = W[:, :1] * A + W[:, 1:2] * B + W[:, 2:] * Cc + np.einsum("ij,ijk->ik", H, frames_(A, B, Cc))
+            k = o.shape_key_add(name=f"f{f:03d}", from_mix=False); k.data.foreach_set("co", co.ravel())
+            for ff, vv in ((f - 1, 0.0), (f, 1.0), (f + 1, 0.0)):
+                if 1 <= ff <= N: k.value = vv; k.keyframe_insert("value", frame=ff)
+    sc.frame_set(min(2, N)); upd(); hq = Vector(pbs["hand.L"].tail); pose_frame(PARAMS[min(2, N)]); assert (Vector(pbs["hand.L"].tail) - hq).length < 1e-3, "骨のキーが再生されない"
+    SIM.modifiers.remove(cl); sc.frame_set(1)
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("out/taiso_parka_off_v4.blend"), copy=True, compress=True)
