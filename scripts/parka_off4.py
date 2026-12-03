@@ -203,7 +203,7 @@ for h in HOLDS:
     e = bpy.data.objects.new("hold_" + h["name"], None); e.empty_display_type = "PLAIN_AXES"; sc.collection.objects.link(e); hold[h["name"]] = e
     mx = SIM.modifiers.new("Mix_" + h["name"], "VERTEX_WEIGHT_MIX"); mx.vertex_group_a = "pin"; mx.vertex_group_b = h["name"]; mx.mix_mode = "ADD"; mx.mix_set = "B"; mx.default_weight_a = 0.0
     for f, v in ((max(1, h["on"][0] - 1), 0.0), (h["on"][0], 0.0), (h["on"][1], 1.0), (h["off"][0], 1.0), (h["off"][1], 0.0)): mx.mask_constant = v; mx.keyframe_insert("mask_constant", frame=f)
-    hk = SIM.modifiers.new("Hook_" + h["name"], "HOOK"); hk.object = e; hk.vertex_group = h["name"]; hk.strength = 1.0
+    hk = SIM.modifiers.new("Hook_" + h["name"], "HOOK"); hk.object = e; hk.vertex_group = h["name"]; hk.strength = 1.0; hk.matrix_inverse = Matrix.Identity(4)
 cl = SIM.modifiers.new("Cloth", "CLOTH"); cs = cl.settings
 cs.quality = 6; cs.mass = 0.25; cs.tension_stiffness = 25; cs.compression_stiffness = 25; cs.shear_stiffness = 12; cs.bending_stiffness = 1.0
 cs.tension_damping = 6; cs.compression_damping = 6; cs.shear_damping = 6; cs.bending_damping = 0.6; cs.air_damping = 1.2
@@ -298,11 +298,12 @@ for f in range(1, N + 1):
         if f > fg and h["name"] in shifts: tip[s] = tip[s] + shifts[h["name"]] * (1.0 if f < h["off"][0] else 1 - sm((f - h["off"][0]) / 14))
     prm["tip"] = tip; PARAMS[f] = prm
     real = pose_frame(prm); Q = evpos(SKIN)
+    # モディファイアの値を毎フレーム書き換えるとクロスのキャッシュが止まるので、動かすのは空物体だけ(inverse=単位行列 → 空の位置=変位)
     for h in HOLDS:
-        s = h["s"]; e = hold[h["name"]]; e.location = real[s]
-        hk = SIM.modifiers["Hook_" + h["name"]]; ic = Vector(cluster_c(h["name"], Q)); off = shifts.get(h["name"] + "_off", Vector())
-        if f == h["fg"]: shifts[h["name"] + "_off"] = off = Vector(cluster_c(h["name"], Pprev)) - real[s]
-        hk.matrix_inverse = Matrix.Translation(-ic + off)
+        s = h["s"]; nm_ = h["name"]; ic = Vector(cluster_c(nm_, Q))
+        if f == h["on"][0]: shifts[nm_ + "_off"] = Vector(cluster_c(nm_, Pprev)) - real[s]
+        on = h["on"][0] <= f <= h["off"][1]
+        hold[nm_].location = real[s] + shifts[nm_ + "_off"] - ic if on else Vector()
     sc.frame_set(f); P = evpos(SIM); POS[f] = P.copy()
     if rest_len is None: rest_len = np.maximum(np.linalg.norm(P[edges[:, 0]] - P[edges[:, 1]], axis=1), 1e-6)
     sp = np.linalg.norm(P - Pprev, axis=1) * FPS; stretch = np.linalg.norm(P[edges[:, 0]] - P[edges[:, 1]], axis=1) / rest_len
