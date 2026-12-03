@@ -218,31 +218,31 @@ SIM.vertex_groups.new(name="pin")
 for s in "LR":
     vg = SIM.vertex_groups.new(name="slv" + s)
     for i in np.where(TAG == SIDE[s])[0]:
-        u = abs(SIM_rest[i][0]); w = 1.0 if u > XE[s] else 0.9 * sm((u - XA[s] - 0.02) / (XE[s] - XA[s] - 0.02))
+        u = abs(SIM_rest[i][0]); w = 1.0 if u > XA[s] + 0.11 else 0.9 * sm((u - XA[s] - 0.02) / 0.09)
         vg.add([int(i)], float(w), "REPLACE")
 # ---- 6) 目標形状(全フレーム)
 # 抜く袖: 持つ手(holder)が袖口を引く。 slide=(開始, 終了) の間は袖が肩→腕→手先→持つ手 の線に沿う
 EXT = {"L": dict(holder="R", hold="cuffL", g=60, end=86, free=(86, 94)), "R": dict(holder="L", hold="cuffR", g=92, end=120, free=(120, 128))}
 def bone_T(n): return np.array(pbs[n].matrix @ rb[n].matrix_local.inverted())
 def xf(T, p): return p @ T[:3, :3].T + T[:3, 3]
-def sleeve_goal(s, holder_tip, base):
+def sleeve_goal(s, holder_tip, base, floor):
     sx = SIDE[s]; ids = np.where(TAG == sx)[0]; R = SIM_rest[ids]; u = np.abs(R[:, 0])
     Th = bone_T("hand." + s); Tf = bone_T("forearm." + s); Tu = bone_T("upper_arm." + s)
     axis = lambda x: np.array([sx * x, rb["hand." + s].head_local.y, rb["hand." + s].head_local.z])
     tipP = xf(Th, axis(XT[s])[None])[0]; dh = tipP - xf(Th, axis(XW[s])[None])[0]; dh /= np.linalg.norm(dh)
-    v = np.array(holder_tip) - tipP; e = float(v @ dh)
-    d = max(0.0, XT[s] - XC[s] + (e if e < 0 else float(np.linalg.norm(v))))
+    v = np.array(holder_tip) - tipP; L = float(np.linalg.norm(v))
+    d = min(max(floor, L - (XT[s] - XC[s])), 0.46)      # floor=これまでの最大(戻さない)と予定量
     x = u + d; P = R.copy(); P[:, 0] = sx * x
     a = np.clip((x - XE[s] + 0.03) / 0.06, 0, 1)[:, None]; b = np.clip((x - XW[s] + 0.02) / 0.04, 0, 1)[:, None]
     out = (xf(Tu, P) * (1 - a) + xf(Tf, P) * a) * (1 - b) + xf(Th, P) * b
     over = x > XT[s]
-    if over.any() and np.linalg.norm(v) > 1e-3:
-        L = np.linalg.norm(v); n = v / L
-        rot = np.array(Vector(dh).rotation_difference(Vector(n)).to_matrix())
+    beyond = XC[s] + d - XT[s]
+    if over.any() and L > 1e-3:
+        n = v / L; rot = np.array(Vector(dh).rotation_difference(Vector(n)).to_matrix())
         P0_ = R[over].copy(); P0_[:, 0] = sx * XT[s]
         rad = (xf(Th, P0_) - tipP) @ rot.T
-        t = np.minimum(x[over] - XT[s], L + 0.03)[:, None]
-        k = sm(e / 0.03 + 1.0)
+        t = (np.clip((x[over] - XT[s]) / max(beyond, 0.02), 0, 1.05) * L)[:, None]      # 袖口が持つ手に来るように割り付ける
+        k = sm(beyond / 0.06)
         out[over] = out[over] * (1 - k) + (tipP + n * t + rad) * k
     f_ = sm(d / 0.05)
     base[ids] = base[ids] * (1 - f_) + out * f_
@@ -266,7 +266,9 @@ for f in range(1, N + 1):
     for s, c in EXT.items():
         hd = next(x for x in HOLDS if x["name"] == c["hold"])
         if c["g"] <= f <= hd["off"][1]:
-            if f <= c["end"]: SLIDE.setdefault(s, {})[f] = sleeve_goal(s, real[c["holder"]], G)
+            if f <= c["end"]:
+                prev = max(SLIDE.get(s, {}).values(), default=0.0)
+                SLIDE.setdefault(s, {})[f] = sleeve_goal(s, real[c["holder"]], G, max(prev, 0.42 * sm((f - c["g"] - 8) / (c["end"] - c["g"] - 8))))
             else:      # 抜けた後は、抜け切った形を持つ手と一緒に平行移動
                 e_ = c["end"]; ids = np.where(TAG == SIDE[s])[0]; G[ids] = GOAL[e_][ids] + np.array(real[c["holder"]] - REAL[e_][c["holder"]])
     for h in HOLDS:
@@ -310,9 +312,39 @@ collider("BD_body", "COL_body", True); collider("CL_shirt", "COL_shirt"); collid
 fl = bpy.data.meshes.new("COL_floor"); bm3 = bmesh.new(); bmesh.ops.create_grid(bm3, x_segments=2, y_segments=2, size=3.0); bm3.to_mesh(fl); bm3.free()
 fo = bpy.data.objects.new("COL_floor", fl); fo.location = (0, 0.3, 0.0); sc.collection.objects.link(fo); fo.modifiers.new("Collision", "COLLISION"); fo.collision.cloth_friction = 8.0; fo.hide_render = True
 SIM.hide_render = True
+# 固定する頂点の目標がシャツや体の中に入らないように外へ出す
+solo()
+pinw = {}
+for s in "LR":
+    ids = np.where(TAG == SIDE[s])[0]; pinw[s] = ids[np.abs(SIM_rest[ids, 0]) > XA[s] + 0.03]
+held = np.unique(np.concatenate([clusters[h["name"]][0] for h in HOLDS])); pidx = np.unique(np.concatenate([pinw["L"], pinw["R"], held]))
+adj = [[] for _ in range(NV)]
+for e_ in SIM.data.edges: a_, b_ = e_.vertices; adj[a_].append(b_); adj[b_].append(a_)
+def push(G, trees):
+    n_ = 0
+    for i in pidx:
+        p = Vector(G[i])
+        for bt in trees:
+            loc, nrm, ti, dist = bt.find_nearest(p, 0.035)
+            if loc is None: continue
+            sd = (p - loc).dot(nrm)
+            if sd < 0.007 and (sd > 0 or -sd > 0.6 * dist): p = loc + nrm * 0.007; n_ += 1
+        G[i] = p
+    return n_
+pushed = []
+for f in range(1, N + 1):
+    pose_frame(PARAMS[f]); dg = bpy.context.evaluated_depsgraph_get(); trees = []
+    for cn in ("COL_body", "COL_shirt"):
+        ev = bpy.data.objects[cn].evaluated_get(dg); trees.append(BVHTree.FromPolygons([tuple(v.co) for v in ev.data.vertices], [list(q.vertices) for q in ev.data.polygons]))
+    G0 = GOAL[f].copy(); G = GOAL[f]; pushed.append(push(G, trees))
+    D = G - G0
+    for _ in range(2): D[pidx] = np.array([(D[i] + D[adj[i]].mean(0)) / 2 if adj[i] else D[i] for i in pidx])
+    G[:] = G0 + D; push(G, trees)
+    SIM.data.shape_keys.key_blocks[f"g{f:03d}"].data.foreach_set("co", G.ravel())
+log["pushed_max"] = int(max(pushed))
 print("goals done", round(time.time() - T0, 1), flush=True); unsolo()
 # ---- 7) 見た目のメッシュをSIMへ束縛(静止姿勢=最初の姿勢の入力形状に対して)
-pose_frame(PARAMS[1]); P0 = GOAL[1].copy()
+reset_pose(); upd(); P0 = SIM_rest.copy()
 tris = []
 for p in SIM.data.polygons:
     vs = list(p.vertices)
@@ -386,7 +418,7 @@ solo()
 # ---- 9) シミュレーション(順にフレームを進める。手は前フレームの布の位置を読んで届く)
 def cluster_c(name, Pq): idx, w = clusters[name]; return (Pq[idx] * w[:, None]).sum(0) / w.sum()
 edges = np.array([[e.vertices[0], e.vertices[1]] for e in SIM.data.edges]); rest_len = None
-Pprev = P0.copy(); POS = {}; metrics = []; t0 = time.time()
+Pprev = GOAL[1].copy(); POS = {}; metrics = []; t0 = time.time()
 def in_sleeve(s, P):   # 腕の3点で、周りを袖の布が囲んでいる角度の割合(8分割)
     ids = np.where(TAG == SIDE[s])[0]; out = []
     for n, t in (("upper_arm.", 0.6), ("forearm.", 0.3), ("forearm.", 0.8)):
