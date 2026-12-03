@@ -8,7 +8,7 @@ import numpy as np
 from mathutils import Vector, Matrix, Quaternion
 from mathutils.bvhtree import BVHTree
 from mathutils.interpolate import poly_3d_calc
-MODE = globals().get("MODE", "sim"); STEP = globals().get("STEP", 10); VSEL = globals().get("VSEL", ("front", "side")); SAVE = globals().get("SAVE", False); NMAX = globals().get("NMAX", 150)
+MODE = globals().get("MODE", "sim"); STEP = globals().get("STEP", 10); VSEL = globals().get("VSEL", ("front", "side")); SAVE = globals().get("SAVE", False); NMAX = globals().get("NMAX", 175)
 os.makedirs("out", exist_ok=True); sc = bpy.context.scene; rig = bpy.data.objects["BD_rig"]
 N = NMAX; FPS = 30; sc.render.fps = FPS; sc.frame_start = 1; sc.frame_end = N
 if rig.animation_data: rig.animation_data.action = None
@@ -151,13 +151,13 @@ def traj(keys):
             if f <= f1: return p0.lerp(p1, sm((f - f0) / (f1 - f0)))
         return keys[-1][1].copy()
     return f_
-GP = lambda s: lw(s, 0.085, -0.12, 1.18); PULL = lambda s: lw(s, 0.21, 0.05, 1.06); MID = lambda s: lw(s, 0.15, -0.02, 1.14)
+GP = lambda s: lw(s, 0.085, -0.12, 1.18); PULL = lambda s: lw(s, 0.24, 0.06, 1.08); MID = lambda s: lw(s, 0.19, -0.07, 1.16)
 FRL = lw("L", 0.05, -0.20, 1.18); cuffL_g = FRL; cuffR_g = lw("R", 0.06, -0.16, 1.18)
 EXTL = lw("L", 0.10, -0.40, 1.30); EXTR = lw("R", 0.10, -0.40, 1.30); HANG = lw("L", 0.17, -0.06, 0.98)
 KEYS = {
  "L": [(1, rtip["L"]), (15, GP("L")), (26, MID("L")), (37, PULL("L")), (40, PULL("L")), (56, FRL), (64, FRL),
        (76, lw("L", 0.20, 0.05, 1.12)), (80, lw("L", 0.20, 0.05, 1.12)), (89, lw("L", 0.0, -0.20, 1.17)), (96, lw("L", 0.0, -0.20, 1.17)),
-       (108, lw("L", 0.16, -0.24, 1.16)), (118, lw("L", 0.30, -0.10, 1.08)), (127, lw("L", 0.30, -0.10, 1.08)), (142, rtip["L"])],
+       (108, lw("R", 0.12, -0.24, 1.16)), (121, lw("L", 0.10, -0.36, 1.18)), (129, lw("L", 0.10, -0.36, 1.18)), (148, rtip["L"])],
  "R": [(1, rtip["R"]), (15, GP("R")), (26, MID("R")), (37, PULL("R")), (40, PULL("R")), (60, FRL), (66, FRL),
        (78, lw("L", 0.0, -0.30, 1.21)), (88, lw("R", 0.06, -0.21, 1.18)), (96, lw("R", 0.06, -0.21, 1.18)),
        (108, lw("R", 0.20, 0.05, 1.12)), (120, lw("R", 0.22, -0.03, 1.05)), (134, rtip["R"])]}
@@ -216,7 +216,7 @@ for nm_, (sd, (r0, r1)) in WRIST.items():
     mx = SIM.modifiers.new("Mix_" + nm_, "VERTEX_WEIGHT_MIX"); mx.vertex_group_a = "pin"; mx.vertex_group_b = nm_; mx.mix_mode = "ADD"; mx.mix_set = "B"; mx.default_weight_a = 0.0
     for f, v in ((1, 1.0), (r0, 1.0), (r1, 0.0)): mx.mask_constant = v; mx.keyframe_insert("mask_constant", frame=f)
 cl = SIM.modifiers.new("Cloth", "CLOTH"); cs = cl.settings
-cs.quality = 6; cs.mass = 0.25; cs.tension_stiffness = 25; cs.compression_stiffness = 25; cs.shear_stiffness = 12; cs.bending_stiffness = 1.0
+cs.quality = 8; cs.mass = 0.25; cs.tension_stiffness = 40; cs.compression_stiffness = 40; cs.shear_stiffness = 12; cs.bending_stiffness = 1.0
 cs.tension_damping = 6; cs.compression_damping = 6; cs.shear_damping = 6; cs.bending_damping = 0.6; cs.air_damping = 1.2
 cs.vertex_group_mass = "pin"; cs.pin_stiffness = 1.0
 co = cl.collision_settings; co.use_collision = True; co.distance_min = 0.002; co.collision_quality = 3; co.use_self_collision = True; co.self_distance_min = 0.002; co.self_friction = 5.0

@@ -15,6 +15,8 @@ on:
         default: ''
       smp:
         default: '2'
+      zip:
+        default: 'jobs.zip'
 permissions:
   contents: write
 jobs:
@@ -48,5 +50,5 @@ jobs:
           mkdir -p out
           gh release download "${{ inputs.tag }}" -p "${{ inputs.blend }}" -R "$GITHUB_REPOSITORY"
           ./blender/blender -b "${{ inputs.blend }}" --python-exit-code 1 --python "scripts/${{ inputs.script }}" -- 0 1
-          zip -q -0 jobs.zip out/*
-          gh release upload "${{ inputs.tag }}" jobs.zip --clobber -R "$GITHUB_REPOSITORY"
+          zip -q -0 "${{ inputs.zip }}" out/*
+          gh release upload "${{ inputs.tag }}" "${{ inputs.zip }}" --clobber -R "$GITHUB_REPOSITORY"
