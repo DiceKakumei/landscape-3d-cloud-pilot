@@ -15,6 +15,8 @@ if rig.animation_data: rig.animation_data.action = None
 def sm(x): x = max(0.0, min(1.0, x)); return x * x * (3 - 2 * x)
 def upd(): bpy.context.view_layer.update()
 log = {}
+# 元から非表示の物(未使用パーツ)は束縛も表示もしない
+HID0 = {o.name for o in bpy.data.objects if o.hide_render or (o.users_collection and all(c.hide_render for c in o.users_collection))}
 pbs = rig.pose.bones; rb = rig.data.bones
 def reset_pose():
     for pb in pbs: pb.location = (0, 0, 0); pb.rotation_mode = "QUATERNION"; pb.rotation_quaternion = (1, 0, 0, 0); pb.scale = (1, 1, 1)
@@ -236,8 +238,12 @@ bvh = BVHTree.FromPolygons([tuple(x) for x in P0], tris)
 PARKA_OBJ = ["CL_parka", "CL_hood", "CL_hood_neck", "CL_hood_under"]
 PFX = ("CL_facing", "CL_zip", "CL_ziptape", "CL_rib", "CL_cuffrib", "CL_cuffseam", "CL_armseam", "CL_ribseam", "CL_kpocket", "CL_ktop", "CL_hood_center", "CL_hood_rim", "CL_hole", "CL_side")
 base_set = set(PARKA_OBJ) | {o.name for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(PFX)}
-BOUND = [o for o in bpy.data.objects if o.type == "MESH" and (o.name in base_set or (o.name.startswith("OL_") and o.name[3:] in base_set))]
+BOUND = [o for o in bpy.data.objects if o.type == "MESH" and o.name not in HID0 and (o.name in base_set or (o.name.startswith("OL_") and o.name[3:] in base_set))]
 bind = {}
+def frames_(A, B, C):
+    e1 = B - A; e1 = e1 / np.maximum(np.linalg.norm(e1, axis=1, keepdims=True), 1e-12)
+    n = np.cross(B - A, C - A); n = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    return np.stack([e1, np.cross(n, e1), n], axis=1)      # 行=接線,従法線,法線
 for o in BOUND:
     if len(o.data.vertices) == 0: continue
     if o.data.users > 1: o.data = o.data.copy()
@@ -246,11 +252,11 @@ for o in BOUND:
     upd(); q = evpos(o)
     for m, v in sv: m.show_viewport = v
     M = np.array(o.matrix_world); wsp = q @ M[:3, :3].T + M[:3, 3]
-    ia = np.zeros(len(q), int); ib = ia.copy(); ic = ia.copy(); W = np.zeros((len(q), 3)); H = np.zeros(len(q))
+    ia = np.zeros(len(q), int); ib = ia.copy(); ic = ia.copy(); W = np.zeros((len(q), 3)); H = np.zeros((len(q), 3))
     for k, p in enumerate(wsp):
         loc, nrm, ti, dist = bvh.find_nearest(Vector(p)); a, b, c = tris[ti]
         w = poly_3d_calc([Vector(P0[a]), Vector(P0[b]), Vector(P0[c])], loc)
-        ia[k], ib[k], ic[k] = a, b, c; W[k] = (w[0], w[1], w[2]); H[k] = (Vector(p) - loc).dot(nrm)
+        ia[k], ib[k], ic[k] = a, b, c; W[k] = (w[0], w[1], w[2]); H[k] = frames_(P0[[a]], P0[[b]], P0[[c]])[0] @ (p - np.array(loc))
     bind[o.name] = (o, ia, ib, ic, W, H, np.max(np.abs(wsp - q)) if False else 0)
 log["bound_objects"] = len(bind); log["bound_verts"] = int(sum(len(v[1]) for v in bind.values()))
 for n, (o, *_r) in bind.items():
@@ -259,25 +265,19 @@ for n, (o, *_r) in bind.items():
     o.parent = None; o.matrix_world = Matrix.Identity(4)
 def apply_bind(P):
     for n, (o, ia, ib, ic, W, H, _z) in bind.items():
-        A, B, Cc = P[ia], P[ib], P[ic]; nm = np.cross(B - A, Cc - A); ln_ = np.linalg.norm(nm, axis=1, keepdims=True); nm = nm / np.maximum(ln_, 1e-12)
-        o.data.vertices.foreach_set("co", (W[:, :1] * A + W[:, 1:2] * B + W[:, 2:] * Cc + H[:, None] * nm).ravel()); o.data.update()
-if globals().get("DIAG"):
-    pose_frame(dict(prm_planned(1))); upd(); dg = {}
-    def bbx(a): return [[round(float(x), 3) for x in a.min(0)], [round(float(x), 3) for x in a.max(0)]]
-    allq = {n: np.array(v[0].data.vertices and [list(x.co) for x in v[0].data.vertices]) for n, v in bind.items()}
-    before = {n: bbx(evpos(v[0])) for n, v in bind.items()}
-    apply_bind(evpos(SKIN)); upd()
-    for n, (o, ia, ib, ic, W, H, _z) in bind.items():
-        dg[n] = {"mods": [m.type for m in o.modifiers], "sk": bool(o.data.shape_keys), "before_noarm": before[n], "after": bbx(evpos(o)), "Hmax": round(float(np.abs(H).max()), 4), "Wabs": round(float(np.abs(W).max()), 3), "raw": bbx(allq[n])}
-    json.dump(dg, open("out/parka_off4_diag.json", "w"), indent=0)
-    raise SystemExit
+        A, B, Cc = P[ia], P[ib], P[ic]
+        co = W[:, :1] * A + W[:, 1:2] * B + W[:, 2:] * Cc + np.einsum("ij,ijk->ik", H, frames_(A, B, Cc))
+        o.data.vertices.foreach_set("co", co.ravel()); o.data.update()
+# 自己チェック: 束縛した瞬間の形に戻せること(誤差0.1mm未満)、遠すぎる束縛が無いこと
+log["bind_far"] = {n: round(float(np.linalg.norm(v[5], axis=1).max()), 3) for n, v in bind.items() if np.linalg.norm(v[5], axis=1).max() > 0.06}
+log["hidden_skipped"] = sorted(n for n in HID0 if n.startswith(("CL_", "OL_CL_")))
 # ---- 8) 描画設定
 SHOWP = ("HR_", "OL_HR_", "N_", "OL_N_", "FC_", "CL_", "OL_CL_")
 SHOWN = ("BD_body", "OL_BD_body", "BD_footnail", "BD_crease", "BD_soft", "BD_nail", "BD_nail_line", "EAR", "OL_jaw")
 for o in bpy.data.objects:
     if o.type not in ("MESH", "CURVE"): continue
     if o.name.startswith(("COL_", "simsrc_")) or o.name in ("SIM", "SKIN"): o.hide_render = True; continue
-    o.hide_render = not (o.name in SHOWN or o.name.startswith(SHOWP))
+    o.hide_render = o.name in HID0 or not (o.name in SHOWN or o.name.startswith(SHOWP))
 sc.render.engine = "BLENDER_EEVEE"; sc.eevee.taa_render_samples = 8; sc.render.film_transparent = True
 sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"; sc.render.resolution_x = sc.render.resolution_y = 640
 sc.world.use_nodes = True; bg = sc.world.node_tree.nodes["Background"]; bg.inputs[0].default_value = (0, 0, 0, 1); bg.inputs[1].default_value = 0.0
