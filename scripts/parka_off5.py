@@ -75,7 +75,7 @@ bpy.ops.object.select_all(action="DESELECT")
 for c in cps: c.select_set(True)
 bpy.context.view_layer.objects.active = cps[0]; bpy.ops.object.join()
 SIM = bpy.context.view_layer.objects.active; SIM.name = "SIM"; SIM.parent = None; SIM.matrix_world = Matrix.Identity(4)
-bm = bmesh.new(); bm.from_mesh(SIM.data); bm.verts.ensure_lookup_table(); bm.verts.index_update()
+bm = bmesh.new(); bm.from_mesh(SIM.data); tag = bm.verts.layers.int.new("slvtag"); bm.verts.ensure_lookup_table(); bm.verts.index_update()   # 層の追加は参照を作る前
 def comps(bm):
     seen = set(); out = []
     for v in bm.verts:
@@ -95,7 +95,6 @@ for c in cs0:
     cc = cen(c)
     if abs(cc.x) > 0.2: slv[1 if cc.x > 0 else -1] = c
 hood = [c for c in cs0 if c is not body and abs(cen(c).x) < 0.2][0]
-tag = bm.verts.layers.int.new("slvtag")
 for sx, sl in slv.items():
     for v in sl: v[tag] = sx
 def bloops(es):
