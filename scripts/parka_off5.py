@@ -143,6 +143,16 @@ SKIN = SIM.copy(); SKIN.data = SIM.data.copy(); SKIN.name = "SKIN"; sc.collectio
 def evpos(o):
     ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); a = np.empty(len(ev.data.vertices) * 3); ev.data.vertices.foreach_get("co", a); return a.reshape(-1, 3)
 NV = len(SIM.data.vertices); log["sim_verts"] = NV
+# 速度: 姿勢の更新のたびに全メッシュが再計算されて遅い(目標形状の作成に70分)ので、計算中は必要な物以外をビューから外す
+HV = {o.name: o.hide_viewport for o in sc.objects}
+def solo():
+    for o in sc.objects:
+        if o not in (SIM, SKIN, rig) and not o.name.startswith("COL_"): o.hide_viewport = True
+def unsolo():
+    for n_, v_ in HV.items():
+        if n_ not in ("SIM",): bpy.data.objects[n_].hide_viewport = v_
+    upd()
+solo(); T0 = time.time()
 # ---- 4) 振り付け(30fps)。キー補間は滑らか。手先(指先)の世界座標
 def lw(s, x, y, z): return Vector((SIDE[s] * x, y, z))
 def traj(keys):
@@ -300,6 +310,7 @@ collider("BD_body", "COL_body", True); collider("CL_shirt", "COL_shirt"); collid
 fl = bpy.data.meshes.new("COL_floor"); bm3 = bmesh.new(); bmesh.ops.create_grid(bm3, x_segments=2, y_segments=2, size=3.0); bm3.to_mesh(fl); bm3.free()
 fo = bpy.data.objects.new("COL_floor", fl); fo.location = (0, 0.3, 0.0); sc.collection.objects.link(fo); fo.modifiers.new("Collision", "COLLISION"); fo.collision.cloth_friction = 8.0; fo.hide_render = True
 SIM.hide_render = True
+print("goals done", round(time.time() - T0, 1), flush=True); unsolo()
 # ---- 7) 見た目のメッシュをSIMへ束縛(静止姿勢=最初の姿勢の入力形状に対して)
 pose_frame(PARAMS[1]); P0 = GOAL[1].copy()
 tris = []
@@ -371,6 +382,7 @@ def render_view(vn, tag):
     sun.rotation_euler = (-(dv * .75 + side * .3 + up2 * .65).normalized()).to_track_quat("-Z", "Y").to_euler()
     cam.location = Vector(C) + dv * 4; cam.rotation_euler = (-dv).to_track_quat("-Z", "Y").to_euler()
     sc.render.filepath = os.path.abspath(f"out/p_{vn}_{tag:03d}.png"); bpy.ops.render.render(write_still=True)
+solo()
 # ---- 9) シミュレーション(順にフレームを進める。手は前フレームの布の位置を読んで届く)
 def cluster_c(name, Pq): idx, w = clusters[name]; return (Pq[idx] * w[:, None]).sum(0) / w.sum()
 edges = np.array([[e.vertices[0], e.vertices[1]] for e in SIM.data.edges]); rest_len = None
@@ -386,6 +398,7 @@ def in_sleeve(s, P):   # 腕の3点で、周りを袖の布が囲んでいる角
 for f in range(1, N + 1):
     real = pose_frame(PARAMS[f])
     sc.frame_set(f); pose_frame(PARAMS[f]); P = evpos(SIM); POS[f] = P.copy()
+    if f % 10 == 0: print("sim", f, round(time.time() - t0, 1), flush=True)
     if rest_len is None: rest_len = np.maximum(np.linalg.norm(P[edges[:, 0]] - P[edges[:, 1]], axis=1), 1e-6)
     sp = np.linalg.norm(P - Pprev, axis=1) * FPS; stretch = np.linalg.norm(P[edges[:, 0]] - P[edges[:, 1]], axis=1) / rest_len
     metrics.append({"f": f, "zmin": round(float(P[:, 2].min()), 3), "zmax": round(float(P[:, 2].max()), 3), "vmax": round(float(sp.max()), 2), "stretch_max": round(float(stretch.max()), 2), "stretch_p99": round(float(np.percentile(stretch, 99)), 2), "t": round(time.time() - t0, 1),
@@ -408,6 +421,7 @@ for f in range(1, N + 1):
     Pprev = P
 log["metrics"] = metrics
 json.dump(log, open("out/parka_off5.json", "w"), ensure_ascii=False, indent=1)
+unsolo()
 # ---- 10) 描画(計算結果を見た目メッシュへ流し込む。クロスは止める)
 cl.show_viewport = False; SIM.hide_viewport = True
 frames = [f for f in range(1, N + 1) if f % STEP == 0 or f == 1 or f == N]
