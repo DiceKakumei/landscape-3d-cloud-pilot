@@ -40,7 +40,7 @@ T = {n: tree(n) for n in ("CL_parka", "CL_hood", "CL_shirt", "CL_pants")}
 acc = {}
 for o in bpy.data.objects:
     if o.type != "MESH" or not o.name.startswith(("CL_", "OL_CL_")) or o.name in ("CL_parka", "CL_hood", "CL_hood_neck", "CL_hood_under", "CL_shirt", "CL_pants"): continue
-    vs = o.data.vertices
+    vs = list(o.data.vertices)
     if not vs: continue
     c = sum((v.co for v in vs), Vector()) / len(vs)
     m = o.matrix_world
