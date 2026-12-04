@@ -204,7 +204,15 @@ gm = bpy.data.materials["T_tongue"].copy(); gm.name = "T_tongue_groove"
 em = next(n for n in gm.node_tree.nodes if n.type == "EMISSION")
 assert not em.inputs["Color"].is_linked; c_ = em.inputs["Color"].default_value; em.inputs["Color"].default_value = (c_[0] * .72, c_[1] * .62, c_[2] * .64, 1)
 ribbon("FC_tongue_groove", [7 * 11 + j for j in range(6, 1, -1)], 0.0004, gm)
-PARTS = ["左目閉じ", "右目閉じ", "口開き", "舌出し"]
+# 視線: 瞳を白目の上で動かす。量は目の骨で決めた自然な範囲(横5mm、縦4.5mm)まで。斜めは2つを混ぜる
+GAZE = {"視線上": (0.0, 0.0045), "視線下": (0.0, -0.0045), "視線左": (0.0050, 0.0), "視線右": (-0.0050, 0.0)}
+for name, (dx, dz) in GAZE.items():
+    add_key(hd, name, B0 + ZERO)
+    for n in ("FC_iris_L", "FC_iris_R"):
+        o = O[n]
+        if not o.data.shape_keys: o.shape_key_add(name="Basis", from_mix=False)
+        add_key(o, name, arr(o.data.shape_keys.key_blocks["Basis"]) + np.array((dx, 0.0, dz)))
+PARTS = ["左目閉じ", "右目閉じ", "口開き", "舌出し", *GAZE]
 use(bpy.data.actions["walk_move"]); sc.frame_set(1)
 out = os.path.abspath("out/walk.blend")
 bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=out, copy=True, compress=True)
@@ -225,6 +233,8 @@ SHOTS = {n: {n: 1.0} for n in ["通常", "まばたき", *EXPR, *PARTS]}
 SHOTS["真顔で舌出し"] = {"口開き": TONGUE_OPEN, "舌出し": 1.0}
 SHOTS["左目閉じ+口半開き"] = {"左目閉じ": 1.0, "口開き": 0.5}
 SHOTS["両目半分"] = {"左目閉じ": 0.5, "右目閉じ": 0.5}
+SHOTS["視線左上"] = {"視線左": 1.0, "視線上": 1.0}
+SHOTS["視線右下"] = {"視線右": 1.0, "視線下": 1.0}
 for name, vals in SHOTS.items():
     for kb in KB[1:]: kb.value = vals.get(kb.name, 0.0)
     me.shape_keys.update_tag(); bpy.context.view_layer.update(); sc.frame_set(1)
@@ -258,7 +268,7 @@ assert bpy.data.objects["N_eyes"].hide_render
 assert all(o.hide_render for o in bpy.data.objects if o.name.replace("OL_", "").startswith("CL_gl_pad"))
 k = bpy.data.objects["N_head"].data.shape_keys.key_blocks
 assert all(n in k and k[n].value == 0 for n in [*EXPR, *PARTS]), [(n.name, n.value) for n in k]
-for n, obj in (("左目閉じ", "N_lash"), ("右目閉じ", "N_lash"), ("口開き", "FC_teeth_low"), ("舌出し", "FC_tongue"), ("舌出し", "FC_tongue_line")):   # 顔の本体の値に他の部品が連動するか
+for n, obj in (("左目閉じ", "N_lash"), ("右目閉じ", "N_lash"), ("口開き", "FC_teeth_low"), ("舌出し", "FC_tongue"), ("舌出し", "FC_tongue_line"), ("視線上", "FC_iris_L"), ("視線左", "FC_iris_R")):   # 顔の本体の値に他の部品が連動するか
     k[n].value = 0.7; bpy.context.view_layer.update(); bpy.context.scene.frame_set(bpy.context.scene.frame_current)
     got = bpy.data.objects[obj].evaluated_get(bpy.context.evaluated_depsgraph_get()).data.shape_keys.key_blocks[n].value
     assert abs(got - 0.7) < 1e-4, (n, obj, got); k[n].value = 0.0
