@@ -215,6 +215,74 @@ for name, (dx, dz) in GAZE.items():
         if not o.data.shape_keys: o.shape_key_add(name="Basis", from_mix=False)
         add_key(o, name, arr(o.data.shape_keys.key_blocks["Basis"]) + np.array((dx, 0.0, dz)))
 PARTS = ["左目閉じ", "右目閉じ", "口開き", "舌出し", *GAZE]
+# ---------- 横髪を流す: 頬と顎の輪郭(フェイスライン)にかぶる毛束を、根元を固定して後ろ・外へ流す。値0で元の髪型 ----------
+from mathutils.bvhtree import BVHTree
+HAIRKEY = "横髪を流す"; rest()
+def evald(o):
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); ev = o.evaluated_get(dg); m = ev.to_mesh()
+    V = np.array([v.co[:] for v in m.vertices]); N = np.array([v.normal[:] for v in m.vertices]); F = [list(p.vertices) for p in m.polygons]; ev.to_mesh_clear(); return V, N, F
+HV_, HN_, HF_ = evald(hd); HB = BVHTree.FromPolygons([Vector(v) for v in HV_], HF_)
+VIEWD = [Vector((0, -1, 0)), Vector((-.6, -.8, .05)).normalized(), Vector((.6, -.8, .05)).normalized()]
+SAMP = []
+for p_, n_ in zip(HV_, HN_):
+    if not (1.462 < p_[2] < 1.535 and abs(p_[0]) > 0.025 and p_[1] < -0.01): continue
+    for d in VIEWD:
+        q = Vector(p_)
+        if Vector(n_) @ d > 0.1 and HB.ray_cast(q + d * 0.002, d, 1.0)[0] is None: SAMP.append((q, d))
+assert len(SAMP) > 100, len(SAMP)
+def hits(co, faces):
+    t = BVHTree.FromPolygons([Vector(v) for v in co], faces)
+    return [k for k, (q, d) in enumerate(SAMP) if t.ray_cast(q + d * 0.001, d, 1.0)[0] is not None]
+def sweep_(P, D, sx):
+    zr = min(P[:, 2].max(), 1.60); out_ = P.copy()
+    for k in range(len(P)):
+        t = sm((zr - P[k, 2]) / max(zr - 1.50, 0.03))
+        if t <= 0: continue
+        v = Vector(P[k]) + Vector((sx * 0.35, 1.0, 0.0)) * (D * t)
+        h, n, _, dist = HB.find_nearest(v)
+        if h is not None and dist < 0.03 and (v - h) @ n < 0.002: v = h + n * 0.002     # 頭にめり込ませない
+        out_[k] = v[:]
+    return out_
+add_key(hd, HAIRKEY, B0 + ZERO)
+before = set(); after = set(); MOVED = {}
+for o in sorted((o for o in bpy.data.objects if o.name.startswith("HR_") and o.name != "HR_cap" and o.type == "MESH" and not o.hide_render), key=lambda o: o.name):
+    assert max(abs(v) for r in (o.matrix_world - Matrix.Identity(4)) for v in r) < 1e-4, (o.name, o.matrix_world)
+    m = o.data; V = np.array([v.co[:] for v in m.vertices]); co = V.copy()
+    for comp in components(m):
+        idx = {v: i for i, v in enumerate(comp)}; faces = [[idx[v] for v in p.vertices] for p in m.polygons if p.vertices[0] in idx]
+        P = V[comp]
+        if P[:, 2].min() > 1.545 or not faces: continue
+        h0 = hits(P, faces)
+        if len(h0) <= 2: after.update(h0); before.update(h0); continue
+        sx = 1.0 if P[:, 0].mean() > 0 else -1.0; best = (len(h0), 0.0, P, h0)
+        for D in (0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09):
+            Q_ = sweep_(P, D, sx); h = hits(Q_, faces)
+            if len(h) < best[0]: best = (len(h), D, Q_, h)
+            if len(h) <= 2: break
+        before.update(h0); after.update(best[3]); co[comp] = best[2]
+        print("LOCK", o.name, len(comp), "hits", len(h0), "->", best[0], "D_mm", int(best[1] * 1000), flush=True)
+    if np.abs(co - V).max() > 1e-5:
+        if not m.shape_keys: o.shape_key_add(name="Basis", from_mix=False)
+        add_key(o, HAIRKEY, co); MOVED[o.name] = float(np.linalg.norm(co - V, axis=1).max())
+print("HAIR samples", len(SAMP), "covered", len(before), "->", len(after), {k: round(v * 1000) for k, v in MOVED.items()}, flush=True)
+assert MOVED and len(after) < len(before) * 0.4, (len(before), len(after))
+for n in MOVED:                                                # 輪郭線(別メッシュ)は、細分後の髪の移動量を近い点から写す
+    o = O[n]; ol_ = O.get("OL_" + n)
+    if ol_ is None: continue
+    arms = [m for m in o.modifiers if m.type == "ARMATURE"]
+    for m in arms: m.show_viewport = False
+    E = {}
+    for val in (0.0, 1.0):
+        KB[HAIRKEY].value = val; me.shape_keys.update_tag(); sc.frame_set(1); E[val] = evald(o)[0]
+    KB[HAIRKEY].value = 0.0
+    for m in arms: m.show_viewport = True
+    d_ = E[1.0] - E[0.0]; assert np.abs(d_).max() > 1e-4, n
+    t = KDTree(len(E[0.0]))
+    for i, c in enumerate(E[0.0]): t.insert(c, i)
+    t.balance()
+    if not ol_.data.shape_keys: ol_.shape_key_add(name="Basis", from_mix=False)
+    ob = arr(ol_.data.shape_keys.key_blocks["Basis"]); add_key(ol_, HAIRKEY, ob + d_[[t.find(Vector(c))[1] for c in ob]])
+KB[HAIRKEY].value = 1.0; me.shape_keys.update_tag()           # 保存する状態は「流した髪」
 use(bpy.data.actions["walk_move"]); sc.frame_set(1)
 out = os.path.abspath("out/walk.blend")
 bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=out, copy=True, compress=True)
@@ -238,14 +306,19 @@ SHOTS["両目半分"] = {"左目閉じ": 0.5, "右目閉じ": 0.5}
 SHOTS["視線左上"] = {"視線左": 1.0, "視線上": 1.0}
 SHOTS["視線右下"] = {"視線右": 1.0, "視線下": 1.0}
 for name, vals in SHOTS.items():
-    for kb in KB[1:]: kb.value = vals.get(kb.name, 0.0)
+    for kb in KB[1:]: kb.value = vals.get(kb.name, 1.0 if kb.name == HAIRKEY else 0.0)
     me.shape_keys.update_tag(); bpy.context.view_layer.update(); sc.frame_set(1)
     shoot((0, -1, 0), (0, 0, 1.54), f"out/face_{name}_front.png", .26, 600)
     shoot((-.6, -.8, .05), (0, -.03, 1.54), f"out/face_{name}_q45.png", .28, 600)
     shoot((0, -1, 0), (0, 0, 1.4955), f"out/mouth_{name}_front.png", .07, 400)
     shoot((-.8, -.6, .05), (0, -.06, 1.4955), f"out/mouth_{name}_q45.png", .08, 400)
     print("face", name, flush=True)
-for kb in KB[1:]: kb.value = 0.0
+for val, tag in ((1.0, "after"), (0.0, "before")):
+    for kb in KB[1:]: kb.value = val if kb.name == HAIRKEY else 0.0
+    me.shape_keys.update_tag(); sc.frame_set(1)
+    for vn, d in (("front", (0, -1, 0)), ("q45", (-.6, -.8, .05)), ("q45L", (.6, -.8, .05)), ("sideR", (-1, 0, 0)), ("sideL", (1, 0, 0)), ("back", (0, 1, 0))):
+        shoot(d, (0, 0, 1.54), f"out/hair_{tag}_{vn}.png", .30, 600)
+for kb in KB[1:]: kb.value = 1.0 if kb.name == HAIRKEY else 0.0
 loop = bpy.data.actions["walk_loop"]
 HV = {"front": (0, -1, 0), "out": (1, 0, 0), "in": (-1, 0, 0), "q": (.7, -.7, .2)}
 def hands(tag):
@@ -269,6 +342,7 @@ bpy.ops.wm.open_mainfile(filepath=out)
 assert bpy.data.objects["N_eyes"].hide_render
 assert all(o.hide_render for o in bpy.data.objects if o.name.replace("OL_", "").startswith("CL_gl_pad"))
 k = bpy.data.objects["N_head"].data.shape_keys.key_blocks
+assert k["横髪を流す"].value == 1
 assert all(n in k and k[n].value == 0 for n in [*EXPR, *PARTS]), [(n.name, n.value) for n in k]
 for n, obj in (("左目閉じ", "N_lash"), ("右目閉じ", "N_lash"), ("口開き", "FC_teeth_low"), ("舌出し", "FC_tongue"), ("舌出し", "FC_tongue_line"), ("視線上", "FC_iris_L"), ("視線左", "FC_iris_R")):   # 顔の本体の値に他の部品が連動するか
     k[n].value = 0.7; bpy.context.view_layer.update(); bpy.context.scene.frame_set(bpy.context.scene.frame_current)
