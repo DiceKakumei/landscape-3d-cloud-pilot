@@ -170,14 +170,16 @@ TONGUE_OPEN = 0.75
 add_key(hd, "舌出し", B0 + ZERO)
 o = O["FC_tongue"]; kb = o.data.shape_keys.key_blocks; b = arr(kb["Basis"]); assert len(b) == 15 * 11, len(b)
 base = b + TONGUE_OPEN * (arr(kb["open"]) - b); out_ = base.copy(); MY = b[:, 1].min() - 0.0048
-# 外に出る輪 j=5..0 の (前後, 高さ, 半幅)。先の3輪は半円に沿わせて丸くする
-TIP = {5: (-0.0010, -0.0038, 0.0093), 4: (-0.0040, -0.0092, 0.0101), 3: (-0.0044, -0.0140, 0.0099),   # 幅は唇とほぼ同じ(唇の半幅 10.5mm)
-       2: (-0.0042, -0.0183, 0.0079), 1: (-0.0040, -0.0204, 0.0049), 0: (-0.0039, -0.0212, 0.0018)}
+# 輪ごとの (前後, 高さ, 半幅, 端の持ち上げ)。j=8..7 は口の中の根元、j=6 は下唇の上、j=5..0 は外。先の3輪は半円に沿わせて丸くする
+# 根元から先まで下唇の「上」を通す(下を通ると唇で途切れて見える)。幅は唇とほぼ同じ(唇の半幅 10.5mm)
+TIP = {8: (0.0062, -0.0036, 0.0078, 0.0010), 7: (0.0024, -0.0030, 0.0087, 0.0014), 6: (-0.0008, -0.0043, 0.0091, 0.0017),
+       5: (-0.0032, -0.0064, 0.0096, 0.0014), 4: (-0.0046, -0.0099, 0.0101, 0.0006), 3: (-0.0046, -0.0142, 0.0099, 0.0005),
+       2: (-0.0043, -0.0183, 0.0079, 0.0005), 1: (-0.0041, -0.0204, 0.0049, 0.0005), 0: (-0.0040, -0.0212, 0.0018, 0.0005)}
 for i in range(len(b)):
     u = (i // 11) / 14 * 2 - 1; k = i % 11
     if k not in TIP: continue
-    dy, dz, hw = TIP[k]
-    out_[i] = (u * hw, MY + dy + 0.0008 * u * u, MZ + dz + 0.0005 * u * u)
+    dy, dz, hw, lift = TIP[k]
+    out_[i] = (u * hw, MY + dy + 0.0008 * u * u, MZ + dz + lift * u * u)
 add_key(o, "舌出し", b + (out_ - base))
 o = O["FC_teeth_low"]; add_key(o, "舌出し", arr(o.data.shape_keys.key_blocks["Basis"]) + np.array((0.0, 0.006, -0.004)))   # 下の歯は舌の脇に出るので奥へ隠す
 # 舌のふちの線と中央の筋: 値0では幅0(見えない)。舌と同じ動きに幅が付く
@@ -198,12 +200,12 @@ def ribbon(name, idx, width, mat):
     add_key(r, "口開き", strip(arr(kb["open"]), 0.0))
     add_key(r, "舌出し", zero + (strip(out_, width) - strip(base, 0.0)))
     return r
-edge = [0 * 11 + j for j in range(6, -1, -1)] + [i * 11 for i in range(1, 15)] + [14 * 11 + j for j in range(1, 7)]
+edge = [0 * 11 + j for j in range(6, -1, -1)] + [i * 11 for i in range(1, 15)] + [14 * 11 + j for j in range(1, 7)]   # 線は下唇から先だけ
 ribbon("FC_tongue_line", edge, 0.0006, bpy.data.materials["T_mouth_line"])
 gm = bpy.data.materials["T_tongue"].copy(); gm.name = "T_tongue_groove"
 em = next(n for n in gm.node_tree.nodes if n.type == "EMISSION")
 assert not em.inputs["Color"].is_linked; c_ = em.inputs["Color"].default_value; em.inputs["Color"].default_value = (c_[0] * .72, c_[1] * .62, c_[2] * .64, 1)
-ribbon("FC_tongue_groove", [7 * 11 + j for j in range(6, 1, -1)], 0.0004, gm)
+ribbon("FC_tongue_groove", [7 * 11 + j for j in range(8, 1, -1)], 0.0004, gm)
 # 視線: 瞳を白目の上で動かす。量は目の骨で決めた自然な範囲(横5mm、上4.5mm、下3.6mm)まで。下を大きくすると瞳の縁が下まぶたの下に透ける。斜めは2つを混ぜる
 GAZE = {"視線上": (0.0, 0.0045), "視線下": (0.0, -0.0036), "視線左": (0.0050, 0.0), "視線右": (-0.0050, 0.0)}
 for name, (dx, dz) in GAZE.items():
