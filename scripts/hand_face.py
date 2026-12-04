@@ -147,6 +147,30 @@ for kb_ in jkb:
     for k, pt in enumerate(kb_.data): pt.co = Vector(new[k] + d_[k])
 for k in range(N_): sp_.points[k].co = (*new[k], 1)
 print("JAWLINE", N_, "end", [round(float(v), 4) for v in new[0]], [round(float(v), 4) for v in new[-1]], flush=True)
+# ---------- 耳と頬の境目の線: 正面では同じ肌色でつながって見えるので、頬の輪郭に沿って耳の手前に線を置く(顎の線の続き) ----------
+def ev_mesh(o):
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); ev = o.evaluated_get(dg); m_ = ev.to_mesh()
+    V = np.array([v.co[:] for v in m_.vertices]); F = [list(q.vertices) for q in m_.polygons]; ev.to_mesh_clear(); return V, F
+HEV, _ = ev_mesh(hd); EEV, EEF = ev_mesh(O["EAR"]); ET = BVHTree.FromPolygons([Vector(v) for v in EEV], EEF)
+cu = bpy.data.curves.new("OL_ear_front", "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = jo.data.bevel_depth; cu.bevel_resolution = 3; cu.use_fill_caps = True
+cu.materials.append(jo.data.materials[0])
+for sx in (1, -1):
+    P = []
+    for z in np.arange(1.5130, 1.5900, 0.0015):
+        band = HEV[(np.abs(HEV[:, 2] - z) < 0.0025) & (HEV[:, 0] * sx > 0)]
+        k = np.argmax(band[:, 0] * sx); x, y = float(band[k, 0]), float(band[k, 1])
+        hit = [h for h in (ET.ray_cast(Vector((x + sx * dx, -0.5, z)), Vector((0, 1, 0)), 1.0)[0] for dx in (-0.0006, 0.0, 0.0012)) if h is not None]
+        if not hit: continue                                                   # 耳が重ならない高さは、頭の輪郭線がそのまま見える
+        P.append((x - sx * 0.0002, min(y, min(h.y for h in hit)) - 0.0008, float(z)))
+    assert len(P) > 8, (sx, len(P))
+    P = np.array(P)
+    for _ in range(6): P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4
+    sp = cu.splines.new("POLY"); sp.points.add(len(P) - 1)
+    for i, q in enumerate(P):
+        sp.points[i].co = (*q, 1); sp.points[i].radius = 0.30 + 0.60 * sm(min(i + 1, len(P) - i) / 5)
+    print("EARLINE", sx, len(P), "z", round(float(P[0, 2]), 4), round(float(P[-1, 2]), 4), "x", round(float(P[0, 0]), 4), round(float(P[-1, 0]), 4), flush=True)
+eo_ = jo.copy(); eo_.name = "OL_ear_front"; eo_.data = cu; eo_.hide_render = eo_.hide_viewport = False
+for c_ in jo.users_collection: c_.objects.link(eo_)
 LINES = {}
 for n in ("N_lines", "N_lash"):
     o = O[n]; kb = o.data.shape_keys.key_blocks; b = arr(kb["Basis"]); kind = [None] * len(b)
@@ -363,6 +387,7 @@ for name, vals in SHOTS.items():
 for val, tag in ((1.0, "after"), (0.0, "before")):
     for kb in KB[1:]: kb.value = val if kb.name == HAIRKEY else 0.0
     me.shape_keys.update_tag(); sc.frame_set(1)
+    shoot((0, -1, 0), (0.072, 0, 1.535), f"out/ear_{tag}.png", .07, 500)
     for vn, d in (("front", (0, -1, 0)), ("q45", (-.6, -.8, .05)), ("q45L", (.6, -.8, .05)), ("sideR", (-1, 0, 0)), ("sideL", (1, 0, 0)), ("back", (0, 1, 0))):
         shoot(d, (0, 0, 1.54), f"out/hair_{tag}_{vn}.png", .30, 600)
 for kb in KB[1:]: kb.value = 1.0 if kb.name == HAIRKEY else 0.0
@@ -390,6 +415,7 @@ assert bpy.data.objects["N_eyes"].hide_render
 assert all(o.hide_render for o in bpy.data.objects if o.name.replace("OL_", "").startswith("CL_gl_pad"))
 k = bpy.data.objects["N_head"].data.shape_keys.key_blocks
 assert k["横髪を流す"].value == 1
+assert bpy.data.objects["OL_ear_front"].parent_bone == "head" and not bpy.data.objects["OL_ear_front"].hide_render
 for n_ in ("HR_frame", "HR_small", "OL_HR_frame", "OL_HR_small"): assert [q.name for q in bpy.data.objects[n_].data.shape_keys.key_blocks] == ["Basis", "横髪を流す"], n_
 assert all(n in k and k[n].value == 0 for n in [*EXPR, *PARTS]), [(n.name, n.value) for n in k]
 for n, obj in (("左目閉じ", "N_lash"), ("右目閉じ", "N_lash"), ("口開き", "FC_teeth_low"), ("舌出し", "FC_tongue"), ("舌出し", "FC_tongue_line"), ("舌短く", "FC_tongue"), ("視線上", "FC_iris_L"), ("視線左", "FC_iris_R")):   # 顔の本体の値に他の部品が連動するか
