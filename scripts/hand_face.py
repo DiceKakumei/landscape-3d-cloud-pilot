@@ -5,6 +5,7 @@ from mathutils import Vector, Matrix
 from mathutils.kdtree import KDTree
 os.makedirs("out", exist_ok=True); HERE = os.path.dirname(os.path.abspath(__file__))
 exec(open(os.path.join(HERE, "pose_fist2.py"), encoding="utf-8").read())
+JAW_RGB = (249, 235, 227)                                     # 明るい面の肌の色(描画した画素から)
 RELAX = 0.30                                                  # 0=開く、1=握りこぶし
 SRC = bpy.data.filepath
 sc = bpy.context.scene; rig = bpy.data.objects["BD_rig"]; O = bpy.data.objects
@@ -315,6 +316,23 @@ for n in MOVED:                                                # 輪郭線(別�
     if not ol_.data.shape_keys: ol_.shape_key_add(name="Basis", from_mix=False)
     ob = arr(ol_.data.shape_keys.key_blocks["Basis"]); add_key(ol_, HAIRKEY, ob + d_[[t.find(Vector(c))[1] for c in ob]])
 KB[HAIRKEY].value = 1.0; me.shape_keys.update_tag()           # 保存する状態は「流した髪」
+# ---------- 横髪を流すと見える所の仕上げ: 耳の下のピンクの影のかたまりを消し、顎の線を途切れないようにする ----------
+sm_ = bpy.data.materials.new("T_skin_jaw"); sm_.use_nodes = True; nt = sm_.node_tree; nt.nodes.clear()
+em = nt.nodes.new("ShaderNodeEmission"); mo = nt.nodes.new("ShaderNodeOutputMaterial")
+lin_ = lambda c: ((c / 255) / 12.92 if c / 255 <= 0.04045 else (((c / 255) + 0.055) / 1.055) ** 2.4)
+em.inputs["Color"].default_value = (*[lin_(c) for c in JAW_RGB], 1.0); nt.links.new(em.outputs[0], mo.inputs[0])
+me.materials.append(sm_); mi_ = len(me.materials) - 1; nj = 0
+for pl in me.polygons:
+    c = pl.center
+    if pl.material_index == 0 and 1.476 < c.z < 1.516 and -0.050 < c.y < 0.008 and abs(c.x) > 0.030: pl.material_index = mi_; nj += 1
+assert nj > 10, nj
+jc = O["OL_jaw"].data
+for sp in jc.splines:
+    pts = list(sp.points) or list(sp.bezier_points); rmax = max(q.radius for q in pts); n_ = len(pts)
+    print("JAW", n_, round(jc.bevel_depth, 5), [round(q.radius, 2) for q in pts], flush=True)
+    for k, q in enumerate(pts):
+        if 2 <= k < n_ - 2: q.radius = max(q.radius, 0.75 * rmax)
+print("JAWSKIN", nj, flush=True)
 use(bpy.data.actions["walk_move"]); sc.frame_set(1)
 out = os.path.abspath("out/walk.blend")
 bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=out, copy=True, compress=True)
