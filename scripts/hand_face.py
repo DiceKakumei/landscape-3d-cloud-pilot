@@ -122,6 +122,31 @@ for i, c in enumerate(B0): kd.insert(c, i)
 kd.balance()
 OB = arr(ol.data.shape_keys.key_blocks["Basis"]); OMAP = [kd.find(Vector(c))[1] for c in OB]
 assert max((Vector(OB[i]) - Vector(B0[j])).length for i, j in enumerate(OMAP)) < 1e-5
+# ---------- 顎の線を稜線に沿って耳の手前まで延ばす(元は |x|=64mm で細く消える)。点の数は変えず、既存の口の形のキーも置き直す ----------
+from mathutils.bvhtree import BVHTree
+JAWP = [(0.0, 1.4642), (0.005, 1.4642), (0.01, 1.4658), (0.015, 1.4678), (0.02, 1.4702), (0.025, 1.4732), (0.03, 1.4762), (0.04, 1.4832),   # toon.py の稜線 + 耳の手前まで
+        (0.05, 1.4897), (0.06, 1.4962), (0.065, 1.5007), (0.07, 1.5108), (0.0735, 1.5200), (0.0760, 1.5300), (0.0775, 1.5380)]
+JX = 0.0775
+dg_ = bpy.context.evaluated_depsgraph_get(); bv_ = BVHTree.FromObject(hd, dg_)
+jo = O["OL_jaw"]; sp_ = jo.data.splines[0]; N_ = len(sp_.points); jkb = jo.data.shape_keys.key_blocks
+old = arr(jkb["Basis"]); order = np.argsort(old[:, 0]); deltas = {k.name: arr(k) - old for k in jkb}
+u_ = np.linspace(-1, 1, N_); xs_ = JX * np.sin(u_ * math.pi / 2 * 0.85) / math.sin(math.pi / 2 * 0.85)          # 端ほど点を細かく
+zs_ = np.interp(np.abs(xs_), [q[0] for q in JAWP], [q[1] for q in JAWP]) + 0.0007; ys_ = []
+for x_, z_ in zip(xs_, zs_):
+    h_ = bv_.ray_cast(Vector((x_, -0.5, z_)), Vector((0, 1, 0)), 1.0)
+    loc_ = h_[0] if h_[0] is not None else bv_.find_nearest(Vector((x_, -0.04, z_)))[0]; ys_.append(loc_.y)
+pts_ = np.stack([xs_, np.array(ys_), zs_], 1)
+for _ in range(12): pts_[1:-1] = (pts_[:-2] + 2 * pts_[1:-1] + pts_[2:]) / 4
+new = []
+for k, q in enumerate(pts_):
+    loc_, nrm_, _, _ = bv_.find_nearest(Vector(q)); new.append((loc_ + nrm_ * jo.data.bevel_depth * 0.75)[:])
+    sp_.points[k].radius = 0.30 + 0.65 * sm((JX - abs(xs_[k])) / 0.012)       # 耳の手前でだけ細くする
+new = np.array(new)
+for kb_ in jkb:
+    d_ = np.stack([np.interp(new[:, 0], old[order, 0], deltas[kb_.name][order, c]) for c in range(3)], 1)
+    for k, pt in enumerate(kb_.data): pt.co = Vector(new[k] + d_[k])
+for k in range(N_): sp_.points[k].co = (*new[k], 1)
+print("JAWLINE", N_, "end", [round(float(v), 4) for v in new[0]], [round(float(v), 4) for v in new[-1]], flush=True)
 LINES = {}
 for n in ("N_lines", "N_lash"):
     o = O[n]; kb = o.data.shape_keys.key_blocks; b = arr(kb["Basis"]); kind = [None] * len(b)
@@ -326,12 +351,6 @@ for pl in me.polygons:
     c = pl.center
     if pl.material_index == 0 and 1.476 < c.z < 1.516 and -0.050 < c.y < 0.008 and abs(c.x) > 0.030: pl.material_index = mi_; nj += 1
 assert nj > 10, nj
-jc = O["OL_jaw"].data
-for sp in jc.splines:
-    pts = list(sp.points) or list(sp.bezier_points); rmax = max(q.radius for q in pts); n_ = len(pts)
-    print("JAW", n_, round(jc.bevel_depth, 5), [round(q.radius, 2) for q in pts], flush=True)
-    for k, q in enumerate(pts):
-        if 2 <= k < n_ - 2: q.radius = max(q.radius, 0.75 * rmax)
 print("JAWSKIN", nj, flush=True)
 use(bpy.data.actions["walk_move"]); sc.frame_set(1)
 out = os.path.abspath("out/walk.blend")
