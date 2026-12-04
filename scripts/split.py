@@ -18,7 +18,7 @@ def item_of(o):
     if n.startswith("CL_tag") or n.startswith("CL_chain"): return "dogtag"
     if n.startswith(("CL_belt", "CL_buckle", "CL_keeper", "CL_hole")): return "belt"
     if n.startswith(("CL_parka", "CL_hood", "CL_zip", "CL_facing_")) or n in ("CL_facing_L", "CL_facing_R"): return "parka"
-    m = mats(o) or mats(bpy.data.objects.get(n, o))
+    m = mats(bpy.data.objects.get(n, o)) or mats(o)
     for key, names in (("boots", ("C_boot", "C_sole", "C_seam_boot", "C_lace")), ("parka", ("C_parka", "C_seam_pk", "C_rib")),
                        ("shirt", ("C_shirt", "C_seam_s", "C_button")), ("pants", ("C_pants", "C_seam_t", "C_button_p")),
                        ("belt", ("C_belt", "C_bag"))):
