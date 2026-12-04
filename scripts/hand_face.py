@@ -17,6 +17,10 @@ def rest():
     bpy.context.view_layer.update()
 FINGERS = [f"{n}{i}.{s}" for n in ("index", "middle", "ring", "pinky", "thumb") for i in (1, 2, 3) for s in "LR"]
 O["N_eyes"].hide_render = O["N_eyes"].hide_viewport = True   # 旧い目の板。表示するとまぶたの手前に出る
+PADS = [o for o in bpy.data.objects if o.name.replace("OL_", "").startswith("CL_gl_pad")]   # メガネの鼻当てと支え。鼻の穴に見えるので描かない
+assert len(PADS) >= 4, [o.name for o in PADS]
+for o in PADS: o.hide_render = o.hide_viewport = True
+print("PADS", [o.name for o in PADS], flush=True)
 FACES_ONLY = os.environ.get("FRAMES") == "faces"
 # ---------- 手: 歩きの2アクションに、指の固定キーを打つ ----------
 for name in ("walk_move", "walk_loop"):
@@ -251,6 +255,7 @@ if not FACES_ONLY:
 # ---------- 保存物の確認 ----------
 bpy.ops.wm.open_mainfile(filepath=out)
 assert bpy.data.objects["N_eyes"].hide_render
+assert all(o.hide_render for o in bpy.data.objects if o.name.replace("OL_", "").startswith("CL_gl_pad"))
 k = bpy.data.objects["N_head"].data.shape_keys.key_blocks
 assert all(n in k and k[n].value == 0 for n in [*EXPR, *PARTS]), [(n.name, n.value) for n in k]
 for n, obj in (("左目閉じ", "N_lash"), ("右目閉じ", "N_lash"), ("口開き", "FC_teeth_low"), ("舌出し", "FC_tongue"), ("舌出し", "FC_tongue_line")):   # 顔の本体の値に他の部品が連動するか
