@@ -6,6 +6,12 @@ FPS, CYC, STRIDE, DUTY = 30, 32, 0.96, 0.60          # 1周期32コマ(2歩)、2
 SPEED = STRIDE / (CYC / FPS); A = DUTY * STRIDE / 2   # 前進速度 m/s、接地中の足の前後の振れ幅
 MOVE_CYC = 5; FLOOR = -0.027
 if rig.animation_data: rig.animation_data.action = None       # 体操のアニメを外す(袖の driver は残る)
+# 表示する物を指定(taiso_toes.blend は足の作業時の非表示設定のまま保存されている)
+SHOWP = ("HR_", "OL_HR_", "N_", "OL_N_", "FC_", "CL_", "OL_CL_")
+SHOWN = ("BD_body", "OL_BD_body", "BD_footnail", "BD_crease", "BD_soft", "BD_nail", "BD_nail_line", "EAR", "OL_jaw")
+for o in bpy.data.objects:
+    if o.type in ("MESH", "CURVE"): o.hide_render = not (o.name in SHOWN or o.name.startswith(SHOWP))
+nshow = sum(1 for o in sc.objects if o.type in ("MESH", "CURVE") and not o.hide_render); print("SHOW", nshow, flush=True); assert nshow > 100
 BLINK = [o.data.shape_keys for o in sc.objects if o.type == "MESH" and o.data.shape_keys and "まばたき" in o.data.shape_keys.key_blocks]
 for k in BLINK:
     if k.animation_data: k.animation_data.action = None
