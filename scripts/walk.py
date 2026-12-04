@@ -10,7 +10,7 @@ if rig.animation_data: rig.animation_data.action = None       # 体操のアニ�
 SHOWP = ("HR_", "OL_HR_", "N_", "OL_N_", "FC_", "CL_", "OL_CL_")
 SHOWN = ("BD_body", "OL_BD_body", "BD_footnail", "BD_crease", "BD_soft", "BD_nail", "BD_nail_line", "EAR", "OL_jaw")
 for o in bpy.data.objects:
-    if o.type in ("MESH", "CURVE"): o.hide_render = not (o.name in SHOWN or o.name.startswith(SHOWP))
+    if o.type in ("MESH", "CURVE"): o.hide_render = o.name == "N_eyes" or not (o.name in SHOWN or o.name.startswith(SHOWP))   # N_eyes は旧い目の板。表示するとまぶたの手前に出る
 # ブーツの中の素足は描かない(歩くと靴の甲と先から突き抜ける)
 hid = bpy.data.materials["T_hidden"]; nfoot = 0
 for o in bpy.data.objects:

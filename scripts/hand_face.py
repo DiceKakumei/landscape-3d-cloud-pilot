@@ -16,6 +16,8 @@ def rest():
     for pb in rig.pose.bones: pb.location = (0, 0, 0); pb.rotation_quaternion = (1, 0, 0, 0)
     bpy.context.view_layer.update()
 FINGERS = [f"{n}{i}.{s}" for n in ("index", "middle", "ring", "pinky", "thumb") for i in (1, 2, 3) for s in "LR"]
+O["N_eyes"].hide_render = O["N_eyes"].hide_viewport = True   # 旧い目の板。表示するとまぶたの手前に出る
+FACES_ONLY = os.environ.get("FRAMES") == "faces"
 # ---------- 手: 歩きの2アクションに、指の固定キーを打つ ----------
 for name in ("walk_move", "walk_loop"):
     rest(); a = bpy.data.actions[name]; use(a); sc.frame_set(1)
@@ -183,16 +185,18 @@ def hands(tag):
         cd.clip_start = 3.9 if vn == "in" else 0.1; cd.clip_end = 4.1 if vn == "in" else 100   # 体の側から見る時は手の周りだけ写す
         shoot(d, c, f"out/hand_{tag}_{vn}.png", .24, 500)
     cd.clip_start, cd.clip_end = 0.1, 100
-use(loop); sc.frame_set(9); hands("after")
-for b in FINGERS: rig.pose.bones[b].location = (0, 0, 0); rig.pose.bones[b].rotation_quaternion = (1, 0, 0, 0)
-use(None); bpy.context.view_layer.update(); hands("before")
-use(loop)
-for f in range(1, 33):
-    sc.frame_set(f)
-    for vn, d in VIEWS.items(): shoot(d, (0, 0, .83), f"out/{vn}_{f:03d}.png", 1.9, 720)
-    print("rendered", f, flush=True)
+if not FACES_ONLY:
+  use(loop); sc.frame_set(9); hands("after")
+  for b in FINGERS: rig.pose.bones[b].location = (0, 0, 0); rig.pose.bones[b].rotation_quaternion = (1, 0, 0, 0)
+  use(None); bpy.context.view_layer.update(); hands("before")
+  use(loop)
+  for f in range(1, 33):
+      sc.frame_set(f)
+      for vn, d in VIEWS.items(): shoot(d, (0, 0, .83), f"out/{vn}_{f:03d}.png", 1.9, 720)
+      print("rendered", f, flush=True)
 # ---------- 保存物の確認 ----------
 bpy.ops.wm.open_mainfile(filepath=out)
+assert bpy.data.objects["N_eyes"].hide_render
 k = bpy.data.objects["N_head"].data.shape_keys.key_blocks
 assert all(n in k and k[n].value == 0 for n in EXPR), [(n.name, n.value) for n in k]
 assert {"walk_move", "walk_loop"} <= set(bpy.data.actions.keys())
