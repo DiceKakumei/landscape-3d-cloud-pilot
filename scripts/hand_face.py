@@ -92,6 +92,7 @@ EXPR = {
     "驚き": dict(brow=(0.0060, 0.0050, 0.0015), lid=(-0.14, -0.14), oh=0.75),
     "ウインク左": dict(brow=(0.0008, 0.0008, 0.0), wink="L", smile=0.8, open=0.25),
     "ウインク右": dict(brow=(0.0008, 0.0008, 0.0), wink="R", smile=0.8, open=0.25),
+    "てへぺろ": dict(brow=(0.0020, 0.0015, 0.0010), wink="L", smile=0.9, open=0.45, tongue=1),
 }
 def components(m):
     adj = [[] for _ in m.vertices]
@@ -144,6 +145,16 @@ for name, P in EXPR.items():
     for n in ("FC_teeth_up", "FC_teeth_low", "FC_tongue"):
         o = O[n]; kb = o.data.shape_keys.key_blocks; b = arr(kb["Basis"])
         co = b + P.get("open", 0) * (arr(kb["open"]) - b) + P.get("oh", 0) * (arr(kb["お"]) - b)
+        if n == "FC_tongue" and P.get("tongue"):               # 舌先を下唇の上から外へ出して少し垂らす
+            assert len(b) == 15 * 11, len(b); MY = b[:, 1].min() - 0.0048
+            for i in range(len(b)):
+                u = (i // 11) / 14 * 2 - 1; v = (i % 11) / 10; s = max(0.0, (0.6 - v) / 0.6)
+                if s <= 0: continue
+                path = [0, 0.4, 0.7, 1.0]
+                y = float(np.interp(s, path, [MY + 0.0091, MY + 0.0006, MY - 0.0026, MY - 0.0032]))
+                z = float(np.interp(s, path, [co[i][2], MZ - 0.0022, MZ - 0.0042, MZ - 0.0074]))
+                hw = 0.0056 * math.sqrt(max(0.04, 1 - s ** 4))
+                co[i] = (u * hw, y + 0.0006 * u * u, z - 0.0006 * u * u)
         add_key(o, name, co)
     jl = O["OL_jaw"]; kb = jl.data.shape_keys.key_blocks; b = arr(kb["Basis"])
     add_key(jl, name, b + P.get("open", 0) * (arr(kb["open"]) - b) + P.get("oh", 0) * (arr(kb["お"]) - b))
