@@ -1,0 +1,199 @@
+# walk.blend に「何も持たない手の軽い握り」と基本の表情シェイプキーを足して out/walk.blend に保存し、確認画像を描画する。
+# walk.py で walk.blend を作り直したら、続けてこれを流す。顔は -y が前、L = +x。
+import bpy, os, math, numpy as np
+from mathutils import Vector, Matrix
+from mathutils.kdtree import KDTree
+os.makedirs("out", exist_ok=True); HERE = os.path.dirname(os.path.abspath(__file__))
+exec(open(os.path.join(HERE, "pose_fist2.py"), encoding="utf-8").read())
+RELAX = 0.30                                                  # 0=開く、1=握りこぶし
+SRC = bpy.data.filepath
+sc = bpy.context.scene; rig = bpy.data.objects["BD_rig"]; O = bpy.data.objects
+def use(a):
+    rig.animation_data.action = a
+    if a: rig.animation_data.action_slot = a.slots[0]
+def rest():
+    use(None)
+    for pb in rig.pose.bones: pb.location = (0, 0, 0); pb.rotation_quaternion = (1, 0, 0, 0)
+    bpy.context.view_layer.update()
+FINGERS = [f"{n}{i}.{s}" for n in ("index", "middle", "ring", "pinky", "thumb") for i in (1, 2, 3) for s in "LR"]
+# ---------- 手: 歩きの2アクションに、指の固定キーを打つ ----------
+for name in ("walk_move", "walk_loop"):
+    rest(); a = bpy.data.actions[name]; use(a); sc.frame_set(1)
+    for s in "LR": fist(rig, s, RELAX)
+    for b in FINGERS:
+        pb = rig.pose.bones[b]; pb.keyframe_insert("rotation_quaternion", frame=1, group=b); pb.keyframe_insert("location", frame=1, group=b)
+    n = sum(any(f'"{b}"' in fc.data_path for b in FINGERS) for fc in a.layers[0].strips[0].channelbags[0].fcurves)
+    assert n == len(FINGERS) * 7, (name, n)
+rest()
+# ---------- 表情 ----------
+hd = O["N_head"]; me = hd.data; KB = me.shape_keys.key_blocks
+def arr(kb): return np.array([d.co[:] for d in kb.data])
+B0 = arr(KB["Basis"]); BLINK = arr(KB["まばたき"]) - B0
+OPEN = arr(KB["open"]) - B0; OH = arr(KB["お"]) - B0
+def sm(t): t = max(0.0, min(1.0, t)); return t * t * (3 - 2 * t)
+MZ, MW = 1.4971, 0.0105
+# 目の外形(face_edit.py と同じ求め方)
+eco = np.array([v.co[:] for v in O["N_eyes"].data.vertices]); EYE = {}
+for side, sx in (("L", 1), ("R", -1)):
+    P = eco[eco[:, 0] * sx > 0]; x0, x1 = P[:, 0].min(), P[:, 0].max(); xs = np.linspace(x0, x1, 28); w = (x1 - x0) / 27
+    hi = np.array([P[np.abs(P[:, 0] - x) < w, 2].max() for x in xs]); lo = np.array([P[np.abs(P[:, 0] - x) < w, 2].min() for x in xs])
+    for _ in range(3): hi[1:-1] = (hi[:-2] + 2 * hi[1:-1] + hi[2:]) / 4; lo[1:-1] = (lo[:-2] + 2 * lo[1:-1] + lo[2:]) / 4
+    EYE[side] = dict(xs=xs, hi=hi + 0.0006, lo=lo)
+# 肌の前面を2次曲面で近似(z を動かした時の奥行きの追従)
+skin = {i for p in me.polygons if p.material_index == 0 for i in p.vertices}
+S = B0[[i for i in skin if B0[i, 1] < -0.05]]
+Q = lambda x, z: np.array([1.0, x, z, x * x, z * z, x * z, abs(x), abs(x) ** 3])
+def fit(xlo, xhi, zlo, zhi):
+    m = (np.abs(S[:, 0]) >= xlo) & (np.abs(S[:, 0]) <= xhi) & (S[:, 2] >= zlo) & (S[:, 2] <= zhi); P = S[m]; assert len(P) > 30, len(P)
+    X = np.array([Q((p[0]) * 30, (p[2] - 1.54) * 30) for p in P]); return np.linalg.lstsq(X, P[:, 1], rcond=None)[0]
+QE = fit(0.008, 0.085, 1.520, 1.610); QM = fit(0.0, 0.035, 1.480, 1.515)
+def depth(q, x0, z0, x1, z1): return float((Q(x1 * 30, (z1 - 1.54) * 30) - Q(x0 * 30, (z0 - 1.54) * 30)) @ q)
+def mouth_field(c, smile):
+    """c: 座標。smile>0 口角が上がる、<0 下がる。戻り値は移動量"""
+    x, y, z = c
+    if y > -0.04: return np.zeros(3)
+    w = sm((1 - math.hypot(x / 0.028, (z - MZ) / 0.016)) / 0.6)
+    if w <= 0: return np.zeros(3)
+    k = min(abs(x) / MW, 1.2) ** 2
+    dz = (smile * (0.0032 * k - 0.0008) if smile > 0 else -smile * (-0.0027 * k + 0.0009)) * w
+    nx = x * (1 + 0.12 * max(smile, 0) * w); nz = z + dz
+    return np.array((nx - x, depth(QM, x, z, nx, nz), dz))
+def side_of(x): return "L" if x > 0 else "R"
+def eye_info(x):
+    E = EYE[side_of(x)]; xs = E["xs"]; cx = min(max(x, xs[0]), xs[-1])
+    h = float(np.interp(cx, xs, E["hi"])); l = float(np.interp(cx, xs, E["lo"])); u = (cx - xs[0]) / (xs[-1] - xs[0])
+    t_out = u if x > 0 else 1 - u                              # 0=目頭、1=目尻
+    return h, l, u, t_out
+def eye_delta(c, bl, P, upper):
+    """c: 元の座標、bl: まばたきの移動量、upper: 上まぶた側か"""
+    x, y, z = c
+    if y > -0.05 or not np.any(np.abs(bl) > 1e-7): return np.zeros(3)
+    s = side_of(x)
+    if s in P.get("happy", ""):                                # ^ ^ の閉じ目: 閉じた線を上に反らせる
+        h, l, u, _ = eye_info(x); line = l + 0.22 * (h - l); zb = z + bl[2]
+        dz = sm(1 - max(0.0, abs(zb - line) - 0.003) / 0.010) * (0.0080 * math.sin(math.pi * u) - 0.0008)
+        return bl + np.array((0, depth(QE, x, zb, x, zb + dz), dz))
+    if s in P.get("wink", ""): return bl.copy()
+    if "lid" in P and upper:
+        _, _, _, t = eye_info(x); a, b = P["lid"]; return bl * (a + (b - a) * t)
+    return np.zeros(3)
+def brow_delta(c, P):
+    x, y, z = c; t = max(0.0, min(1.0, (abs(x) - 0.028) / 0.040))
+    a, b, arch = P.get("brow", (0, 0, 0)); dz = a + (b - a) * t + arch * math.sin(math.pi * t)
+    return np.array((0, depth(QE, x, z, x, z + dz), dz))
+# brow=(目頭側, 目尻側, 中央の反り) m、lid=上まぶたを閉じる割合(目頭側, 目尻側)
+EXPR = {
+    "微笑み": dict(brow=(0.0010, 0.0010, 0.0005), lid=(0.10, 0.10), smile=0.85),
+    "笑顔": dict(brow=(0.0020, 0.0015, 0.0012), happy="LR", smile=1.0, open=0.55),
+    "怒り": dict(brow=(-0.0065, 0.0018, 0.0), lid=(0.42, 0.10), smile=-0.8, open=0.10),
+    "悲しみ": dict(brow=(0.0050, -0.0025, 0.0), lid=(0.10, 0.34), smile=-0.85),
+    "驚き": dict(brow=(0.0060, 0.0050, 0.0015), lid=(-0.14, -0.14), oh=0.75),
+    "ウインク左": dict(brow=(0.0008, 0.0008, 0.0), wink="L", smile=0.8, open=0.25),
+    "ウインク右": dict(brow=(0.0008, 0.0008, 0.0), wink="R", smile=0.8, open=0.25),
+}
+def components(m):
+    adj = [[] for _ in m.vertices]
+    for e in m.edges:
+        a, b = e.vertices; adj[a].append(b); adj[b].append(a)
+    seen = set()
+    for s in range(len(m.vertices)):
+        if s in seen: continue
+        comp = [s]; seen.add(s)
+        for a in comp:
+            for b in adj[a]:
+                if b not in seen: seen.add(b); comp.append(b)
+        yield comp
+def add_key(o, name, co):
+    kb = o.shape_key_add(name=name, from_mix=False)
+    for i, d in enumerate(kb.data): d.co = Vector(co[i])
+    kb.value = 0.0
+    if o != hd:                                                # 顔の本体の値に連動
+        fc = kb.driver_add("value"); dr = fc.driver; dr.type = "AVERAGE"; v = dr.variables.new(); v.type = "SINGLE_PROP"
+        v.targets[0].id_type = "KEY"; v.targets[0].id = me.shape_keys; v.targets[0].data_path = 'key_blocks["%s"].value' % name
+ol = O["OL_N_head"]; kd = KDTree(len(B0))
+for i, c in enumerate(B0): kd.insert(c, i)
+kd.balance()
+OB = arr(ol.data.shape_keys.key_blocks["Basis"]); OMAP = [kd.find(Vector(c))[1] for c in OB]
+assert max((Vector(OB[i]) - Vector(B0[j])).length for i, j in enumerate(OMAP)) < 1e-5
+LINES = {}
+for n in ("N_lines", "N_lash"):
+    o = O[n]; kb = o.data.shape_keys.key_blocks; b = arr(kb["Basis"]); kind = [None] * len(b)
+    for comp in components(o.data):
+        z = b[comp, 2]
+        if n == "N_lash": k = "upper" if z.max() > 1.55 else "lower"
+        else: k = "brow" if z.min() > 1.58 else ("crease" if z.min() > 1.555 else None)
+        for i in comp: kind[i] = k
+    LINES[n] = (o, b, arr(kb["まばたき"]) - b, kind)
+assert LINES["N_lines"][3].count("brow") == 576, LINES["N_lines"][3].count("brow")
+for name, P in EXPR.items():
+    mix = B0 + P.get("open", 0) * OPEN + P.get("oh", 0) * OH
+    D = mix - B0
+    for i in range(len(B0)):
+        h, l = eye_info(B0[i, 0])[:2]
+        D[i] += mouth_field(mix[i], P.get("smile", 0)) + eye_delta(B0[i], BLINK[i], P, B0[i, 2] >= (h + l) / 2)
+    add_key(hd, name, B0 + D)
+    add_key(ol, name, OB + D[OMAP])
+    for n, (o, b, bl, kind) in LINES.items():
+        co = b.copy()
+        for i, k in enumerate(kind):
+            if k == "brow": co[i] += brow_delta(b[i], P)
+            elif k in ("upper", "lower", "crease"): co[i] += eye_delta(b[i], bl[i], P, k != "lower")
+        add_key(o, name, co)
+    for n in ("FC_teeth_up", "FC_teeth_low", "FC_tongue"):
+        o = O[n]; kb = o.data.shape_keys.key_blocks; b = arr(kb["Basis"])
+        co = b + P.get("open", 0) * (arr(kb["open"]) - b) + P.get("oh", 0) * (arr(kb["お"]) - b)
+        add_key(o, name, co)
+    jl = O["OL_jaw"]; kb = jl.data.shape_keys.key_blocks; b = arr(kb["Basis"])
+    add_key(jl, name, b + P.get("open", 0) * (arr(kb["open"]) - b) + P.get("oh", 0) * (arr(kb["お"]) - b))
+    co = B0 + D; bad = 0
+    for p in me.polygons:
+        if p.material_index == 2 or P.get("happy"): continue   # 閉じ目はまぶたが重なるので数えない
+        i = list(p.vertices)
+        n0 = np.cross(B0[i[2]] - B0[i[0]], B0[i[3]] - B0[i[1]]); n1 = np.cross(co[i[2]] - co[i[0]], co[i[3]] - co[i[1]]); bad += n0 @ n1 < 0
+    print("EXPR", name, "moved", int((np.linalg.norm(D, axis=1) > 1e-5).sum()), "max_mm", round(float(np.linalg.norm(D, axis=1).max()) * 1000, 2), "flipped", int(bad), flush=True)
+use(bpy.data.actions["walk_move"]); sc.frame_set(1)
+out = os.path.abspath("out/walk.blend")
+bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=out, copy=True, compress=True)
+# ---------- 確認描画(保存した後なので、照明とカメラは .blend に残らない) ----------
+sc.render.engine = "BLENDER_EEVEE"; sc.eevee.taa_render_samples = 8; sc.render.film_transparent = True
+sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"
+ld = bpy.data.lights.new("sun", "SUN"); ld.energy = math.pi; ld.angle = 0.0; ld.use_shadow = False
+sun = bpy.data.objects.new("sun", ld); sc.collection.objects.link(sun)
+cd = bpy.data.cameras.new("cam"); cd.type = "ORTHO"; cam = bpy.data.objects.new("cam", cd); sc.collection.objects.link(cam); sc.camera = cam
+VIEWS = {"side": (1, 0, 0), "front": (0, -1, 0), "q45": (-.7, -.7, .12)}
+def shoot(d, center, path, scale, res):
+    dv = Vector(d).normalized(); up = Vector((0, 0, 1)); side = up.cross(dv).normalized(); up2 = dv.cross(side)
+    sun.rotation_euler = (-(dv * .75 + side * .3 + up2 * .65).normalized()).to_track_quat("-Z", "Y").to_euler()
+    cd.ortho_scale = scale; cam.location = Vector(center) + dv * 4; cam.rotation_euler = (-dv).to_track_quat("-Z", "Y").to_euler()
+    sc.render.resolution_x = sc.render.resolution_y = res; sc.render.filepath = os.path.abspath(path); bpy.ops.render.render(write_still=True)
+rest()
+for name in ["通常", "まばたき", *EXPR]:
+    for kb in KB[1:]: kb.value = 1.0 if kb.name == name else 0.0
+    me.shape_keys.update_tag(); bpy.context.view_layer.update(); sc.frame_set(1)
+    shoot((0, -1, 0), (0, 0, 1.54), f"out/face_{name}_front.png", .26, 600)
+    shoot((-.6, -.8, .05), (0, -.03, 1.54), f"out/face_{name}_q45.png", .28, 600)
+    print("face", name, flush=True)
+for kb in KB[1:]: kb.value = 0.0
+loop = bpy.data.actions["walk_loop"]
+HV = {"front": (0, -1, 0), "out": (1, 0, 0), "in": (-1, 0, 0), "q": (.7, -.7, .2)}
+def hands(tag):
+    c = rig.matrix_world @ ((rig.pose.bones["hand.L"].head + rig.pose.bones["middle3.L"].tail) / 2)
+    body = [o for o in sc.objects if o.type in ("MESH", "CURVE") and not o.hide_render and o.name.startswith("CL_")]
+    for vn, d in HV.items():
+        cd.clip_start = 3.9 if vn == "in" else 0.1; cd.clip_end = 4.1 if vn == "in" else 100   # 体の側から見る時は手の周りだけ写す
+        shoot(d, c, f"out/hand_{tag}_{vn}.png", .24, 500)
+    cd.clip_start, cd.clip_end = 0.1, 100
+use(loop); sc.frame_set(9); hands("after")
+for b in FINGERS: rig.pose.bones[b].location = (0, 0, 0); rig.pose.bones[b].rotation_quaternion = (1, 0, 0, 0)
+use(None); bpy.context.view_layer.update(); hands("before")
+use(loop)
+for f in range(1, 33):
+    sc.frame_set(f)
+    for vn, d in VIEWS.items(): shoot(d, (0, 0, .83), f"out/{vn}_{f:03d}.png", 1.9, 720)
+    print("rendered", f, flush=True)
+# ---------- 保存物の確認 ----------
+bpy.ops.wm.open_mainfile(filepath=out)
+k = bpy.data.objects["N_head"].data.shape_keys.key_blocks
+assert all(n in k and k[n].value == 0 for n in EXPR), [(n.name, n.value) for n in k]
+assert {"walk_move", "walk_loop"} <= set(bpy.data.actions.keys())
+print("DONE", [n.name for n in k], flush=True)
