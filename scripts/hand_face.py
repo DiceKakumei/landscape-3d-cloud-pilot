@@ -299,11 +299,15 @@ for n in MOVED:                                                # 輪郭線(別�
     if ol_ is None: continue
     arms = [m for m in o.modifiers if m.type == "ARMATURE"]
     for m in arms: m.show_viewport = False
+    subs = [(m, m.levels) for m in o.modifiers if m.type == "SUBSURF"]                 # 輪郭線は描画の細かさで作ってあるので、同じ細かさで移動量を取る(粗いと線が表に出て黒い縞になる)
+    for m, _ in subs: m.levels = m.render_levels
     E = {}
     for val in (0.0, 1.0):
         KB[HAIRKEY].value = val; me.shape_keys.update_tag(); sc.frame_set(1); E[val] = evald(o)[0]
     KB[HAIRKEY].value = 0.0
     for m in arms: m.show_viewport = True
+    for m, v_ in subs: m.levels = v_
+    print("OLMAP", n, "eval", len(E[0.0]), "outline", len(ol_.data.vertices), flush=True)
     d_ = E[1.0] - E[0.0]; assert np.abs(d_).max() > 1e-4, n
     t = KDTree(len(E[0.0]))
     for i, c in enumerate(E[0.0]): t.insert(c, i)
