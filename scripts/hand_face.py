@@ -204,8 +204,8 @@ gm = bpy.data.materials["T_tongue"].copy(); gm.name = "T_tongue_groove"
 em = next(n for n in gm.node_tree.nodes if n.type == "EMISSION")
 assert not em.inputs["Color"].is_linked; c_ = em.inputs["Color"].default_value; em.inputs["Color"].default_value = (c_[0] * .72, c_[1] * .62, c_[2] * .64, 1)
 ribbon("FC_tongue_groove", [7 * 11 + j for j in range(6, 1, -1)], 0.0004, gm)
-# 視線: 瞳を白目の上で動かす。量は目の骨で決めた自然な範囲(横5mm、縦4.5mm)まで。斜めは2つを混ぜる
-GAZE = {"視線上": (0.0, 0.0045), "視線下": (0.0, -0.0045), "視線左": (0.0050, 0.0), "視線右": (-0.0050, 0.0)}
+# 視線: 瞳を白目の上で動かす。量は目の骨で決めた自然な範囲(横5mm、上4.5mm、下3.6mm)まで。下を大きくすると瞳の縁が下まぶたの下に透ける。斜めは2つを混ぜる
+GAZE = {"視線上": (0.0, 0.0045), "視線下": (0.0, -0.0036), "視線左": (0.0050, 0.0), "視線右": (-0.0050, 0.0)}
 for name, (dx, dz) in GAZE.items():
     add_key(hd, name, B0 + ZERO)
     for n in ("FC_iris_L", "FC_iris_R"):
