@@ -166,15 +166,14 @@ TONGUE_OPEN = 0.75
 add_key(hd, "舌出し", B0 + ZERO)
 o = O["FC_tongue"]; kb = o.data.shape_keys.key_blocks; b = arr(kb["Basis"]); assert len(b) == 15 * 11, len(b)
 base = b + TONGUE_OPEN * (arr(kb["open"]) - b); out_ = base.copy(); MY = b[:, 1].min() - 0.0048
+# 外に出る輪 j=5..0 の (前後, 高さ, 半幅)。先の3輪は半円に沿わせて丸くする
+TIP = {5: (-0.0010, -0.0038, 0.0072), 4: (-0.0040, -0.0092, 0.0074), 3: (-0.0044, -0.0140, 0.0074),
+       2: (-0.0042, -0.0183, 0.0058), 1: (-0.0040, -0.0204, 0.0036), 0: (-0.0039, -0.0212, 0.0013)}
 for i in range(len(b)):
-    u = (i // 11) / 14 * 2 - 1; v = (i % 11) / 10; t = max(0.0, (0.6 - v) / 0.6)
-    if t <= 0: continue
-    t = math.sin(t * math.pi / 2)                                                # 先の近くに輪を寄せて丸みを出す
-    path = [0, 0.2, 0.4, 0.7, 1.0]
-    y = float(np.interp(t, path, [MY + 0.0091, MY + 0.0004, MY - 0.0034, MY - 0.0044, MY - 0.0040]))
-    z = float(np.interp(t, path, [base[i][2], MZ - 0.0030, MZ - 0.0068, MZ - 0.0140, MZ - 0.0212]))
-    hw = float(np.interp(t, [0, 0.2], [0.0066, 0.0074])) * math.sqrt(1 - 0.9 * (max(0.0, t - 0.55) / 0.45) ** 2)
-    out_[i] = (u * hw, y + 0.0008 * u * u, z + 0.0030 * u * u * t ** 4)          # 端を持ち上げて先を丸くする
+    u = (i // 11) / 14 * 2 - 1; k = i % 11
+    if k not in TIP: continue
+    dy, dz, hw = TIP[k]
+    out_[i] = (u * hw, MY + dy + 0.0008 * u * u, MZ + dz + 0.0005 * u * u)
 add_key(o, "舌出し", b + (out_ - base))
 o = O["FC_teeth_low"]; add_key(o, "舌出し", arr(o.data.shape_keys.key_blocks["Basis"]) + np.array((0.0, 0.006, -0.004)))   # 下の歯は舌の脇に出るので奥へ隠す
 # 舌のふちの線と中央の筋: 値0では幅0(見えない)。舌と同じ動きに幅が付く
