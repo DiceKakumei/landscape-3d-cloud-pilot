@@ -308,6 +308,7 @@ for n in SWEPT:
         if len(h) < best[0]: best = (len(h), deg, h)
         if len(h) <= len(h0) * 0.02: break
     deg = best[1]; before.update(h0); after.update(best[2]); MOVED[n] = deg
+    if not m.shape_keys: o.shape_key_add(name="Basis", from_mix=False)
     add_key(o, HAIRKEY, swing(V, deg))
     ol_ = O["OL_" + n]
     if not ol_.data.shape_keys: ol_.shape_key_add(name="Basis", from_mix=False)
@@ -389,6 +390,7 @@ assert bpy.data.objects["N_eyes"].hide_render
 assert all(o.hide_render for o in bpy.data.objects if o.name.replace("OL_", "").startswith("CL_gl_pad"))
 k = bpy.data.objects["N_head"].data.shape_keys.key_blocks
 assert k["横髪を流す"].value == 1
+for n_ in ("HR_frame", "HR_small", "OL_HR_frame", "OL_HR_small"): assert [q.name for q in bpy.data.objects[n_].data.shape_keys.key_blocks] == ["Basis", "横髪を流す"], n_
 assert all(n in k and k[n].value == 0 for n in [*EXPR, *PARTS]), [(n.name, n.value) for n in k]
 for n, obj in (("左目閉じ", "N_lash"), ("右目閉じ", "N_lash"), ("口開き", "FC_teeth_low"), ("舌出し", "FC_tongue"), ("舌出し", "FC_tongue_line"), ("舌短く", "FC_tongue"), ("視線上", "FC_iris_L"), ("視線左", "FC_iris_R")):   # 顔の本体の値に他の部品が連動するか
     k[n].value = 0.7; bpy.context.view_layer.update(); bpy.context.scene.frame_set(bpy.context.scene.frame_current)
