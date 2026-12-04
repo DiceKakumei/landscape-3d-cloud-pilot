@@ -92,7 +92,6 @@ EXPR = {
     "驚き": dict(brow=(0.0060, 0.0050, 0.0015), lid=(-0.14, -0.14), oh=0.75),
     "ウインク左": dict(brow=(0.0008, 0.0008, 0.0), wink="L", smile=0.8, open=0.25),
     "ウインク右": dict(brow=(0.0008, 0.0008, 0.0), wink="R", smile=0.8, open=0.25),
-    "舌出し": dict(open=0.45, tongue=1),                       # 真顔のまま舌を出す
 }
 def components(m):
     adj = [[] for _ in m.vertices]
@@ -145,16 +144,6 @@ for name, P in EXPR.items():
     for n in ("FC_teeth_up", "FC_teeth_low", "FC_tongue"):
         o = O[n]; kb = o.data.shape_keys.key_blocks; b = arr(kb["Basis"])
         co = b + P.get("open", 0) * (arr(kb["open"]) - b) + P.get("oh", 0) * (arr(kb["お"]) - b)
-        if n == "FC_tongue" and P.get("tongue"):               # 舌先を下唇の上から外へ出して少し垂らす
-            assert len(b) == 15 * 11, len(b); MY = b[:, 1].min() - 0.0048
-            for i in range(len(b)):
-                u = (i // 11) / 14 * 2 - 1; v = (i % 11) / 10; s = max(0.0, (0.6 - v) / 0.6)
-                if s <= 0: continue
-                path = [0, 0.4, 0.7, 1.0]
-                y = float(np.interp(s, path, [MY + 0.0091, MY + 0.0006, MY - 0.0026, MY - 0.0032]))
-                z = float(np.interp(s, path, [co[i][2], MZ - 0.0022, MZ - 0.0042, MZ - 0.0074]))
-                hw = 0.0056 * math.sqrt(max(0.04, 1 - s ** 4))
-                co[i] = (u * hw, y + 0.0006 * u * u, z - 0.0006 * u * u)
         add_key(o, name, co)
     jl = O["OL_jaw"]; kb = jl.data.shape_keys.key_blocks; b = arr(kb["Basis"])
     add_key(jl, name, b + P.get("open", 0) * (arr(kb["open"]) - b) + P.get("oh", 0) * (arr(kb["お"]) - b))
@@ -164,6 +153,29 @@ for name, P in EXPR.items():
         i = list(p.vertices)
         n0 = np.cross(B0[i[2]] - B0[i[0]], B0[i[3]] - B0[i[1]]); n1 = np.cross(co[i[2]] - co[i[0]], co[i[3]] - co[i[1]]); bad += n0 @ n1 < 0
     print("EXPR", name, "moved", int((np.linalg.norm(D, axis=1) > 1e-5).sum()), "max_mm", round(float(np.linalg.norm(D, axis=1).max()) * 1000, 2), "flipped", int(bad), flush=True)
+# ---------- 部品ごとのキー: 値 0〜1 を自由に混ぜて表情を作る(左右はキャラクターから見た向き) ----------
+ZERO = np.zeros_like(B0)
+for name, sx in (("左目閉じ", 1), ("右目閉じ", -1)):
+    D = BLINK * ((B0[:, 0] * sx > 0)[:, None]); add_key(hd, name, B0 + D); add_key(ol, name, OB + D[OMAP])
+    for n, (o, b, bl, kind) in LINES.items(): add_key(o, name, b + bl * ((b[:, 0] * sx > 0)[:, None]))
+add_key(hd, "口開き", B0 + OPEN); add_key(ol, "口開き", OB + OPEN[OMAP])
+for n in ("FC_teeth_up", "FC_teeth_low", "FC_tongue", "OL_jaw"):
+    o = O[n]; add_key(o, "口開き", arr(o.data.shape_keys.key_blocks["open"]))
+# 舌出し: 舌だけが動く。口開き 0.45 と合わせた時に、下唇の上から外へ出て少し垂れる
+TONGUE_OPEN = 0.45
+add_key(hd, "舌出し", B0 + ZERO)
+o = O["FC_tongue"]; kb = o.data.shape_keys.key_blocks; b = arr(kb["Basis"]); assert len(b) == 15 * 11, len(b)
+base = b + TONGUE_OPEN * (arr(kb["open"]) - b); out_ = base.copy(); MY = b[:, 1].min() - 0.0048
+for i in range(len(b)):
+    u = (i // 11) / 14 * 2 - 1; v = (i % 11) / 10; t = max(0.0, (0.6 - v) / 0.6)
+    if t <= 0: continue
+    path = [0, 0.4, 0.7, 1.0]
+    y = float(np.interp(t, path, [MY + 0.0091, MY + 0.0006, MY - 0.0026, MY - 0.0032]))
+    z = float(np.interp(t, path, [base[i][2], MZ - 0.0022, MZ - 0.0042, MZ - 0.0074]))
+    hw = 0.0056 * math.sqrt(max(0.04, 1 - t ** 4))
+    out_[i] = (u * hw, y + 0.0006 * u * u, z - 0.0006 * u * u)
+add_key(o, "舌出し", b + (out_ - base))
+PARTS = ["左目閉じ", "右目閉じ", "口開き", "舌出し"]
 use(bpy.data.actions["walk_move"]); sc.frame_set(1)
 out = os.path.abspath("out/walk.blend")
 bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=out, copy=True, compress=True)
@@ -180,11 +192,17 @@ def shoot(d, center, path, scale, res):
     cd.ortho_scale = scale; cam.location = Vector(center) + dv * 4; cam.rotation_euler = (-dv).to_track_quat("-Z", "Y").to_euler()
     sc.render.resolution_x = sc.render.resolution_y = res; sc.render.filepath = os.path.abspath(path); bpy.ops.render.render(write_still=True)
 rest()
-for name in ["通常", "まばたき", *EXPR]:
-    for kb in KB[1:]: kb.value = 1.0 if kb.name == name else 0.0
+SHOTS = {n: {n: 1.0} for n in ["通常", "まばたき", *EXPR, *PARTS]}
+SHOTS["真顔で舌出し"] = {"口開き": TONGUE_OPEN, "舌出し": 1.0}
+SHOTS["左目閉じ+口半開き"] = {"左目閉じ": 1.0, "口開き": 0.5}
+SHOTS["両目半分"] = {"左目閉じ": 0.5, "右目閉じ": 0.5}
+for name, vals in SHOTS.items():
+    for kb in KB[1:]: kb.value = vals.get(kb.name, 0.0)
     me.shape_keys.update_tag(); bpy.context.view_layer.update(); sc.frame_set(1)
     shoot((0, -1, 0), (0, 0, 1.54), f"out/face_{name}_front.png", .26, 600)
     shoot((-.6, -.8, .05), (0, -.03, 1.54), f"out/face_{name}_q45.png", .28, 600)
+    shoot((0, -1, 0), (0, 0, 1.4955), f"out/mouth_{name}_front.png", .07, 400)
+    shoot((-.8, -.6, .05), (0, -.06, 1.4955), f"out/mouth_{name}_q45.png", .08, 400)
     print("face", name, flush=True)
 for kb in KB[1:]: kb.value = 0.0
 loop = bpy.data.actions["walk_loop"]
@@ -209,6 +227,10 @@ if not FACES_ONLY:
 bpy.ops.wm.open_mainfile(filepath=out)
 assert bpy.data.objects["N_eyes"].hide_render
 k = bpy.data.objects["N_head"].data.shape_keys.key_blocks
-assert all(n in k and k[n].value == 0 for n in EXPR), [(n.name, n.value) for n in k]
+assert all(n in k and k[n].value == 0 for n in [*EXPR, *PARTS]), [(n.name, n.value) for n in k]
+for n, obj in (("左目閉じ", "N_lash"), ("右目閉じ", "N_lash"), ("口開き", "FC_teeth_low"), ("舌出し", "FC_tongue")):   # 顔の本体の値に他の部品が連動するか
+    k[n].value = 0.7; bpy.context.view_layer.update(); bpy.context.scene.frame_set(bpy.context.scene.frame_current)
+    got = bpy.data.objects[obj].evaluated_get(bpy.context.evaluated_depsgraph_get()).data.shape_keys.key_blocks[n].value
+    assert abs(got - 0.7) < 1e-4, (n, obj, got); k[n].value = 0.0
 assert {"walk_move", "walk_loop"} <= set(bpy.data.actions.keys())
 print("DONE", [n.name for n in k], flush=True)
