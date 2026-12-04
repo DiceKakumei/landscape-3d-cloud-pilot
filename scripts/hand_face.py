@@ -92,7 +92,7 @@ EXPR = {
     "驚き": dict(brow=(0.0060, 0.0050, 0.0015), lid=(-0.14, -0.14), oh=0.75),
     "ウインク左": dict(brow=(0.0008, 0.0008, 0.0), wink="L", smile=0.8, open=0.25),
     "ウインク右": dict(brow=(0.0008, 0.0008, 0.0), wink="R", smile=0.8, open=0.25),
-    "てへぺろ": dict(brow=(0.0020, 0.0015, 0.0010), wink="L", smile=0.9, open=0.45, tongue=1),
+    "舌出し": dict(open=0.45, tongue=1),                       # 真顔のまま舌を出す
 }
 def components(m):
     adj = [[] for _ in m.vertices]
