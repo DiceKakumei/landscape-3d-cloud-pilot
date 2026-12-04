@@ -161,20 +161,44 @@ for name, sx in (("左目閉じ", 1), ("右目閉じ", -1)):
 add_key(hd, "口開き", B0 + OPEN); add_key(ol, "口開き", OB + OPEN[OMAP])
 for n in ("FC_teeth_up", "FC_teeth_low", "FC_tongue", "OL_jaw"):
     o = O[n]; add_key(o, "口開き", arr(o.data.shape_keys.key_blocks["open"]))
-# 舌出し: 舌だけが動く。口開き 0.45 と合わせた時に、下唇の上から外へ出て少し垂れる
-TONGUE_OPEN = 0.45
+# 舌出し: 舌だけが動く。口開き 0.75 と合わせた時に、下唇の上から外へ出て長く垂れる(参考画像に合わせた長さ)
+TONGUE_OPEN = 0.75
 add_key(hd, "舌出し", B0 + ZERO)
 o = O["FC_tongue"]; kb = o.data.shape_keys.key_blocks; b = arr(kb["Basis"]); assert len(b) == 15 * 11, len(b)
 base = b + TONGUE_OPEN * (arr(kb["open"]) - b); out_ = base.copy(); MY = b[:, 1].min() - 0.0048
 for i in range(len(b)):
     u = (i // 11) / 14 * 2 - 1; v = (i % 11) / 10; t = max(0.0, (0.6 - v) / 0.6)
     if t <= 0: continue
-    path = [0, 0.4, 0.7, 1.0]
-    y = float(np.interp(t, path, [MY + 0.0091, MY + 0.0006, MY - 0.0026, MY - 0.0032]))
-    z = float(np.interp(t, path, [base[i][2], MZ - 0.0022, MZ - 0.0042, MZ - 0.0074]))
-    hw = 0.0056 * math.sqrt(max(0.04, 1 - t ** 4))
-    out_[i] = (u * hw, y + 0.0006 * u * u, z - 0.0006 * u * u)
+    path = [0, 0.2, 0.4, 0.7, 1.0]
+    y = float(np.interp(t, path, [MY + 0.0091, MY + 0.0004, MY - 0.0034, MY - 0.0044, MY - 0.0040]))
+    z = float(np.interp(t, path, [base[i][2], MZ - 0.0030, MZ - 0.0068, MZ - 0.0140, MZ - 0.0212]))
+    hw = float(np.interp(t, [0, 0.2, 0.55, 0.8, 1.0], [0.0066, 0.0074, 0.0074, 0.0064, 0.0034]))
+    out_[i] = (u * hw, y + 0.0008 * u * u, z + 0.0036 * u * u * t ** 4)          # 端を持ち上げて先を丸くする
 add_key(o, "舌出し", b + (out_ - base))
+# 舌のふちの線と中央の筋: 値0では幅0(見えない)。舌と同じ動きに幅が付く
+def ribbon(name, idx, width, mat):
+    def strip(src, w):
+        P = src[idx]; c = np.array((0.0, 0.0, src[idx][:, 2].mean())); V = []
+        for k in range(len(P)):
+            d = P[min(k + 1, len(P) - 1)] - P[max(k - 1, 0)]; n = np.array((d[2], 0.0, -d[0])); n /= max(np.linalg.norm(n), 1e-9)
+            if n @ (P[k] - c) < 0: n = -n
+            q = P[k] + np.array((0.0, -0.0003, 0.0))
+            V += [q - n * w * 0.3, q + n * w * 0.7]
+        return np.array(V)
+    zero = strip(b, 0.0); m = bpy.data.meshes.new(name)
+    m.from_pydata([tuple(v) for v in zero], [], [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(len(idx) - 1)]); m.materials.append(mat)
+    t_ = O["FC_tongue"]; r = t_.copy(); r.name = name; r.data = m
+    for c_ in t_.users_collection: c_.objects.link(r)
+    r.shape_key_add(name="Basis", from_mix=False)
+    add_key(r, "口開き", strip(arr(kb["open"]), 0.0))
+    add_key(r, "舌出し", zero + (strip(out_, width) - strip(base, 0.0)))
+    return r
+edge = [0 * 11 + j for j in range(6, -1, -1)] + [i * 11 for i in range(1, 15)] + [14 * 11 + j for j in range(1, 7)]
+ribbon("FC_tongue_line", edge, 0.0006, bpy.data.materials["T_mouth_line"])
+gm = bpy.data.materials["T_tongue"].copy(); gm.name = "T_tongue_groove"
+em = next(n for n in gm.node_tree.nodes if n.type == "EMISSION")
+assert not em.inputs["Color"].is_linked; c_ = em.inputs["Color"].default_value; em.inputs["Color"].default_value = (c_[0] * .72, c_[1] * .62, c_[2] * .64, 1)
+ribbon("FC_tongue_groove", [7 * 11 + j for j in range(6, 1, -1)], 0.0004, gm)
 PARTS = ["左目閉じ", "右目閉じ", "口開き", "舌出し"]
 use(bpy.data.actions["walk_move"]); sc.frame_set(1)
 out = os.path.abspath("out/walk.blend")
@@ -228,7 +252,7 @@ bpy.ops.wm.open_mainfile(filepath=out)
 assert bpy.data.objects["N_eyes"].hide_render
 k = bpy.data.objects["N_head"].data.shape_keys.key_blocks
 assert all(n in k and k[n].value == 0 for n in [*EXPR, *PARTS]), [(n.name, n.value) for n in k]
-for n, obj in (("左目閉じ", "N_lash"), ("右目閉じ", "N_lash"), ("口開き", "FC_teeth_low"), ("舌出し", "FC_tongue")):   # 顔の本体の値に他の部品が連動するか
+for n, obj in (("左目閉じ", "N_lash"), ("右目閉じ", "N_lash"), ("口開き", "FC_teeth_low"), ("舌出し", "FC_tongue"), ("舌出し", "FC_tongue_line")):   # 顔の本体の値に他の部品が連動するか
     k[n].value = 0.7; bpy.context.view_layer.update(); bpy.context.scene.frame_set(bpy.context.scene.frame_current)
     got = bpy.data.objects[obj].evaluated_get(bpy.context.evaluated_depsgraph_get()).data.shape_keys.key_blocks[n].value
     assert abs(got - 0.7) < 1e-4, (n, obj, got); k[n].value = 0.0
