@@ -256,7 +256,7 @@ def mid_key(o, delta):
     for i, d in enumerate(kb_.data): d.co = Vector(ref[i] + delta[i])
     kb_.value = 0.0; fc = kb_.driver_add("value"); dr = fc.driver; dr.type = "SCRIPTED"; dr.expression = "4*v*(1-v)"
     v = dr.variables.new(); v.name = "v"; v.type = "SINGLE_PROP"; v.targets[0].id_type = "KEY"; v.targets[0].id = me.shape_keys; v.targets[0].data_path = 'key_blocks["舌出し"].value'
-mid_key(o, des - (base + 0.5 * (out_ - base)))
+mid_key(O["FC_tongue"], des - (base + 0.5 * (out_ - base)))
 for n_, idx_, w_ in (("FC_tongue_line", edge, 0.0006), ("FC_tongue_groove", [7 * 11 + j for j in range(8, 1, -1)], 0.0004)):
     r = O[n_]; R = arr(r.data.shape_keys.key_blocks["Basis"]); Ro = arr(r.data.shape_keys.key_blocks["口開き"]); Rt = arr(r.data.shape_keys.key_blocks["舌出し"])
     mid_key(r, strip_(des, idx_, w_) - (R + TONGUE_OPEN * (Ro - R) + 0.5 * (Rt - R)))
