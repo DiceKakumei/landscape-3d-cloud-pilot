@@ -287,6 +287,17 @@ assert len(SAMP) > 100, len(SAMP)
 def hits(co, faces):
     t = BVHTree.FromPolygons([Vector(v) for v in co], faces)
     return [k for k, (q, d) in enumerate(SAMP) if t.ray_cast(q + d * 0.001, d, 1.0)[0] is not None]
+SWEPT = ("HR_frame", "HR_small")                                                   # HR_volume は大きな1枚なので動かさない
+SV, SF = [], []
+for o in bpy.data.objects:                                                             # 動かさない髪の表面(流した毛束はこの上に乗せる)
+    if o.name.startswith("HR_") and o.name not in SWEPT and o.type == "MESH" and not o.hide_render:
+        V_, _, F_ = evald(o); n0 = len(SV); SV += [Vector(v) for v in V_]; SF += [[i + n0 for i in f] for f in F_]
+SB = BVHTree.FromPolygons(SV, SF)
+def ride(v, t):                                                                        # 外側から内向きに見て、いちばん外の髪より 2.5mm 外へ
+    r = Vector((v.x, v.y - 0.0, 0.0)).normalized(); o_ = v + r * 0.045
+    h = SB.ray_cast(o_, -r, 0.075)[0]
+    if h is None or (h - v).dot(r) < -0.0025: return v
+    return v.lerp(h + r * 0.0025, min(1.0, t * 3))
 def sweep_(P, D, sx):
     zr = min(P[:, 2].max(), 1.60); out_ = P.copy()
     for k in range(len(P)):
@@ -295,11 +306,13 @@ def sweep_(P, D, sx):
         v = Vector(P[k]) + Vector((sx * 0.35, 1.0, 0.0)) * (D * t)
         h, n, _, dist = HB.find_nearest(v)
         if h is not None and dist < 0.03 and (v - h) @ n < 0.002: v = h + n * 0.002     # 頭にめり込ませない
+        v = ride(v, t)
         out_[k] = v[:]
     return out_
 add_key(hd, HAIRKEY, B0 + ZERO)
 before = set(); after = set(); MOVED = {}
 for o in sorted((o for o in bpy.data.objects if o.name.startswith("HR_") and o.name != "HR_cap" and o.type == "MESH" and not o.hide_render), key=lambda o: o.name):
+    if o.name not in SWEPT: continue
     assert max(abs(v) for r in (o.matrix_world - Matrix.Identity(4)) for v in r) < 1e-4, (o.name, o.matrix_world)
     m = o.data; V = np.array([v.co[:] for v in m.vertices]); co = V.copy()
     for comp in components(m):
@@ -324,6 +337,7 @@ for n in MOVED:                                                # 輪郭線(別�
     o = O[n]; ol_ = O.get("OL_" + n)
     if ol_ is None: continue
     arms = [m for m in o.modifiers if m.type == "ARMATURE"]
+    assert o.name in SWEPT
     for m in arms: m.show_viewport = False
     subs = [(m, m.levels) for m in o.modifiers if m.type == "SUBSURF"]                 # 輪郭線は描画の細かさで作ってあるので、同じ細かさで移動量を取る(粗いと線が表に出て黒い縞になる)
     for m, _ in subs: m.levels = m.render_levels
@@ -335,11 +349,13 @@ for n in MOVED:                                                # 輪郭線(別�
     for m, v_ in subs: m.levels = v_
     print("OLMAP", n, "eval", len(E[0.0]), "outline", len(ol_.data.vertices), flush=True)
     d_ = E[1.0] - E[0.0]; assert np.abs(d_).max() > 1e-4, n
-    t = KDTree(len(E[0.0]))
-    for i, c in enumerate(E[0.0]): t.insert(c, i)
-    t.balance()
     if not ol_.data.shape_keys: ol_.shape_key_add(name="Basis", from_mix=False)
-    ob = arr(ol_.data.shape_keys.key_blocks["Basis"]); add_key(ol_, HAIRKEY, ob + d_[[t.find(Vector(c))[1] for c in ob]])
+    ob = arr(ol_.data.shape_keys.key_blocks["Basis"])
+    if len(ob) == len(E[0.0]) and np.linalg.norm(ob - E[0.0], axis=1).max() < 0.004: add_key(ol_, HAIRKEY, ob + d_)      # 同じ並びなら番号で対応(別の毛束と取り違えない)
+    else:
+        print("OLNEAR", n, flush=True); t = KDTree(len(E[0.0]))
+        for i, c in enumerate(E[0.0]): t.insert(c, i)
+        t.balance(); add_key(ol_, HAIRKEY, ob + d_[[t.find(Vector(c))[1] for c in ob]])
 KB[HAIRKEY].value = 1.0; me.shape_keys.update_tag()           # 保存する状態は「流した髪」
 # ---------- 横髪を流すと見える所の仕上げ: 耳の下のピンクの影のかたまりを消し、顎の線を途切れないようにする ----------
 sm_ = bpy.data.materials.new("T_skin_jaw"); sm_.use_nodes = True; nt = sm_.node_tree; nt.nodes.clear()
