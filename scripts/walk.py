@@ -11,6 +11,17 @@ SHOWP = ("HR_", "OL_HR_", "N_", "OL_N_", "FC_", "CL_", "OL_CL_")
 SHOWN = ("BD_body", "OL_BD_body", "BD_footnail", "BD_crease", "BD_soft", "BD_nail", "BD_nail_line", "EAR", "OL_jaw")
 for o in bpy.data.objects:
     if o.type in ("MESH", "CURVE"): o.hide_render = not (o.name in SHOWN or o.name.startswith(SHOWP))
+# ブーツの中の素足は描かない(歩くと靴の甲と先から突き抜ける)
+hid = bpy.data.materials["T_hidden"]; nfoot = 0
+for o in bpy.data.objects:
+    if o.name == "BD_footnail": o.hide_render = True
+    if o.name in ("BD_body", "OL_BD_body", "BD_soft", "BD_crease"):
+        me = o.data
+        if hid.name not in [m.name for m in me.materials if m]: me.materials.append(hid)
+        hi = [m.name if m else "" for m in me.materials].index(hid.name)
+        for pl in me.polygons:
+            if pl.center.z < .20: pl.material_index = hi; nfoot += 1
+print("FOOT_HIDDEN", nfoot, flush=True)
 nshow = sum(1 for o in sc.objects if o.type in ("MESH", "CURVE") and not o.hide_render); print("SHOW", nshow, flush=True); assert nshow > 100
 BLINK = [o.data.shape_keys for o in sc.objects if o.type == "MESH" and o.data.shape_keys and "まばたき" in o.data.shape_keys.key_blocks]
 for k in BLINK:
@@ -137,6 +148,40 @@ for f in range(1, CYC * MOVE_CYC + 2):
         if .22 < u < .6:
             w = rig.pose.bones["foot." + s].matrix.translation.copy(); first.setdefault(key, w); slip = max(slip, (w - first[key]).length)
 for o in solo: o.hide_viewport = False
+# ---- 置き去り検査: 1周期後、表示する全頂点がちょうど歩幅ぶん前へ進むこと。進まない部品は骨に付け直す
+def stuck():
+    pos = {}
+    for f in (1, CYC + 1):
+        sc.frame_set(f); dg = bpy.context.evaluated_depsgraph_get()
+        for o in sc.objects:
+            if o.type not in ("MESH", "CURVE") or o.hide_render: continue
+            ev = o.evaluated_get(dg); me = ev.to_mesh(); M = ev.matrix_world
+            pos.setdefault(o.name, []).append([M @ v.co for v in me.vertices]); ev.to_mesh_clear()
+    bad = {}
+    for n, v in pos.items():
+        if len(v) < 2 or not v[0]: continue
+        k = [i for i, (a, b) in enumerate(zip(*v)) if abs((b - a).y + STRIDE) > .03]
+        if k: bad[n] = (len(k), len(v[0]), sum((v[0][i] for i in k), Vector()) / len(k))
+    return bad
+rig.animation_data.action = move; rig.animation_data.action_slot = move.slots[0]
+bad = stuck()
+for n, (nk, nall, c) in bad.items():
+    o = bpy.data.objects[n]
+    print("STUCK", n, nk, nall, [round(x, 3) for x in c], "parent", o.parent.name if o.parent else None, o.parent_type, o.parent_bone, [(m.type) for m in o.modifiers], [x.type for x in o.constraints], flush=True)
+rig.animation_data.action = None
+for pb in rig.pose.bones: pb.location = (0, 0, 0); pb.rotation_quaternion = (1, 0, 0, 0)
+bpy.context.view_layer.update()
+for n, (nk, nall, c) in bad.items():
+    o = bpy.data.objects[n]; bone = "head" if c.z > 1.35 else "root"
+    if any(m.type == "ARMATURE" for m in o.modifiers) and o.type == "MESH":
+        free = [v.index for v in o.data.vertices if not any(g.weight > 1e-4 and o.vertex_groups[g.group].name in B for g in v.groups)]
+        if free: (o.vertex_groups.get(bone) or o.vertex_groups.new(name=bone)).add(free, 1.0, "REPLACE")
+    else:
+        M = o.matrix_world.copy(); o.parent = rig; o.parent_type = "BONE"; o.parent_bone = bone; o.matrix_world = M
+    bpy.context.view_layer.update()
+rig.animation_data.action = move; rig.animation_data.action_slot = move.slots[0]
+left = stuck(); print("STUCK_AFTER", {n: v[:2] for n, v in left.items()}, flush=True)
+assert not left, "置き去りの部品が残っている"
 loop = bake("walk_loop", CYC + 1, False)
 sc.render.fps = FPS; sc.frame_start = 1; sc.frame_end = CYC * MOVE_CYC
 res = {"fps": FPS, "cycle_frames": CYC, "stride_m": STRIDE, "speed_m_s": round(SPEED, 3), "foot_slip_mm": round(slip * 1000, 2),
