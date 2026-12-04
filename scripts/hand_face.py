@@ -181,17 +181,31 @@ for i in range(len(b)):
     dy, dz, hw, lift = TIP[k]
     out_[i] = (u * hw, MY + dy + 0.0008 * u * u, MZ + dz + lift * u * u)
 add_key(o, "舌出し", b + (out_ - base))
-o = O["FC_teeth_low"]; add_key(o, "舌出し", arr(o.data.shape_keys.key_blocks["Basis"]) + np.array((0.0, 0.006, -0.004)))   # 下の歯は舌の脇に出るので奥へ隠す
+# 舌短く: 舌先だけを下唇の少し下まで出す。口開き 0.5 と合わせて使う。舌出しとは同時に使わない
+SHORT_OPEN = 0.5
+TIP_S = {8: (0.0062, -0.0030, 0.0066, 0.0008), 7: (0.0024, -0.0022, 0.0074, 0.0010), 6: (-0.0006, -0.0030, 0.0078, 0.0012),
+         5: (-0.0024, -0.0045, 0.0080, 0.0010), 4: (-0.0034, -0.0060, 0.0078, 0.0006), 3: (-0.0035, -0.0072, 0.0072, 0.0005),
+         2: (-0.0034, -0.0083, 0.0058, 0.0005), 1: (-0.0033, -0.0090, 0.0037, 0.0005), 0: (-0.0032, -0.0093, 0.0013, 0.0005)}
+base_s = b + SHORT_OPEN * (arr(kb["open"]) - b); out_s = base_s.copy()
+for i in range(len(b)):
+    u = (i // 11) / 14 * 2 - 1; k = i % 11
+    if k not in TIP_S: continue
+    dy, dz, hw, lift = TIP_S[k]
+    out_s[i] = (u * hw, MY + dy + 0.0008 * u * u, MZ + dz + lift * u * u)
+add_key(hd, "舌短く", B0 + ZERO); add_key(o, "舌短く", b + (out_s - base_s))
+o = O["FC_teeth_low"]; add_key(o, "舌短く", arr(o.data.shape_keys.key_blocks["Basis"]) + np.array((0.0, 0.006, -0.004)))
+add_key(o, "舌出し", arr(o.data.shape_keys.key_blocks["Basis"]) + np.array((0.0, 0.006, -0.004)))   # 下の歯は舌の脇に出るので奥へ隠す
 # 舌のふちの線と中央の筋: 値0では幅0(見えない)。舌と同じ動きに幅が付く
+def strip_(src, idx, w):
+    P = src[idx]; c = np.array((0.0, 0.0, src[idx][:, 2].mean())); V = []
+    for k in range(len(P)):
+        d = P[min(k + 1, len(P) - 1)] - P[max(k - 1, 0)]; n = np.array((d[2], 0.0, -d[0])); n /= max(np.linalg.norm(n), 1e-9)
+        if n @ (P[k] - c) < 0: n = -n
+        q = P[k] + np.array((0.0, -0.0003, 0.0))
+        V += [q - n * w * 0.3, q + n * w * 0.7]
+    return np.array(V)
 def ribbon(name, idx, width, mat):
-    def strip(src, w):
-        P = src[idx]; c = np.array((0.0, 0.0, src[idx][:, 2].mean())); V = []
-        for k in range(len(P)):
-            d = P[min(k + 1, len(P) - 1)] - P[max(k - 1, 0)]; n = np.array((d[2], 0.0, -d[0])); n /= max(np.linalg.norm(n), 1e-9)
-            if n @ (P[k] - c) < 0: n = -n
-            q = P[k] + np.array((0.0, -0.0003, 0.0))
-            V += [q - n * w * 0.3, q + n * w * 0.7]
-        return np.array(V)
+    strip = lambda src, w: strip_(src, idx, w)
     zero = strip(b, 0.0); m = bpy.data.meshes.new(name)
     m.from_pydata([tuple(v) for v in zero], [], [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2) for k in range(len(idx) - 1)]); m.materials.append(mat)
     t_ = O["FC_tongue"]; r = t_.copy(); r.name = name; r.data = m
@@ -199,6 +213,7 @@ def ribbon(name, idx, width, mat):
     r.shape_key_add(name="Basis", from_mix=False)
     add_key(r, "口開き", strip(arr(kb["open"]), 0.0))
     add_key(r, "舌出し", zero + (strip(out_, width) - strip(base, 0.0)))
+    add_key(r, "舌短く", zero + (strip(out_s, width) - strip(base_s, 0.0)))
     return r
 edge = [0 * 11 + j for j in range(6, -1, -1)] + [i * 11 for i in range(1, 15)] + [14 * 11 + j for j in range(1, 7)]   # 線は下唇から先だけ
 ribbon("FC_tongue_line", edge, 0.0006, bpy.data.materials["T_mouth_line"])
@@ -206,6 +221,19 @@ gm = bpy.data.materials["T_tongue"].copy(); gm.name = "T_tongue_groove"
 em = next(n for n in gm.node_tree.nodes if n.type == "EMISSION")
 assert not em.inputs["Color"].is_linked; c_ = em.inputs["Color"].default_value; em.inputs["Color"].default_value = (c_[0] * .72, c_[1] * .62, c_[2] * .64, 1)
 ribbon("FC_tongue_groove", [7 * 11 + j for j in range(8, 1, -1)], 0.0004, gm)
+# 舌を出し入れする途中(舌出し 0.5 前後)も下唇の上を通るように、値に合わせて自動で効く補正キー
+des = out_s.copy()
+for i in range(len(b)):
+    if i % 11 in TIP_S: des[i][2] -= 0.0017                                  # 口開き 0.75 の下唇の位置に合わせる
+def mid_key(o, delta):
+    kb_ = o.shape_key_add(name="舌の途中(自動)", from_mix=False); ref = arr(o.data.shape_keys.key_blocks["Basis"])
+    for i, d in enumerate(kb_.data): d.co = Vector(ref[i] + delta[i])
+    kb_.value = 0.0; fc = kb_.driver_add("value"); dr = fc.driver; dr.type = "SCRIPTED"; dr.expression = "4*v*(1-v)"
+    v = dr.variables.new(); v.name = "v"; v.type = "SINGLE_PROP"; v.targets[0].id_type = "KEY"; v.targets[0].id = me.shape_keys; v.targets[0].data_path = 'key_blocks["舌出し"].value'
+mid_key(o, des - (base + 0.5 * (out_ - base)))
+for n_, idx_, w_ in (("FC_tongue_line", edge, 0.0006), ("FC_tongue_groove", [7 * 11 + j for j in range(8, 1, -1)], 0.0004)):
+    r = O[n_]; R = arr(r.data.shape_keys.key_blocks["Basis"]); Ro = arr(r.data.shape_keys.key_blocks["口開き"]); Rt = arr(r.data.shape_keys.key_blocks["舌出し"])
+    mid_key(r, strip_(des, idx_, w_) - (R + TONGUE_OPEN * (Ro - R) + 0.5 * (Rt - R)))
 # 視線: 瞳を白目の上で動かす。量は目の骨で決めた自然な範囲(横5mm、上4.5mm、下3.6mm)まで。下を大きくすると瞳の縁が下まぶたの下に透ける。斜めは2つを混ぜる
 GAZE = {"視線上": (0.0, 0.0045), "視線下": (0.0, -0.0036), "視線左": (0.0050, 0.0), "視線右": (-0.0050, 0.0)}
 for name, (dx, dz) in GAZE.items():
@@ -214,7 +242,7 @@ for name, (dx, dz) in GAZE.items():
         o = O[n]
         if not o.data.shape_keys: o.shape_key_add(name="Basis", from_mix=False)
         add_key(o, name, arr(o.data.shape_keys.key_blocks["Basis"]) + np.array((dx, 0.0, dz)))
-PARTS = ["左目閉じ", "右目閉じ", "口開き", "舌出し", *GAZE]
+PARTS = ["左目閉じ", "右目閉じ", "口開き", "舌出し", "舌短く", *GAZE]
 # ---------- 横髪を流す: 頬と顎の輪郭(フェイスライン)にかぶる毛束を、根元を固定して後ろ・外へ流す。値0で元の髪型 ----------
 from mathutils.bvhtree import BVHTree
 HAIRKEY = "横髪を流す"; rest()
@@ -301,6 +329,8 @@ def shoot(d, center, path, scale, res):
 rest()
 SHOTS = {n: {n: 1.0} for n in ["通常", "まばたき", *EXPR, *PARTS]}
 SHOTS["真顔で舌出し"] = {"口開き": TONGUE_OPEN, "舌出し": 1.0}
+SHOTS["真顔で舌を短く出す"] = {"口開き": SHORT_OPEN, "舌短く": 1.0}
+for v_ in (0.0, 0.25, 0.5, 0.75): SHOTS[f"舌{int(v_ * 100):02d}"] = {"口開き": TONGUE_OPEN, "舌出し": v_}
 SHOTS["左目閉じ+口半開き"] = {"左目閉じ": 1.0, "口開き": 0.5}
 SHOTS["両目半分"] = {"左目閉じ": 0.5, "右目閉じ": 0.5}
 SHOTS["視線左上"] = {"視線左": 1.0, "視線上": 1.0}
@@ -344,7 +374,7 @@ assert all(o.hide_render for o in bpy.data.objects if o.name.replace("OL_", "").
 k = bpy.data.objects["N_head"].data.shape_keys.key_blocks
 assert k["横髪を流す"].value == 1
 assert all(n in k and k[n].value == 0 for n in [*EXPR, *PARTS]), [(n.name, n.value) for n in k]
-for n, obj in (("左目閉じ", "N_lash"), ("右目閉じ", "N_lash"), ("口開き", "FC_teeth_low"), ("舌出し", "FC_tongue"), ("舌出し", "FC_tongue_line"), ("視線上", "FC_iris_L"), ("視線左", "FC_iris_R")):   # 顔の本体の値に他の部品が連動するか
+for n, obj in (("左目閉じ", "N_lash"), ("右目閉じ", "N_lash"), ("口開き", "FC_teeth_low"), ("舌出し", "FC_tongue"), ("舌出し", "FC_tongue_line"), ("舌短く", "FC_tongue"), ("視線上", "FC_iris_L"), ("視線左", "FC_iris_R")):   # 顔の本体の値に他の部品が連動するか
     k[n].value = 0.7; bpy.context.view_layer.update(); bpy.context.scene.frame_set(bpy.context.scene.frame_current)
     got = bpy.data.objects[obj].evaluated_get(bpy.context.evaluated_depsgraph_get()).data.shape_keys.key_blocks[n].value
     assert abs(got - 0.7) < 1e-4, (n, obj, got); k[n].value = 0.0
