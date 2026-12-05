@@ -31,12 +31,12 @@ def pchip(ts, ys, t):                                 # 単調3次。同じ値�
 def vchip(ts, vs, t): return Vector([pchip(ts, [v[k] for v in vs], t) for k in range(len(vs[0]))])
 
 # ---------- 動作の記述 ----------
-HANG_L = ("s", (0.12, -0.03, -0.99)); HANG_R = ("s", (-0.12, -0.03, -0.99))
+HANG_L = ("s", (0.2, -0.05, -0.98)); HANG_R = ("s", (-0.2, -0.05, -0.98))
 DEFAULT = dict(
     pos=(0, 0, 0), yaw=0.0, hrot=(0, 0, 0),          # 腰: 位置のずれ(世界)、向き、(前傾, 横, ひねり)
     bend=0.0, side=0.0, twist=0.0,                   # 背と胸(合計の角度)
     look=(0, 0, 0),                                  # 首+頭 (うつむき, 左向き, 左かしげ)
-    hL=HANG_L, hR=HANG_R, eL=(0.55, 0.6, -0.55), eR=(-0.55, 0.6, -0.55),   # 手首の目標、肘が向く方向(胸基準)
+    hL=HANG_L, hR=HANG_R, eL=(0.3, 0.9, -0.3), eR=(-0.3, 0.9, -0.3),   # 手首の目標、肘が向く方向(胸基準)
     oL=None, oR=None,                                # 手の向き (座標系, 指の向き, 手のひらの向き)
     gL=0.30, gR=0.30, iL=None, iR=None, sL=0.0, sR=0.0,              # 握り 0..1、人差し指だけ別の値
     fL=(0.054, 0.03, 0.14), fR=(-0.054, 0.03, 0.14), fpL=0.0, fpR=0.0, fyL=3.0, fyR=-3.0, toeL=0.0, toeR=0.0,
@@ -137,26 +137,6 @@ def resolve(W, spec, side):
     bone = {"c": "chest", "h": "head", "p": "hips"}[fr]; R, P = W[bone]; return P + R @ (p - HEAD[bone])
 def hand_basis(f, n):                                  # 指の向き f、手のひらの向き n
     f = f.normalized(); n = (n - f * n.dot(f)).normalized(); return Matrix((f, n, f.cross(n))).transposed()
-def solve_arm(W, v, side, T, orient):
-    sx = 1 if side == "L" else -1; Rc, Pc = W["chest"]
-    shp = Pc + Rc @ (HEAD["shoulder." + side] - HEAD["chest"])
-    u0 = (Rc.inverted() @ (T - shp)).normalized(); lift = 30 * sm((u0.z + .20) / 1.15); Ps = RY(-lift * sx)
-    S = shp + Rc @ Ps @ (HEAD["upper_arm." + side] - HEAD["shoulder." + side])
-    d = T - S; L = min(max(d.length, abs(UA - FA) + .012), ARM * .999); d.normalize()
-    ca = (UA * UA + L * L - FA * FA) / (2 * UA * L); pole = Rc @ Vector(v["e" + side]); pole = (pole - d * pole.dot(d)).normalized()
-    u = d * ca + pole * math.sqrt(max(1 - ca * ca, 0)); E = S + u * UA; Tm = S + d * L; fdir = (Tm - E).normalized()
-    Rsh = Rc @ Ps; ru = (HEAD["forearm." + side] - HEAD["upper_arm." + side]).normalized(); rf = (HEAD["hand." + side] - HEAD["forearm." + side]).normalized()
-    Aw = (Rsh @ ru).rotation_difference(u).to_matrix() @ Rsh                  # ひねりを入れない最小回転
-    Fw = (Aw @ rf).rotation_difference(fdir).to_matrix() @ Aw
-    Hw = Fw
-    if orient is not None:
-        q, w = orient; Hw = Fw.to_quaternion().slerp(q, w).to_matrix()
-        axis = fdir; dq = (Hw @ Fw.inverted()).to_quaternion()                # 手首のひねりは6割を前腕に分ける
-        p = Vector((dq.x, dq.y, dq.z)).dot(axis); ang = 2 * math.atan2(p, dq.w); ang = (ang + math.pi) % (2 * math.pi) - math.pi
-        Fw = Matrix.Rotation(ang * .6, 3, axis) @ Fw
-    loc = {"shoulder": Ps, "upper_arm": Rsh.inverted() @ Aw, "forearm": Aw.inverted() @ Fw, "hand": Fw.inverted() @ Hw}
-    W["hand." + side] = (Hw, Tm)
-    return loc, (Tm - T).length
 def orient_world(W, o, side):
     if o is None: return None
     fr, f, n = o; R = Matrix.Identity(3) if fr == "w" else W[{"c": "chest", "h": "head", "p": "hips"}[fr]][0]
@@ -199,13 +179,6 @@ def rest():
     if rig.animation_data: rig.animation_data.action = None
     for pb in rig.pose.bones: pb.location = (0, 0, 0); pb.rotation_mode = "QUATERNION"; pb.rotation_quaternion = (1, 0, 0, 0)
     for s in "LR": rig.pose.bones["shin." + s].constraints["leg_ik"].influence = 1; rig.pose.bones["foot." + s].constraints["leg_rot"].influence = 1
-def fingers(side, g, i, sp=0.0):
-    if i is not None:
-        fist(rig, side, i); keep = [rig.pose.bones[f"index{n}.{side}"].rotation_quaternion.copy() for n in (1, 2, 3)]
-    fist(rig, side, g)
-    if i is not None:
-        for n, q in zip((1, 2, 3), keep): rig.pose.bones[f"index{n}.{side}"].rotation_quaternion = q
-    if sp: spread(rig, side, sp)
 def pendulum(piv, l, zt):
     n = len(piv); ph = [0.0, 0.0]; vel = [0.0, 0.0]; cd = 2 * zt * math.sqrt(9.8 / l); out = []
     acc = [(piv[min(k + 1, n - 1)] - 2 * piv[k] + piv[max(k - 1, 0)]) * FPS * FPS if 0 < k < n - 1 else Vector((0, 0, 0)) for k in range(n)]
@@ -230,7 +203,11 @@ def bake(a):
     sw = {}
     for hang, aim, pv, bone, l, zt in GRAVS:
         piv = [W[bone][1] + W[bone][0] @ (Vector(pv) - HEAD[bone]) for _, W, _, _ in frames]; sw[hang] = (piv, pendulum(piv, l, zt))
+    boxes = static_boxes(a, n); arm = {}; stat = {}
+    for side in "LR":
+        T, before, after, moved = avoid(frames, boxes, side); arm[side] = (T, swivel(frames, boxes, side, T)); stat[side] = (before, after, moved)
     rest(); PREV.clear()
+    twist = dict(L=0.0, R=0.0); over_max = 0.0
     act = bpy.data.actions.new("day_" + a.name); act.use_fake_user = True
     if not rig.animation_data: rig.animation_data_create()
     rig.animation_data.action = act; miss = 0.0; worst = None; hands = []
@@ -239,7 +216,7 @@ def bake(a):
         part = RZ(v["twist"] / 2) @ RY(v["side"] / 2) @ RX(v["bend"] / 2); setR("spine", part); setR("chest", part)
         lk = RZ(v["look"][1] / 2) @ RY(v["look"][2] / 2) @ RX(v["look"][0] / 2); setR("neck", lk); setR("head", lk)
         for side, sx in (("L", 1), ("R", -1)):
-            loc, m = solve_arm(W, v, side, tg[side], v["ow" + side])
+            loc, m, twist[side], over = solve_arm(W, v, side, arm[side][0][k], v["ow" + side], arm[side][1][k], twist[side]); over_max = max(over_max, over)
             if m > miss: miss, worst = m, (round(k / FPS, 2), side)
             for b, R in loc.items(): setR(f"{b}.{side}", R)
             fingers(side, v["g" + side], v["i" + side], v["s" + side])
@@ -298,7 +275,10 @@ def bake(a):
         sc.frame_set(k + 1)
         for s in "LR": ikm = max(ikm, (rig.pose.bones["foot." + s].matrix.translation - rig.pose.bones["ik_foot." + s].matrix.translation).length)
     for o in solo: o.hide_viewport = False
-    res = {"title": a.title, "frames": n, "seconds": a.dur, "hand_miss_mm": round(miss * 1000, 1), "hand_miss_at": worst, "foot_ik_miss_mm": round(ikm * 1000, 1)}
+    res = {"title": a.title, "frames": n, "seconds": a.dur, "hand_miss_mm": round(miss * 1000, 1), "hand_miss_at": worst, "foot_ik_miss_mm": round(ikm * 1000, 1),
+           "pen_frames_before": stat["L"][0] + stat["R"][0], "pen_frames_after": stat["L"][1] + stat["R"][1],
+           "pushed_mm": round(max(stat["L"][2], stat["R"][2]) * 1000, 1), "wrist_clamped_deg": round(over_max, 1)}
     rig.animation_data.action = None; hd.animation_data.action = None
     for kb in hd.key_blocks: kb.value = saved[kb.name]
     return act, face, res
+exec(open(os.path.join(HERE, "daily_hands.py"), encoding="utf-8").read())
