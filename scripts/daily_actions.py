@@ -61,11 +61,11 @@ def cup_at_mouth(tilt, up=0.0):                           # 縁が口に当た�
     R = RX(-tilt) @ RZ(-45); rim = Vector((-.004, -.114, 1.488 + up))
     return CUP.key("h", rim - RX(-tilt) @ Vector((0, .031, .0475)), R)
 # スマホ: 手のひらと指全体で支え、4本を反対の側面へ回し、親指で画面を操作する
-_PH = dict(pos=(.090, .001, .024), axes={"y": (-.357, -.022, .934), "z": (.262, .965, 0)})
-_PH4 = {"index": (.130, .031, .026), "middle": (.132, .011, .026), "ring": (.128, -.009, .026), "pinky": (.116, -.029, .026)}
+_PH = dict(pos=(.057, -.006, .030), axes={"y": (-.335, -.153, .930), "z": (.529, .849, 0)})
+_PH4 = {"index": (.097, .024, .032), "middle": (.099, .004, .032), "ring": (.095, -.016, .032), "pinky": (.083, -.036, .032)}
 _PHW = dict(thumb=.5, index=.2, middle=.2, ring=.2, pinky=.15)
-PHONE_VIEW = Grip("phone_view", "R", tips=dict(_PH4, thumb=(.078, .013, .040)), w=_PHW, **_PH)
-PHONE_EAR = Grip("phone_ear", "R", tips=dict(_PH4, thumb=(.070, .050, .032)), w=_PHW, **_PH)    # 通話中は親指を側面へ
+PHONE_VIEW = Grip("phone_view", "R", tips=dict(_PH4, thumb=(.045, .006, .046)), w=_PHW, **_PH)
+PHONE_EAR = Grip("phone_ear", "R", tips=dict(_PH4, thumb=(.037, .043, .038)), w=_PHW, **_PH)    # 通話中は親指を側面へ
 # 錠剤: 親指と人差し指でつまむ
 PILL = GR["pill"]
 
