@@ -45,7 +45,7 @@ DEFAULT = dict(
 class Act:
     def __init__(s, name, title, dur):
         s.name, s.title, s.dur = name, title, dur
-        s.tr = {k: [(0.0, v)] for k, v in DEFAULT.items()}; s.face = {}; s.props = []; s.grips = []; s.blink = True
+        s.tr = {k: [(0.0, v)] for k, v in DEFAULT.items()}; s.face = {}; s.props = []; s.grips = []; s.blink = True; s.fk = ""      # fk: 関節の角度で補間する腕 ("L" "R" "LR")
         s.cam = dict(center=(0, 0, .86), scale=1.9)
     def k(s, t, **kw):
         for n, v in kw.items():
@@ -209,6 +209,7 @@ def bake(a):
     palm_clearance(a, frames); boxes = static_boxes(a, n); arm = {}; stat = {}; WHY.clear()
     for side in "LR":
         T, before, after, moved = avoid(frames, boxes, side); arm[side] = (T, swivel(frames, boxes, side, T)); stat[side] = (before, after, moved)
+    fkk = {s: fk_keys(a, frames, s, arm[s]) for s in a.fk}; fk_pen = 0
     rest(); PREV.clear()
     twist = dict(L=0.0, R=0.0); over_max = 0.0
     act = bpy.data.actions.new("day_" + a.name); act.use_fake_user = True
@@ -221,6 +222,10 @@ def bake(a):
         for side, sx in (("L", 1), ("R", -1)):
             loc, m, twist[side], over = solve_arm(W, v, side, arm[side][0][k], v["ow" + side], arm[side][1][k], twist[side]); over_max = max(over_max, over)
             if m > miss: miss, worst = m, (round(k / FPS, 2), side)
+            if side in fkk:
+                loc = fk_at(fkk[side], k / FPS); Hw, Tm = W["hand." + side] = fk_pose(W, side, loc)
+                ow = None if v["ow" + side] is None else (Hw.to_quaternion(), 1.0)
+                fk_pen += hand_pen(W, v, legs(v, W), boxes[k], side, Tm, ow).length > .008
             for b, R in loc.items(): setR(f"{b}.{side}", R)
             foot = v["f" + side]; Rf = RZ(v["fy" + side] - 3 * sx) @ RX(v["fp" + side])
             setL("ik_foot." + side, foot - HEAD["ik_foot." + side]); setR("ik_foot." + side, Rf); setR("toe." + side, RX(v["toe" + side]))
@@ -281,6 +286,9 @@ def bake(a):
     res = {"title": a.title, "frames": n, "seconds": a.dur, "hand_miss_mm": round(miss * 1000, 1), "hand_miss_at": worst, "foot_ik_miss_mm": round(ikm * 1000, 1),
            "pen_frames_before": stat["L"][0] + stat["R"][0], "pen_frames_after": stat["L"][1] + stat["R"][1],
            "pushed_mm": round(max(stat["L"][2], stat["R"][2]) * 1000, 1), "wrist_clamped_deg": round(over_max, 1), "finger_pen_before": fpen[0], "finger_pen_after": fpen[1], "finger_worst": dict(sorted(WORST.items(), key=lambda x: -x[1][0])[:4]), "grips": dict(GRIPS), "push_by": dict(sorted(WHY.items(), key=lambda x: -x[1])[:4])}
+    if fkk:      # 持っている物の傾き(度、0.2秒ごと)。こぼれ方の確認用
+        res["fk_pen_frames"] = int(fk_pen)
+        res["tilt"] = {p.name: [(round(k / FPS, 1), round(math.degrees((p.world[k][1] @ Vector((0, 0, 1))).angle(Vector((0, 0, 1)))))) for k in range(0, n, 6) if any(h[0] <= k / FPS <= h[1] for h in p.holds)] for p in a.props if p.holds}
     rig.animation_data.action = None; hd.animation_data.action = None
     for kb in hd.key_blocks: kb.value = saved[kb.name]
     return act, face, res

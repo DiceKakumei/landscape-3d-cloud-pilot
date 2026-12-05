@@ -171,6 +171,31 @@ def solve_arm(W, v, side, T, orient, phi, prev):
     W["hand." + side] = (Hw, Tm)
     return loc, (Tm - T).length, ang, over
 
+# 腕のFK: キーの時刻だけ手の位置から関節の角度を解き、間は角度のまま補間する(手は関節を中心にした弧を通る)
+ARM_BONES = ("shoulder", "upper_arm", "forearm", "hand")
+def fk_keys(a, frames, side, arm):
+    n = len(frames); ks = sorted({0, n - 1} | {min(int(round(t * FPS)), n - 1) for c in "ho" for t, _ in a.tr[c + side]})
+    qs = []; tw = 0.0
+    for k in ks:
+        v, W = frames[k][0], dict(frames[k][1])
+        loc, _, tw, _ = solve_arm(W, v, side, arm[0][k], v["ow" + side], arm[1][k], tw)
+        q = {b: loc[b].to_quaternion() for b in ARM_BONES}
+        if qs:
+            for b in ARM_BONES: q[b].make_compatible(qs[-1][b])
+        qs.append(q)
+        _, Tm = fk_pose(frames[k][1], side, {b: q[b].to_matrix() for b in ARM_BONES})
+        assert (Tm - W["hand." + side][1]).length < .001, ("fk", side, k, (Tm - W["hand." + side][1]).length)
+    return [k / FPS for k in ks], qs
+def fk_at(keys, t):
+    ts, qs = keys
+    return {b: Quaternion([pchip(ts, [q[b][i] for q in qs], t) for i in range(4)]).normalized().to_matrix() for b in ARM_BONES}
+def fk_pose(W, side, loc):
+    """関節の回転から、手の向きと手首の位置(世界)"""
+    Rc, Pc = W["chest"]; sh = Pc + Rc @ (HEAD["shoulder." + side] - HEAD["chest"]); Rsh = Rc @ loc["shoulder"]
+    S = sh + Rsh @ (HEAD["upper_arm." + side] - HEAD["shoulder." + side]); A = Rsh @ loc["upper_arm"]
+    E = S + A @ (HEAD["forearm." + side] - HEAD["upper_arm." + side]); F = A @ loc["forearm"]
+    return F @ loc["hand"], E + F @ (HEAD["hand." + side] - HEAD["forearm." + side])
+
 RELAX = dict(index=.65, middle=.95, ring=1.2, pinky=1.4, thumb=.6)
 def fingers(side, g, i, sp=0.0):
     """力を抜いた手(握り .3 前後)は指ごとに曲がりを変える。人差し指側ほど伸びる"""

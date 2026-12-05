@@ -126,11 +126,12 @@ def drink(a):
     table(a, "table", 0, -.37, .985, .7, .36)
     cup = a.prop(Prop("cup", [tube((.062, .062, .095), (0, 0, 0), "blue"), cyl((.058, .058, .006), (0, 0, -.045), "blue"), cyl((.054, .054, .004), (0, 0, .02), "glass")], (-.14, -.225, 1.033)))
     at = (-.14, -.225, 1.033); g = CUP.key("w", at, RZ(-81)); up = dict(eR=(-.7, -.2, -.7))
-    a.hold(.3, "hR", "oR", "gR", "look"); a.k(1.1, gR=.15, look=(14, -8, 0), **g); a.k(1.4, gR=.55, **g)
+    over = CUP.key("w", (at[0] - .05, at[1] + .05, at[2] + .06), RZ(-81)); a.fk = "R"     # 天板を越えてから横から持つ
+    a.hold(.3, "hR", "oR", "gR", "look"); a.k(.75, **over); a.k(1.1, gR=.15, look=(14, -8, 0), **g); a.k(1.4, gR=.55, **g)
     m = dict(cup_at_mouth(10, -.012), look=(-2, 0, 0), **up)
     a.k(2.3, **m)
     tip = dict(cup_at_mouth(38), look=(-17, 0, 0), **up); a.k(3.0, **tip); a.k(3.4, **tip)
-    a.k(3.9, **m); a.k(4.7, gR=.55, look=(14, -8, 0), **g); a.k(4.85, gR=.12, **g); a.k(5.4, hR=HANG_R, oR=None, gR=.3, look=(0, 0, 0))
+    a.k(3.9, **m); a.k(4.7, gR=.55, look=(14, -8, 0), **g); a.k(4.85, gR=.12, **g); a.k(5.1, **over); a.k(5.4, hR=HANG_R, oR=None, gR=.3, look=(0, 0, 0))
     cup.grab(1.35, 4.8, "R", g=CUP)
     a.f(0, 口開き=0); a.f(2.2, 口開き=0); a.f(2.5, 口開き=.2); a.f(3.5, 口開き=.2); a.f(3.8, 口開き=0); a.f(4.4, 微笑み=0); a.f(5.2, 微笑み=.8)
 def meal(a, name="table"):
