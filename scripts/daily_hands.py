@@ -3,6 +3,7 @@
 TWIST_MAX, SWING_MAX, FA_SHARE = 100.0, 75.0, .75      # 手首の曲げは伸展70°・屈曲80°程度
 HAND_PTS = ((0.0, .022), (.045, .027), (.085, .022), (.135, .010))   # (手首から指先方向の距離, 太さの半分)
 PHIS = list(range(-75, 80, 5))
+REACH = 25.0                                         # 届かない時に鎖骨を追加で出せる角度
 
 def _profile():
     """パーカーの胴の断面(静止姿勢)。2cm ごとの 半幅・前・後"""
@@ -74,7 +75,16 @@ def arm_geom(W, v, side, T, phi):
     sx = 1 if side == "L" else -1; Rc, Pc = W["chest"]
     shp = Pc + Rc @ (HEAD["shoulder." + side] - HEAD["chest"])
     u0 = (Rc.inverted() @ (T - shp)).normalized(); lift = 30 * sm((u0.z + .20) / 1.15); Ps = RY(-lift * sx)
-    S = shp + Rc @ Ps @ (HEAD["upper_arm." + side] - HEAD["shoulder." + side])
+    clav = HEAD["upper_arm." + side] - HEAD["shoulder." + side]; want = Rc.inverted() @ (T - shp)
+    short = lambda R: (want - R @ clav).length - ARM * .975
+    if short(Ps) > 0:                                  # 届かない: 鎖骨を最大 REACH 度まで目標へ向ける(届く角度で止める)
+        ax = (Ps @ clav).cross(want).normalized(); lo, hi = 0.0, REACH
+        for _ in range(12):
+            mid = (lo + hi) / 2
+            if short(Matrix.Rotation(math.radians(mid), 3, ax) @ Ps) > 0: lo = mid
+            else: hi = mid
+        Ps = Matrix.Rotation(math.radians(hi), 3, ax) @ Ps
+    S = shp + Rc @ Ps @ clav
     d = T - S; L = min(max(d.length, abs(UA - FA) + .012), ARM * .999); d.normalize()
     ca = (UA * UA + L * L - FA * FA) / (2 * UA * L); pole = Rc @ Vector(v["e" + side]); pole = (pole - d * pole.dot(d)).normalized()
     if phi: pole = Matrix.Rotation(math.radians(phi * sx), 3, d) @ pole

@@ -133,6 +133,7 @@ def grasp(a, frames, hands):
                 for j in range(3):
                     pb = rig.pose.bones[f"{m}{j+1}.{side}"]; q, loc = CURL[(m, side)][sm_[m][j]][j]; pb.rotation_quaternion = q; pb.location = loc
             if frames[k][0]["s" + side]: spread(rig, side, frames[k][0]["s" + side])
+            rig.pose.bones["thumb0." + side].rotation_quaternion = (1, 0, 0, 0)     # 付け根(CM関節)は持ち方がある時だけ回す
             for b, q in (gsol or {}).items():
                 pb = rig.pose.bones[b]; pb.rotation_quaternion = pb.rotation_quaternion.slerp(q, gw); pb.location = pb.location * (1 - gw)
             for b in FINGERS:

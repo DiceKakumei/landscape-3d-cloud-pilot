@@ -23,51 +23,57 @@ class Grip:
         if s.sol is None:
             p = Prop("_g", parts); objs = [(shapes(p), (Matrix.Translation(s.pos) @ s.R.to_4x4()).inverted())]
             s.sol, s.err = {}, {}; rnd = random.Random(s.name)
-            for m in NAMES:
+            angles = {}
+            for m in ("middle", "index", "ring", "pinky", "thumb"):
                 tip = H(s.side, s.tips[m]) if m in s.tips else None
                 if tip is None: continue
-                best = _search(m, s.side, tip, objs, rnd, s.w.get(m, .25))
+                best = _search(m, s.side, tip, objs, rnd, s.w.get(m, .25), angles.get(LEAD.get(m))); angles[m] = best[1]
                 rots, pts = _fk(m, s.side, best[1])
                 sh, Mi = objs[0]; s.err[m] = (round(max(0.0, -depth(sh, Mi @ pts[-1], FR)) * 1000, 1), round(max(0.0, touch(objs, pts)) * 1000, 1))
-                for j, R in enumerate(rots):
-                    L = L3[f"{m}{j+1}.{s.side}"]; s.sol[f"{m}{j+1}.{s.side}"] = (L.inverted() @ R @ L).to_quaternion()
+                for n, R in rots:
+                    L = L3[n]; s.sol[n] = (L.inverted() @ R @ L).to_quaternion()
             for m, x in s.loose.items():
                 for j, (q, loc) in enumerate(CURL[(m, s.side)][round(x * STEPS)]): s.sol[f"{m}{j+1}.{s.side}"] = q.copy()
             GRIPS[s.name] = s.err
         return s.sol
 GRIPS = {}                                                # {持ち方: {指: (指先と物のすき間mm, 食い込みmm)}}
 
-# 探索する角度(度)の範囲。人差し指〜小指: 付け根の曲げ、付け根の横振り、第2関節(指先は第2関節の .65 倍)。親指: 付け根 X,Y,Z と先2関節の曲げ倍率
-LIM = ((-15, 90), (-20, 20), (0, 105)); LIM_T = ((-10, 85), (-45, 30), (-20, 80), (-.5, 3.0))
+# 探索する角度(度)の範囲。人差し指〜小指: 付け根の曲げ、付け根の横振り、第2関節(指先は第2関節の .65 倍)
+# 親指: CM の屈曲、外転、回旋(Cooney 1981 の可動域 53/42/17度)、MP の曲げ、IP の曲げ
+LIM = ((-15, 90), (-8, 8), (0, 105)); LIM_T = ((-23, 30), (-10, 32), (-12, 12), (-10, 60), (-10, 80))
+LEAD = {"index": "middle", "ring": "middle", "pinky": "ring"}       # 隣の指と曲げをそろえる(指が1本ずつばらけない)
 def _fk(m, side, v):
     """角度 v の指の、各関節の回転(骨格空間)と、節の点(手首原点の手の座標、最後が指先)"""
-    names = [f"{m}{j}.{side}" for j in (1, 2, 3)]; mir = (lambda R: R) if side == "L" else (lambda R: MX @ R @ MX)
+    mir = (lambda R: R) if side == "L" else (lambda R: MX @ R @ MX)
+    rot = lambda a, ax: Matrix.Rotation(math.radians(a), 3, ax.normalized())
     if m == "thumb":
-        x, y, z = [math.radians(a) for a in v[:3]]
-        rots = [Matrix.Rotation(z, 3, "Z") @ Matrix.Rotation(y, 3, "Y") @ Matrix.Rotation(x, 3, "X")]
-        for i in (1, 2):
-            x, y, z = [math.radians(a * v[3]) for a in THUMB[3 * i:3 * i + 3]]
-            rots.append(Matrix.Rotation(z, 3, "Z") @ Matrix.Rotation(y, 3, "Y") @ Matrix.Rotation(x, 3, "X"))
+        names = ["thumb0." + side, "thumb1." + side, "thumb2." + side, "thumb3." + side]
+        mc = HEAD["thumb1.L"] - HEAD["thumb0.L"]; palm = Vector((0, 0, -1)); ulnar = Vector((0, 1, 0))
+        rots = [rot(v[1], mc.cross(palm)) @ rot(v[0], mc.cross(ulnar)) @ rot(v[2], mc)]
+        for k, ang in ((1, v[3]), (2, v[4]), (3, v[4] * .65)):       # MP は v[3]、先の2節はまとめて IP
+            d = B[f"thumb{k}.L"].tail_local - HEAD[f"thumb{k}.L"]; rots.append(rot(ang, d.cross(Vector((0, .7, -.7)))))
     else:
-        d = B[f"{m}3.{side}"].tail_local - HEAD[names[0]]; d.x *= (1 if side == "L" else -1); d.z = 0
-        ax = Vector((0, 0, 1)).cross(d).normalized(); a, b, c = [math.radians(a) for a in v]
-        rots = [Matrix.Rotation(a, 3, ax) @ Matrix.Rotation(b, 3, "Z"), Matrix.Rotation(c, 3, ax), Matrix.Rotation(c * .65, 3, ax)]
+        names = [f"{m}{j}.{side}" for j in (1, 2, 3)]
+        d = B[f"{m}3.L"].tail_local - HEAD[f"{m}1.L"]; d.z = 0; ax = Vector((0, 0, 1)).cross(d)
+        rots = [rot(v[0], ax) @ rot(v[1], Vector((0, 0, 1))), rot(v[2], ax), rot(v[2] * .65, ax)]
     rots = [mir(R) for R in rots]
     P = HEAD[names[0]] - HEAD["hand." + side]; R = Matrix.Identity(3); pts = []
-    for j in range(3):
-        R = R @ rots[j]; end = (HEAD[names[j + 1]] if j < 2 else B[names[2]].tail_local) - HEAD[names[j]]
+    for j, n in enumerate(names):
+        R = R @ rots[j]; end = (HEAD[names[j + 1]] if j + 1 < len(names) else B[n].tail_local) - HEAD[n]
         P2 = P + R @ end
         pts += [P.lerp(P2, u) for u in ((.5, 1.0) if j == 0 else (.25, .5, .75, 1.0))]; P = P2
-    return rots, pts
-def _search(m, side, tip, objs, rnd, wt):                # 指先は必ず物の表面へ。tip はどの面かの目安
+    return list(zip(names, rots)), pts
+def _search(m, side, tip, objs, rnd, wt, lead=None):      # 指先は必ず物の表面へ。tip はどの面かの目安
     lim = LIM_T if m == "thumb" else LIM
     def cost(v):
-        pts = _fk(m, side, v)[1]
-        pen = sum(max(0.0, depth(sh, Mi @ p, FR - .0015)) for sh, Mi in objs for p in pts)
+        pts = _fk(m, side, v)[1]; body = pts[2:] if m == "thumb" else pts            # 親指の中手骨は手のひらの中
+        pen = sum(max(0.0, depth(sh, Mi @ p, FR - .0015)) for sh, Mi in objs for p in body)
         natural = sum(((x - (lo + hi) / 2) / (hi - lo)) ** 2 for x, (lo, hi) in zip(v, lim))
+        near = sum(((v[i] - lead[i]) / (lim[i][1] - lim[i][0])) ** 2 for i in range(len(lim))) if lead else 0.0
         sh, Mi = objs[0]
-        return abs(depth(sh, Mi @ pts[-1], FR)) + wt * (pts[-1] - tip).length + 2.0 * pen + .001 * natural
+        return abs(depth(sh, Mi @ pts[-1], FR)) + wt * (pts[-1] - tip).length + 2.0 * pen + .001 * natural + .006 * near
     pool = sorted(((cost(v), v) for v in ([rnd.uniform(*r) for r in lim] for _ in range(500))), key=lambda x: x[0])[:4]
+    if lead: pool.append((cost(list(lead)), list(lead)))
     out = []
     for c, v in pool:
         step = .12

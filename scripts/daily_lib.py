@@ -6,6 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 exec(open(os.path.join(HERE, "pose_fist2.py"), encoding="utf-8").read())
 FPS = 30
 rig = bpy.data.objects["BD_rig"]; sc = bpy.context.scene
+exec(open(os.path.join(HERE, "rig_thumb.py"), encoding="utf-8").read())
 B = rig.data.bones; L3 = {b.name: b.matrix_local.to_3x3() for b in B}; HEAD = {b.name: b.head_local.copy() for b in B}
 V = lambda *a: Vector(a)
 RX = lambda d: Matrix.Rotation(math.radians(d), 3, "X"); RY = lambda d: Matrix.Rotation(math.radians(d), 3, "Y"); RZ = lambda d: Matrix.Rotation(math.radians(d), 3, "Z")
@@ -171,7 +172,7 @@ def setR(n, R):
     if n in PREV: q.make_compatible(PREV[n])
     PREV[n] = q; rig.pose.bones[n].rotation_quaternion = q
 def setL(n, w): rig.pose.bones[n].location = L3[n].inverted() @ w
-FINGERS = [f"{n}{i}.{s}" for n in ("index", "middle", "ring", "pinky", "thumb") for i in (1, 2, 3) for s in "LR"]
+FINGERS = [f"{n}{i}.{s}" for n in ("index", "middle", "ring", "pinky", "thumb") for i in (1, 2, 3) for s in "LR"] + ["thumb0.L", "thumb0.R"]
 GRAVS = [("tag_hang", "tag_aim", (0, -0.060, 1.385), "chest", .20, .15), ("hood_sw", "hood_aim", (0, .056, 1.418), "chest", .14, .25),
          ("zip_hang", "zip_aim", tuple(HEAD["zip_hang"]), "hips", .045, .5), ("hem_sw", "hem_aim", (0, 0, .97), "hips", .15, .3)]
 for b, l, z in (("hair_back", .15, .3), ("hair_sideL", .12, .3), ("hair_sideR", .12, .3), ("hair_bangs", .06, .3)):
