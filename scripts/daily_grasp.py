@@ -74,6 +74,11 @@ def palm_clearance(a, frames):
             sx = 1 if side == "L" else -1; palm = [Vector((sx * d, y, 0)) for d in (.03, .05, .07) for y in (-.012, .012)]
             new = off.copy()
             while off.z - new.z < .035 and max(depth(sh, rel @ (q - new), PR) for q in palm) > .001: new.z -= .003
+            # 持つ前と離した後は、手のひらと反対の側へふくらむ道を通る(物を突き抜けない)
+            for k, f in enumerate(frames):
+                t = k / FPS; o = f[0]["ow" + side]
+                u = (t - (t0 - .5)) / .5 if t0 > 0 and t < t0 else (t - t1) / .45 if t > t1 else -1
+                if 0 < u < 1 and o is not None: f[3][side] -= (o[0].to_matrix() @ new).normalized() * .045 * math.sin(math.pi * u)
             if off.z == new.z: continue
             p.holds[hi] = (t0, t1, side, new)
             for k, f in enumerate(frames):

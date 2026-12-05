@@ -53,7 +53,7 @@ def static_boxes(a, n):
         if p.holds or not p.solid: continue
         ts = [x[0] for x in p.keys]
         for kind, size, loc, color, *rot in p.parts:
-            if kind not in ("box", "cyl") or sorted(size)[1] < .05: continue       # 細い棒は握る物
+            if kind == "cone" or sorted(size)[1] < .05: continue       # 細い棒は握る物
             rr = rot[0] if rot else (0, 0, 0)
             Lm = Matrix.Translation(Vector(loc)) @ (RZ(rr[2]) @ RY(rr[1]) @ RX(rr[0])).to_4x4()
             for k in range(n):
