@@ -35,6 +35,8 @@ def push_box(box, q, r):
     M, Mi, half = box; l = Mi @ q
     dep = [half[i] + r - abs(l[i]) for i in range(3)]
     if min(dep) <= 0: return None
+    up = half.z + r - l.z
+    if l.z > -half.z and up < .075 and abs(M[2][2]) > .9: return Vector((0, 0, up))   # 天板や縁は上へ越える
     i = dep.index(min(dep)); v = Vector((0, 0, 0)); v[i] = math.copysign(dep[i], l[i]); return M.to_3x3() @ v
 THIGH = (HEAD["shin.L"] - HEAD["thigh.L"]).length; SHIN = LEG - THIGH
 def legs(v, W):
