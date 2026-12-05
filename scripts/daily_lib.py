@@ -277,7 +277,7 @@ def bake(a):
     for o in solo: o.hide_viewport = False
     res = {"title": a.title, "frames": n, "seconds": a.dur, "hand_miss_mm": round(miss * 1000, 1), "hand_miss_at": worst, "foot_ik_miss_mm": round(ikm * 1000, 1),
            "pen_frames_before": stat["L"][0] + stat["R"][0], "pen_frames_after": stat["L"][1] + stat["R"][1],
-           "pushed_mm": round(max(stat["L"][2], stat["R"][2]) * 1000, 1), "wrist_clamped_deg": round(over_max, 1), "finger_pen_before": fpen[0], "finger_pen_after": fpen[1], "push_by": dict(sorted(WHY.items(), key=lambda x: -x[1])[:4])}
+           "pushed_mm": round(max(stat["L"][2], stat["R"][2]) * 1000, 1), "wrist_clamped_deg": round(over_max, 1), "finger_pen_before": fpen[0], "finger_pen_after": fpen[1], "finger_worst": dict(sorted(WORST.items(), key=lambda x: -x[1][0])[:4]), "push_by": dict(sorted(WHY.items(), key=lambda x: -x[1])[:4])}
     rig.animation_data.action = None; hd.animation_data.action = None
     for kb in hd.key_blocks: kb.value = saved[kb.name]
     return act, face, res

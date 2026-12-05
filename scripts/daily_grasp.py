@@ -1,17 +1,18 @@
 # 指と小道具の当たり。daily_hands.py の後に exec する。指は物の表面に触れた関節から先に止まり、残りの関節だけ曲げ続ける。
 FR, PR, STEPS = .0075, .011, 20                     # 指の太さの半分、手のひらの厚さの半分、曲げの刻み
+NEG = 8                                             # 反らせる側の刻み数(握り量 -0.4 まで)
 NAMES = tuple(RELAX)
 
 def _curls():
     """握り量 0..1 を刻んだ指の姿勢表 {(指, 左右): [刻み][関節] = (回転, 位置)}"""
     out = {}
     for s in "LR":
-        for i in range(STEPS + 1):
+        for i in range(-NEG, STEPS + 1):
             fist(rig, s, i / STEPS)
             for n in NAMES:
                 out.setdefault((n, s), []).append([(rig.pose.bones[f"{n}{j}.{s}"].rotation_quaternion.copy(), rig.pose.bones[f"{n}{j}.{s}"].location.copy()) for j in (1, 2, 3)])
         fist(rig, s, 0.0)
-    return out
+    return {k: v[NEG:] + v[:NEG] for k, v in out.items()}        # 負の添字がそのまま反りになる並び
 CURL = _curls()
 
 def shapes(p):
@@ -51,8 +52,10 @@ def touch(objs, pts):
 def close_finger(n, side, Hw, Tm, objs, limit):
     """開いた指を limit(刻み番号)まで閉じる。当たった節より根元の関節は止める。戻り値 (関節ごとの刻み, 当たったか)"""
     amt = [0, 0, 0]; frozen = 0; hit = False
+    for j in range(3):                                  # 伸ばしても入る節は、その関節を反らせて逃がす
+        while amt[j] > -NEG and touch(objs, finger_pts(n, side, Hw, Tm, amt)[j]) > .0015: amt[j] -= 1; hit = True
     while frozen < 3:
-        new = amt[:frozen] + [min(a + 1, limit) for a in amt[frozen:]]
+        new = amt[:frozen] + [a + 1 if a < limit else a for a in amt[frozen:]]
         if new == amt: break
         pts = finger_pts(n, side, Hw, Tm, new)
         bad = [j for j in range(frozen, 3) if touch(objs, pts[j]) > .0015]
@@ -77,9 +80,10 @@ def palm_clearance(a, frames):
                 t = k / FPS; w = (sm((t - t0 + .3) / .3) if t0 > 0 else 1.0) * (1 - sm((t - t1) / .3)); o = f[0]["ow" + side]
                 if w > 0 and o is not None: f[3][side] += o[0].to_matrix() @ Vector((0, 0, off.z - new.z)) * w
 
+WORST = {}
 def grasp(a, frames, hands):
     """毎コマの指の曲げを決めてキーを打つ。戻り値 (直す前に指が物に入っていたコマ数, 直した後)"""
-    n = len(frames); props = [(p, shapes(p)) for p in a.props]; before = after = 0
+    n = len(frames); props = [(p, shapes(p)) for p in a.props]; before = after = 0; WORST.clear()
     for side in "LR":
         want = []; got = []; objs_k = []
         for k, (v, _, _, _) in enumerate(frames):
@@ -111,7 +115,14 @@ def grasp(a, frames, hands):
                 sm_[m] = [round(sum(x[j] for x in low) / len(low)) for j in range(3)]
             if objs_k[k]:
                 before += any(touch(objs_k[k], sum(finger_pts(m, side, Hw, Tm, want[k][m]), [])) > .003 for m in NAMES)
-                after += any(touch(objs_k[k], sum(finger_pts(m, side, Hw, Tm, sm_[m]), [])) > .003 for m in NAMES)
+                bad = False
+                for m in NAMES:
+                    for j, pts in enumerate(finger_pts(m, side, Hw, Tm, sm_[m])):
+                        d = touch(objs_k[k], pts)
+                        if d <= .003: continue
+                        bad = True
+                        if d * 1000 > WORST.get(side + m + str(j), (0,))[0]: WORST[side + m + str(j)] = (round(d * 1000, 1), round(k / FPS, 2), sm_[m], want[k][m])
+                after += bad
             for m in NAMES:
                 for j in range(3):
                     pb = rig.pose.bones[f"{m}{j+1}.{side}"]; q, loc = CURL[(m, side)][sm_[m][j]][j]; pb.rotation_quaternion = q; pb.location = loc
