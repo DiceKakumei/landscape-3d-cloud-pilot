@@ -48,6 +48,10 @@ def aim(x=None, z=None, up=(0, 0, 1)):
     a = Vector(x or z).normalized(); b = Vector(up); b = (b - a * b.dot(a)).normalized()
     cols = (a, b.cross(a), b) if x else (b, a.cross(b), a)
     return Matrix(cols).transposed()
+def rolled(G, x, f_want):
+    """物の x 軸を x に向け、軸まわりの回りは指先が f_want に一番近くなる向きにする(手首が無理をしない)"""
+    base = aim(x=x); x = Vector(x).normalized(); rf = Vector((1 if G.side == "L" else -1, 0, 0))
+    return max((Matrix.Rotation(math.radians(d), 3, x) @ base for d in range(0, 360, 5)), key=lambda M: (M @ G.R.inverted() @ rf).dot(Vector(f_want).normalized()))
 def deg(M): return tuple(math.degrees(v) for v in M.to_euler("XYZ"))
 # コップ: 親指と人差し指・中指・薬指の4本で持ち、小指は立てない。指先はやや斜め下
 CUP = Grip("cup", "R", (.078, -.015, .043), {"x": (.978, .21, 0), "z": (-.21, .978, 0)},         # 位置は scratchpad の探索で、全指が触れる値
@@ -273,7 +277,7 @@ def washface(a):
 @action("歯を磨く", 5.6)
 def brush(a):
     br = a.prop(Prop("brush", [box((.15, .009, .008), (.0, 0, 0), "blue"), box((.022, .012, .014), (.085, 0, 0), "white")], (-.07, -.115, 1.495), (0, 0, 0)))
-    BM = aim(x=(1, .18, 0))
+    BM = rolled(GR["brush"], (1, .18, 0), (.65, .15, .75))
     def put(t, dx, dz=0): a.k(t, **GR["brush"].key("h", Vector((-.004 + dx, -.112, 1.486 + dz)) - BM @ Vector((.085, 0, 0)), BM))
     a.k(0, eR=(-.9, -.15, -.45)); put(0, 0); br.grab(0, 5.6, "R", g=GR["brush"])
     t = .3; i = 0
