@@ -4,8 +4,8 @@ def H(side, v): return Vector(((1 if side == "L" else -1) * v[0], -v[1], -v[2]))
 
 class Grip:
     """pos: 物の原点。axes: 物の軸 x/y/z のうち2つが手のどちらを向くか。tips: {指: 指先を置く点}。loose: {指: 点を持たない指の握り量}"""
-    def __init__(s, name, side, pos, axes, tips, loose=None):
-        s.name, s.side, s.tips, s.loose = name, side, tips, loose or {}; s.pos = H(side, pos); s.sol = None
+    def __init__(s, name, side, pos, axes, tips, loose=None, w=None):
+        s.name, s.side, s.tips, s.loose, s.w = name, side, tips, loose or {}, w or {}; s.pos = H(side, pos); s.sol = None
         v = {k: H(side, x).normalized() for k, x in axes.items()}
         a, b = sorted(v); v[b] = (v[b] - v[a] * v[a].dot(v[b])).normalized()
         for k, i, j in (("x", "y", "z"), ("y", "z", "x"), ("z", "x", "y")):
@@ -26,16 +26,16 @@ class Grip:
             for m in NAMES:
                 tip = H(s.side, s.tips[m]) if m in s.tips else None
                 if tip is None: continue
-                best = _search(m, s.side, tip, objs, rnd)
+                best = _search(m, s.side, tip, objs, rnd, s.w.get(m, .25))
                 rots, pts = _fk(m, s.side, best[1])
-                s.err[m] = (round((pts[-1] - tip).length * 1000, 1), round(max(0.0, touch(objs, pts)) * 1000, 1))
+                sh, Mi = objs[0]; s.err[m] = (round(max(0.0, -depth(sh, Mi @ pts[-1], FR)) * 1000, 1), round(max(0.0, touch(objs, pts)) * 1000, 1))
                 for j, R in enumerate(rots):
                     L = L3[f"{m}{j+1}.{s.side}"]; s.sol[f"{m}{j+1}.{s.side}"] = (L.inverted() @ R @ L).to_quaternion()
             for m, x in s.loose.items():
                 for j, (q, loc) in enumerate(CURL[(m, s.side)][round(x * STEPS)]): s.sol[f"{m}{j+1}.{s.side}"] = q.copy()
             GRIPS[s.name] = s.err
         return s.sol
-GRIPS = {}                                                # {持ち方: {指: (指先のずれmm, 食い込みmm)}}
+GRIPS = {}                                                # {持ち方: {指: (指先と物のすき間mm, 食い込みmm)}}
 
 # 探索する角度(度)の範囲。人差し指〜小指: 付け根の曲げ、付け根の横振り、第2関節(指先は第2関節の .65 倍)。親指: 付け根 X,Y,Z と先2関節の曲げ倍率
 LIM = ((-15, 90), (-20, 20), (0, 105)); LIM_T = ((-10, 85), (-45, 30), (-20, 80), (-.5, 3.0))
@@ -59,13 +59,14 @@ def _fk(m, side, v):
         P2 = P + R @ end
         pts += [P.lerp(P2, u) for u in ((.5, 1.0) if j == 0 else (.25, .5, .75, 1.0))]; P = P2
     return rots, pts
-def _search(m, side, tip, objs, rnd):
+def _search(m, side, tip, objs, rnd, wt):                # 指先は必ず物の表面へ。tip はどの面かの目安
     lim = LIM_T if m == "thumb" else LIM
     def cost(v):
         pts = _fk(m, side, v)[1]
         pen = sum(max(0.0, depth(sh, Mi @ p, FR - .0015)) for sh, Mi in objs for p in pts)
         natural = sum(((x - (lo + hi) / 2) / (hi - lo)) ** 2 for x, (lo, hi) in zip(v, lim))
-        return (pts[-1] - tip).length + 2.0 * pen + .001 * natural
+        sh, Mi = objs[0]
+        return abs(depth(sh, Mi @ pts[-1], FR)) + wt * (pts[-1] - tip).length + 2.0 * pen + .001 * natural
     pool = sorted(((cost(v), v) for v in ([rnd.uniform(*r) for r in lim] for _ in range(500))), key=lambda x: x[0])[:4]
     out = []
     for c, v in pool:
@@ -93,9 +94,5 @@ def grip_blend(a, side, t):
 # 自己点検: 手のひらの先に置いた筒の裏側の点へ、中指は食い込まずに届く
 _t = Grip("selftest", "R", (.062, 0, .043), {"x": (1, 0, 0), "z": (0, 1, 0)}, {"middle": (.095, 0, .063)})
 _t.solve([("cyl", (.062, .062, .095), (0, 0, 0), "white")])
-assert _t.err["middle"][0] < 12 and _t.err["middle"][1] < 3, _t.err
+assert _t.err["middle"][0] < 3 and _t.err["middle"][1] < 3, _t.err
 GRIPS.clear()
-
-import json
-_n = ["hand"] + [f"{m}{j}" for m in NAMES for j in (1, 2, 3)]
-print("BONES " + json.dumps({"head": {f"{b}.{s}": list(HEAD[f"{b}.{s}"]) for b in _n for s in "LR"}, "tail": {f"{m}3.{s}": list(B[f"{m}3.{s}"].tail_local) for m in NAMES for s in "LR"}, "NAMES": list(NAMES)}), flush=True)
