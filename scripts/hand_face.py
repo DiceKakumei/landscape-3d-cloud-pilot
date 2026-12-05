@@ -97,6 +97,7 @@ EXPR = {
     "驚き": dict(brow=(0.0060, 0.0050, 0.0015), lid=(-0.14, -0.14), oh=0.75),
     "ウインク左": dict(brow=(0.0008, 0.0008, 0.0), wink="L", smile=0.8, open=0.25),
     "ウインク右": dict(brow=(0.0008, 0.0008, 0.0), wink="R", smile=0.8, open=0.25),
+    "恥じらい": dict(brow=(0.0042, -0.0016, 0.0004), lid=(0.20, 0.30), smile=0.40),   # 困り眉と伏し目。紅潮と目線は下で足す
 }
 def components(m):
     adj = [[] for _ in m.vertices]
@@ -352,6 +353,63 @@ for pl in me.polygons:
     if pl.material_index == 0 and 1.476 < c.z < 1.516 and -0.050 < c.y < 0.008 and abs(c.x) > 0.030: pl.material_index = mi_; nj += 1
 assert nj > 10, nj
 print("JAWSKIN", nj, flush=True)
+# ---------- 紅潮: 頬のぼかした赤みと斜線。値は N_head の「紅潮」と「恥じらい」の大きい方 ----------
+for n in ("FC_iris_L", "FC_iris_R"):                                              # 恥じらいは目線を少し下の横へ外す
+    o = O[n]; add_key(o, "恥じらい", arr(o.data.shape_keys.key_blocks["Basis"]) + np.array((0.0028, 0.0, -0.0022)))
+add_key(hd, "紅潮", B0 + ZERO); add_key(ol, "紅潮", OB + ZERO[OMAP])
+def blush_drive(target, path):
+    fc = target.driver_add(path); dr = fc.driver; dr.type = "SCRIPTED"; dr.expression = "max(a,b)"
+    for vn_, key in (("a", "紅潮"), ("b", "恥じらい")):
+        v = dr.variables.new(); v.name = vn_; v.type = "SINGLE_PROP"; v.targets[0].id_type = "KEY"; v.targets[0].id = me.shape_keys; v.targets[0].data_path = 'key_blocks["%s"].value' % key
+BX, BZ, BRX, BRZ = 0.045, 1.5235, 0.019, 0.0085                                    # 頬の中心(左右対称)と半径 m
+at_ = me.attributes.new("restP", "FLOAT_VECTOR", "POINT")                          # 元の座標。ポーズを取っても赤みが肌に付いて動く
+for i, d in enumerate(at_.data): d.vector = Vector(B0[i])
+def srgb(*c): return (*[lin_(v) for v in c], 1.0)
+for mat in {me.materials[0], me.materials[mi_]}:
+    nt = mat.node_tree; N = nt.nodes; L = nt.links
+    out_node = next(n for n in N if n.type == "OUTPUT_MATERIAL" and n.is_active_output); src = out_node.inputs[0].links[0].from_socket
+    def math_(op, a, b=None):
+        n = N.new("ShaderNodeMath"); n.operation = op
+        for k, v in enumerate((a, b)):
+            if v is None: continue
+            if isinstance(v, float): n.inputs[k].default_value = v
+            else: L.new(v, n.inputs[k])
+        return n.outputs[0]
+    a_ = N.new("ShaderNodeAttribute"); a_.attribute_name = "restP"; sep = N.new("ShaderNodeSeparateXYZ"); L.new(a_.outputs["Vector"], sep.inputs[0])
+    dx_ = math_("DIVIDE", math_("SUBTRACT", math_("ABSOLUTE", sep.outputs[0]), BX), BRX); dz_ = math_("DIVIDE", math_("SUBTRACT", sep.outputs[2], BZ), BRZ)
+    dist = math_("SQRT", math_("ADD", math_("MULTIPLY", dx_, dx_), math_("MULTIPLY", dz_, dz_)))
+    mr = N.new("ShaderNodeMapRange"); mr.interpolation_type = "SMOOTHSTEP"; L.new(dist, mr.inputs["Value"])
+    for k, v in (("From Min", 0.15), ("From Max", 1.0), ("To Min", 0.8), ("To Max", 0.0)): mr.inputs[k].default_value = v
+    val = N.new("ShaderNodeValue"); val.name = "blush"; val.outputs[0].default_value = 0.0
+    fac = math_("MULTIPLY", math_("MULTIPLY", mr.outputs["Result"], val.outputs[0]), math_("LESS_THAN", sep.outputs[1], -0.03))
+    pink = N.new("ShaderNodeEmission"); pink.inputs["Color"].default_value = srgb(242, 150, 150)
+    mix = N.new("ShaderNodeMixShader"); L.new(fac, mix.inputs[0]); L.new(src, mix.inputs[1]); L.new(pink.outputs[0], mix.inputs[2]); L.new(mix.outputs[0], out_node.inputs[0])
+    blush_drive(nt, 'nodes["blush"].outputs[0].default_value')
+HV2, HF2 = ev_mesh(hd); HT = BVHTree.FromPolygons([Vector(v) for v in HV2], HF2)
+zero_, full_, faces_ = [], [], []
+for sx in (1, -1):
+    for k in (-1, 0, 1):
+        cx = sx * (BX + k * 0.0062); first = len(zero_)
+        for j in range(8):
+            t = j / 7; x = cx + (t - 0.5) * 0.0036; z = BZ + (t - 0.5) * 0.0064
+            h = HT.ray_cast(Vector((x, -0.5, z)), Vector((0, 1, 0)), 1.0)[0]; assert h is not None, (x, z)
+            c = np.array((x, h.y - 0.0004, z)); side = np.array((0.0064, 0.0, -0.0036)) / math.hypot(0.0064, 0.0036)
+            w = 0.00033 * (0.25 + 0.75 * math.sin(math.pi * t))
+            zero_ += [c, c]; full_ += [c - side * w, c + side * w]
+        faces_ += [(first + 2 * j, first + 2 * j + 1, first + 2 * j + 3, first + 2 * j + 2) for j in range(7)]
+bm_ = bpy.data.meshes.new("FC_blush_lines"); bm_.from_pydata([tuple(v) for v in zero_], [], faces_)
+lm = bpy.data.materials.new("T_blush_line"); lm.use_nodes = True; nt = lm.node_tree; nt.nodes.clear()
+e_ = nt.nodes.new("ShaderNodeEmission"); mo = nt.nodes.new("ShaderNodeOutputMaterial"); e_.inputs["Color"].default_value = srgb(205, 105, 115); nt.links.new(e_.outputs[0], mo.inputs[0])
+bm_.materials.append(lm)
+bl_ = bpy.data.objects.new("FC_blush_lines", bm_)
+for c_ in jo.users_collection: c_.objects.link(bl_)
+bl_.parent = jo.parent; bl_.parent_type = jo.parent_type; bl_.parent_bone = jo.parent_bone
+bl_.matrix_parent_inverse = jo.matrix_parent_inverse.copy(); bl_.matrix_basis = jo.matrix_basis.copy()
+bl_.shape_key_add(name="Basis", from_mix=False); kb_ = bl_.shape_key_add(name="出る", from_mix=False)
+for i, d in enumerate(kb_.data): d.co = Vector(full_[i])
+kb_.value = 0.0; blush_drive(kb_, "value")
+PARTS.append("紅潮")
+print("BLUSH", [m.name for m in me.materials], len(zero_), flush=True)
 use(bpy.data.actions["walk_move"]); sc.frame_set(1)
 out = os.path.abspath("out/walk.blend")
 bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=out, copy=True, compress=True)
@@ -376,6 +434,7 @@ SHOTS["左目閉じ+口半開き"] = {"左目閉じ": 1.0, "口開き": 0.5}
 SHOTS["両目半分"] = {"左目閉じ": 0.5, "右目閉じ": 0.5}
 SHOTS["視線左上"] = {"視線左": 1.0, "視線上": 1.0}
 SHOTS["視線右下"] = {"視線右": 1.0, "視線下": 1.0}
+SHOTS["紅潮50"] = {"紅潮": 0.5}
 for name, vals in SHOTS.items():
     for kb in KB[1:]: kb.value = vals.get(kb.name, 1.0 if kb.name == HAIRKEY else 0.0)
     me.shape_keys.update_tag(); bpy.context.view_layer.update(); sc.frame_set(1)
@@ -422,5 +481,10 @@ for n, obj in (("左目閉じ", "N_lash"), ("右目閉じ", "N_lash"), ("口開�
     k[n].value = 0.7; bpy.context.view_layer.update(); bpy.context.scene.frame_set(bpy.context.scene.frame_current)
     got = bpy.data.objects[obj].evaluated_get(bpy.context.evaluated_depsgraph_get()).data.shape_keys.key_blocks[n].value
     assert abs(got - 0.7) < 1e-4, (n, obj, got); k[n].value = 0.0
+for n in ("紅潮", "恥じらい"):                                                   # 赤みと斜線がどちらの値でも出るか
+    k[n].value = 0.7; bpy.context.view_layer.update(); bpy.context.scene.frame_set(bpy.context.scene.frame_current); dg = bpy.context.evaluated_depsgraph_get()
+    got = bpy.data.objects["FC_blush_lines"].evaluated_get(dg).data.shape_keys.key_blocks["出る"].value
+    nt = bpy.data.objects["N_head"].data.materials[0].evaluated_get(dg).node_tree
+    assert abs(got - 0.7) < 1e-4 and abs(nt.nodes["blush"].outputs[0].default_value - 0.7) < 1e-4, (n, got, nt.nodes["blush"].outputs[0].default_value); k[n].value = 0.0
 assert {"walk_move", "walk_loop"} <= set(bpy.data.actions.keys())
 print("DONE", [n.name for n in k], flush=True)
