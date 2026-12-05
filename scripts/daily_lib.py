@@ -38,7 +38,7 @@ DEFAULT = dict(
     look=(0, 0, 0),                                  # 首+頭 (うつむき, 左向き, 左かしげ)
     hL=HANG_L, hR=HANG_R, eL=(0.55, 0.6, -0.55), eR=(-0.55, 0.6, -0.55),   # 手首の目標、肘が向く方向(胸基準)
     oL=None, oR=None,                                # 手の向き (座標系, 指の向き, 手のひらの向き)
-    gL=0.30, gR=0.30, iL=None, iR=None,              # 握り 0..1、人差し指だけ別の値
+    gL=0.30, gR=0.30, iL=None, iR=None, sL=0.0, sR=0.0,              # 握り 0..1、人差し指だけ別の値
     fL=(0.054, 0.03, 0.14), fR=(-0.054, 0.03, 0.14), fpL=0.0, fpR=0.0, fyL=3.0, fyR=-3.0, toeL=0.0, toeR=0.0,
     kL=(0.0, -1.0, 0.0), kR=(0.0, -1.0, 0.0))        # 膝が向く方向(足の向き基準)
 class Act:
@@ -199,12 +199,13 @@ def rest():
     if rig.animation_data: rig.animation_data.action = None
     for pb in rig.pose.bones: pb.location = (0, 0, 0); pb.rotation_mode = "QUATERNION"; pb.rotation_quaternion = (1, 0, 0, 0)
     for s in "LR": rig.pose.bones["shin." + s].constraints["leg_ik"].influence = 1; rig.pose.bones["foot." + s].constraints["leg_rot"].influence = 1
-def fingers(side, g, i):
+def fingers(side, g, i, sp=0.0):
     if i is not None:
         fist(rig, side, i); keep = [rig.pose.bones[f"index{n}.{side}"].rotation_quaternion.copy() for n in (1, 2, 3)]
     fist(rig, side, g)
     if i is not None:
         for n, q in zip((1, 2, 3), keep): rig.pose.bones[f"index{n}.{side}"].rotation_quaternion = q
+    if sp: spread(rig, side, sp)
 def pendulum(piv, l, zt):
     n = len(piv); ph = [0.0, 0.0]; vel = [0.0, 0.0]; cd = 2 * zt * math.sqrt(9.8 / l); out = []
     acc = [(piv[min(k + 1, n - 1)] - 2 * piv[k] + piv[max(k - 1, 0)]) * FPS * FPS if 0 < k < n - 1 else Vector((0, 0, 0)) for k in range(n)]
@@ -241,7 +242,7 @@ def bake(a):
             loc, m = solve_arm(W, v, side, tg[side], v["ow" + side])
             if m > miss: miss, worst = m, (round(k / FPS, 2), side)
             for b, R in loc.items(): setR(f"{b}.{side}", R)
-            fingers(side, v["g" + side], v["i" + side])
+            fingers(side, v["g" + side], v["i" + side], v["s" + side])
             foot = v["f" + side]; Rf = RZ(v["fy" + side] - 3 * sx) @ RX(v["fp" + side])
             setL("ik_foot." + side, foot - HEAD["ik_foot." + side]); setR("ik_foot." + side, Rf); setR("toe." + side, RX(v["toe" + side]))
             kd = RZ(v["fy" + side]) @ v["k" + side].normalized(); hj = W["hips"][1] + Rh @ (HEAD["thigh." + side] - HEAD["hips"])

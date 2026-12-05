@@ -72,10 +72,10 @@ def shake(a):
 @action("拍手", 3.4)
 def clap(a):
     def pose(t, gap):
-        a.k(t, hL=c(.034 + gap, -.25, 1.24), hR=c(-.034 - gap, -.25, 1.24), oL=o("c", (-.04, -.5, .86), (-1, 0, 0)), oR=o("c", (.04, -.5, .86), (1, 0, 0)), gL=0.0, gR=0.0, eL=(.8, .2, -.55), eR=(-.8, .2, -.55))
-    a.hold(.2, "hL", "hR", "oL", "oR", "gL", "gR"); pose(.65, .07)
+        a.k(t, hL=c(.034 + gap, -.25, 1.24), hR=c(-.034 - gap, -.25, 1.24), oL=o("c", (-.04, -.5, .86), (-1, 0, 0)), oR=o("c", (.04, -.5, .86), (1, 0, 0)), gL=0.0, gR=0.0, sL=.9, sR=.9, eL=(.8, .2, -.55), eR=(-.8, .2, -.55))
+    a.hold(.2, "hL", "hR", "oL", "oR", "gL", "gR", "sL", "sR"); pose(.65, .07)
     for i in range(6): pose(.8 + i * .32, -.006); pose(.96 + i * .32, .065)
-    a.k(3.3, hL=HANG_L, hR=HANG_R, oL=None, oR=None, gL=.3, gR=.3)
+    a.k(3.3, hL=HANG_L, hR=HANG_R, oL=None, oR=None, gL=.3, gR=.3, sL=0.0, sR=0.0)
     a.f(0, 笑顔=0); a.f(.7, 笑顔=1); a.f(2.9, 笑顔=1); a.f(3.4, 笑顔=0)
 @action("指さす", 3.2)
 def point(a):
@@ -111,15 +111,15 @@ def meal(a, name="table"):
 def itadaki(a):
     meal(a); a.prop(Prop("bowl", [tube((.11, .11, .055), (0, 0, 0), "white"), cyl((.095, .095, .02), (0, 0, -.008), "cream")], (0, -.18, .768)))
     seated(a, **LAP)
-    g = dict(hL=c(.028, -.21, 1.20), hR=c(-.028, -.21, 1.20), oL=o("c", (-.03, -.45, .89), (-1, 0, 0)), oR=o("c", (.03, -.45, .89), (1, 0, 0)), gL=0.0, gR=0.0, eL=(.8, .1, -.6), eR=(-.8, .1, -.6))
-    a.hold(.3, "hL", "hR", "oL", "oR", "gL", "gR", "eL", "eR", "bend", "look"); a.k(1.1, bend=0.0, look=(0, 0, 0), **g)
-    a.k(1.8, bend=13.0, look=(15, 0, 0), **g); a.k(2.4, bend=13.0, look=(15, 0, 0), **g); a.k(2.9, bend=2.0, look=(0, 0, 0), **g); a.k(3.7, **LAP)
+    g = dict(hL=c(.028, -.21, 1.20), hR=c(-.028, -.21, 1.20), oL=o("c", (-.03, -.45, .89), (-1, 0, 0)), oR=o("c", (.03, -.45, .89), (1, 0, 0)), gL=0.0, gR=0.0, sL=1.0, sR=1.0, eL=(.8, .1, -.6), eR=(-.8, .1, -.6))
+    a.hold(.3, "hL", "hR", "oL", "oR", "gL", "gR", "sL", "sR", "eL", "eR", "bend", "look"); a.k(1.1, bend=0.0, look=(0, 0, 0), **g)
+    a.k(1.8, bend=13.0, look=(15, 0, 0), **g); a.k(2.4, bend=13.0, look=(15, 0, 0), **g); a.k(2.9, bend=2.0, look=(0, 0, 0), **g); a.k(3.7, sL=0.0, sR=0.0, **LAP)
     a.blink = False
     for t, e in ((0, 0), (1.5, 0), (1.8, 1), (2.5, 1), (2.8, 0), (3.8, 0)): a.f(t, まばたき=e)
     a.f(0, 微笑み=.4); a.f(3.8, 微笑み=.7); a.cam = dict(center=(0, 0, .75), scale=1.6)
 @action("箸で食べる", 6.4)
 def eat(a):
-    meal(a); bowl_at = (.08, -.11, .775)
+    meal(a); bowl_at = (.08, -.08, .775)
     bowl = a.prop(Prop("bowl", [tube((.105, .105, .055), (0, 0, 0), "white"), cyl((.095, .095, .02), (0, 0, -.004), "cream")], bowl_at))
     seated(a, **LAP)
     bf, bn = (-.55, -.83, 0), (0, 0, 1); boff = (.055, 0, -.045)
@@ -295,7 +295,7 @@ def pickup(a):
     at = (-.16, -.31, .035)
     ball_ = a.prop(Prop("can", [cyl((.056, .056, .10), (0, 0, 0), "red"), cyl((.05, .05, .006), (0, 0, .052), "metal")], at, (0, 90, 20)))
     f, n = (.1, -.4, -.9), (.15, -.9, .4); g = wrist("R", (-.16, -.31, .06), f, n)
-    d = crouch(a, .3, 1.5); a.hold(.5, "hR", "oR", "gR", "eR"); a.k(1.75, hR=g, oR=o("w", f, n), gR=.1, eR=(-.8, .3, -.3)); a.k(2.05, hR=g, oR=o("w", f, n), gR=.6); a.k(2.15, **d)
+    d = crouch(a, .3, 1.5); a.hold(.5, "hR", "oR", "gR", "eR"); a.k(1.1, hR=c(-.15, -.15, 1.05)); a.k(1.75, hR=g, oR=o("w", f, n), gR=.1, eR=(-.8, .3, -.3)); a.k(2.05, hR=g, oR=o("w", f, n), gR=.6); a.k(2.15, **d)
     a.k(3.5, pos=(0, 0, 0), hrot=(0, 0, 0), bend=0.0, look=(14, -6, 0), fL=DEFAULT["fL"], fR=DEFAULT["fR"], fpR=0.0, toeR=0.0, fyL=3.0, fyR=-3.0)
     a.k(2.7, hR=c(-.16, -.20, 1.11)); a.k(3.7, hR=c(-.075, -.24, 1.17), oR=o("c", (.6, -.7, .35), (.7, .65, 0)), gR=.6, eR=DEFAULT["eR"]); a.k(4.8, look=(14, -6, 0))
     ball_.grab(2.0, 4.8, "R"); a.f(3.8, 微笑み=0); a.f(4.4, 微笑み=.7)
