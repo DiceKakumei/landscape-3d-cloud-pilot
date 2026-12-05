@@ -498,7 +498,7 @@ def long_tool(a, name, head_parts, length, traj, uR=.12, uL=.34):
 def sweep(a):
     L = 1.36; traj = []; t = 0.0; i = 0
     while t <= 5.6:
-        k = i % 2; tip = ((.17, -.66, .02) if k == 0 else (-.15, -.52, .03)); top = ((.01, -.12, 1.27) if k == 0 else (-.07, -.10, 1.29)); traj.append((t, tip, top)); t = round(t + (.55 if k == 0 else .45), 2); i += 1
+        k = i % 2; tip = ((.17, -.74, .02) if k == 0 else (-.15, -.60, .03)); top = ((.01, -.21, 1.25) if k == 0 else (-.07, -.19, 1.27)); traj.append((t, tip, top)); t = round(t + (.55 if k == 0 else .45), 2); i += 1
     long_tool(a, "broom", [box((.24, .05, .09), (0, 0, .02), "yellow"), box((.24, .06, .025), (0, 0, .075), "red")], L, traj, .07, .26)
     a.k(0, bend=14.0, hrot=(8, 0, 0), look=(14, 0, 0), pos=(0, .03, -.035), eL=(.9, .2, -.35), eR=(-.9, .35, -.3), fL=(.085, -.07, .14), fR=(-.085, .09, .14))
     t = 0.0; i = 0
@@ -509,13 +509,13 @@ def sweep(a):
 def vacuum(a):
     L = 1.15; traj = []; t = 0.0; i = 0
     while t <= 5.6:
-        k = i % 2; tip = ((-.03, -.90, .05) if k == 0 else (-.06, -.55, .05)); top = ((-.07, -.14, 1.15) if k == 0 else (-.08, .06, 1.10)); traj.append((t, tip, top)); t = round(t + .7, 2); i += 1
+        k = i % 2; tip = ((-.13, -.93, .05) if k == 0 else (-.17, -.61, .05)); top = ((-.17, -.18, 1.12) if k == 0 else (-.23, -.03, 1.08)); traj.append((t, tip, top)); t = round(t + .7, 2); i += 1
     pr = a.prop(Prop("vac", [cyl((.028, .028, L), (0, 0, L / 2), "metal"), box((.26, .09, .05), (0, 0, -.005), "red"), cyl((.085, .085, .20), (0, 0, L - .33), "red"), cyl((.04, .04, .1), (0, 0, L - .02), "black")]))
     for t, tip, top in traj:
         d = (Vector(top) - Vector(tip)).normalized(); e = Vector((0, 0, 1)).rotation_difference(d).to_euler("XYZ"); pr.at(t, tip, tuple(math.degrees(x) for x in e))
         at = Vector(tip) + d * (L - .04); f = Vector((.6, -.8, 0)); f = (f - d * f.dot(d)).normalized(); n = d.cross(f)
         if n.x < 0: n = -n
-        back = top[1] > 0
+        back = top[1] > -.1
         a.k(t, hR=wrist("R", tuple(at), tuple(f), tuple(n)), oR=o("w", tuple(f), tuple(n)), gR=.75, bend=(7.0 if back else 17.0), pos=(0, .06 if back else -.03, -.04 if back else -.055), look=(15, -4, 0))
     a.k(0, eR=(-.8, .55, -.25), fL=(.085, -.14, .14), fR=(-.085, .13, .14), hL=p(.17, -.06, .99), eL=(.9, .4, -.2), hrot=(6, 0, 0))
     a.cam = dict(center=(0, -.35, .86), scale=2.0)
