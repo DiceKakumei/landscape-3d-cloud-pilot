@@ -154,7 +154,7 @@ def eat(a):
     a.k(0, **hb); a.k(6.4, **hb); bowl.grab(0, 6.4, "L", g=GR["bowl"])
     sticks = a.prop(Prop("hashi", [box((.20, .005, .005), (-.02, 0, .009), "dark", (0, 2.5, 0)), box((.20, .005, .005), (-.02, 0, -.009), "dark", (0, -2.5, 0))], (0, -.2, 1.2)))
     def tip(fr, at, x): M = aim(x=x); return dict(GR["hashi"].key(fr, Vector(at) - M @ Vector((.08, 0, 0)), M), eR=(-.85, -.1, -.5))
-    down = tip("c", (.025, -.215, 1.155), (.65, -.3, -.7)); mouth = tip("h", (-.006, -.113, 1.487), (.75, .45, .1))
+    down = tip("c", (.025, -.215, 1.155), (.65, -.3, -.7)); mouth = tip("h", (-.006, -.099, 1.487), (.75, .45, .1))
     a.k(0, **down); a.k(1.8, **down); a.k(2.3, **down); a.k(3.0, **mouth); a.k(3.35, **mouth); a.k(3.9, **down); a.k(4.4, **down); a.k(5.1, **mouth); a.k(5.4, **mouth); a.k(6.2, **down)
     sticks.grab(0, 6.4, "R", g=GR["hashi"])
     a.k(.3, look=(0, 0, 0), bend=3.0); a.k(1.9, look=(16, 0, 0), bend=7.0); a.k(2.9, look=(6, 0, 0)); a.k(3.8, look=(15, 0, 0)); a.k(5.0, look=(6, 0, 0)); a.k(.8, bend=8.0); a.k(6.0, bend=8.0); a.k(6.4, look=(0, 0, 0), bend=0.0)
@@ -278,7 +278,7 @@ def washface(a):
 def brush(a):
     br = a.prop(Prop("brush", [box((.15, .009, .008), (.0, 0, 0), "blue"), box((.022, .012, .014), (.085, 0, 0), "white")], (-.07, -.115, 1.495), (0, 0, 0)))
     BM = rolled(GR["brush"], (1, .18, 0), (.65, .15, .75))
-    def put(t, dx, dz=0): a.k(t, **GR["brush"].key("h", Vector((-.004 + dx, -.112, 1.486 + dz)) - BM @ Vector((.085, 0, 0)), BM))
+    def put(t, dx, dz=0): a.k(t, **GR["brush"].key("h", Vector((-.004 + dx, -.095, 1.486 + dz)) - BM @ Vector((.085, 0, 0)), BM))
     a.k(0, eR=(-.9, -.15, -.45)); put(0, 0); br.grab(0, 5.6, "R", g=GR["brush"])
     t = .3; i = 0
     while t <= 5.3:
