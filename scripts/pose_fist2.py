@@ -1,5 +1,5 @@
 # 握りこぶしのポーズ関数(標準手順 ☆3j)。fist(side, amount): amount 0=開く〜1=握る。体操などから import/exec して使う。
-# 指: 曲げ軸は指ごとに ẑ×d(開いた時の広がりに垂直)。付け根で広がりの60%を戻す。付け根85-92°/第2関節105-108°/指先65-68°(総説値: PIP約105°, DIP約65-70°, MCP約85-90°)。
+# 指: 曲げ軸は指ごとに ẑ×d(開いた時の広がりに垂直)。広がりは握るほど中指側へ 25→65% 戻す。付け根85-92°/第2関節105-108°/指先65-68°(総説値: PIP約105°, DIP約65-70°, MCP約85-90°)。
 # 親指: 先端が曲げた人差し指・中指の背側に載る角度(fist_thumb.py の数値探索の結果)。右手は x=0 の鏡写し。
 import math
 from mathutils import Vector, Matrix, Quaternion
@@ -26,8 +26,7 @@ def _thumb_cm(rig, side, amount):
         L = B[f"thumb{k}.{side}"].matrix_local.to_3x3(); rig.pose.bones[f"thumb{k}.{side}"].rotation_quaternion = (L.inverted() @ R @ L).to_quaternion()
 
 def fist(rig, side="L", amount=1.0):
-    # ①付け根を寄せる: 指の向きを人差し指と平行にそろえ(付け根の鉛直軸まわり)、付け根の位置も人差し指側へ少し寄せる
-    # ②曲げる: そろった向きに垂直な軸で、全指まっすぐ曲げる(曲がる面は傾けない)
+    # ①各指を自分の向きの面で曲げる ②付け根を鉛直軸まわりに中指側へ一部寄せ、付け根の位置も固く握るほど中指側へ寄せる
     B = rig.data.bones; sx = 1 if side == "L" else -1
     def put(nm, R):                                                       # R は左手系の骨格空間の回転。右手は x=0 の鏡写し
         if sx < 0: R = MX @ R @ MX
