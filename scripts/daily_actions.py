@@ -536,7 +536,7 @@ def vacuum(a):
     pr = a.prop(Prop("vac", [cyl((.028, .028, L), (0, 0, L / 2), "metal"), box((.26, .09, .05), (0, 0, -.005), "red"), cyl((.085, .085, .20), (0, 0, L - .33), "red"), cyl((.04, .04, .1), (0, 0, L - .02), "black")]))
     for t, tip, top in traj:
         d = (Vector(top) - Vector(tip)).normalized(); e = Vector((0, 0, 1)).rotation_difference(d).to_euler("XYZ"); pr.at(t, tip, tuple(math.degrees(x) for x in e))
-        at = Vector(tip) + d * (L - .075); f = Vector((.6, -.8, 0)); f = (f - d * f.dot(d)).normalized(); n = d.cross(f)
+        at = Vector(tip) + d * (L - .02); f = Vector((.6, -.8, 0)); f = (f - d * f.dot(d)).normalized(); n = d.cross(f)
         if n.x < 0: n = -n
         back = top[1] > -.1
         a.k(t, **GR["vac"].hand("w", at, tuple(f), tuple(n))); a.k(t, bend=(7.0 if back else 17.0), pos=(0, .06 if back else -.03, -.04 if back else -.055), look=(15, -4, 0))
