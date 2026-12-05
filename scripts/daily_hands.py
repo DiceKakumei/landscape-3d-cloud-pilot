@@ -8,7 +8,7 @@ def _profile():
     """パーカーの胴の断面(静止姿勢)。2cm ごとの 半幅・前・後"""
     o = bpy.data.objects["CL_parka"]; vs = [o.matrix_world @ v.co for v in o.data.vertices]; out = []
     z = .84
-    while z < 1.27:
+    while z < 1.21:                                   # これより上は水平な袖が混ざる
         s = [p for p in vs if z - .015 <= p.z < z + .035]
         out.append((z, max(abs(p.x) for p in s), min(p.y for p in s), max(p.y for p in s))); z += .02
     return out
