@@ -18,3 +18,11 @@ sheet.resize((1080, 360 * len(pick))).save("out/%s_sheet.jpg" % name, quality=85
 if n > 12:
     for i, r in enumerate(rows): r.save("comp/%04d.png" % i)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", "15", "-i", "comp/%04d.png", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "24", "out/%s.mp4" % name], check=True)
+os.makedirs("out/frames_keep", exist_ok=True)
+for k in range(4): rows[round((n - 1) * (2 * k + 1) / 8)].crop((540, 0, 1080, 540)).save("out/frames_keep/%d.png" % k)
+# カタログ用の小さい一覧(斜めの視点の4時点)。Webカタログの容量上限があるので小さく作る
+v = m["views"][1]; t = Image.new("RGB", (800, 200))
+for k in range(4):
+    f = Image.open("out/frames_keep/%d.png" % k).convert("RGB").resize((200, 200)); t.paste(f, (200 * k, 0))
+t.save("out/%s_thumb.jpg" % name, quality=72)
+import shutil; shutil.rmtree("out/frames_keep")
