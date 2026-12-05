@@ -14,6 +14,14 @@ def _curls():
         fist(rig, s, 0.0)
     return {k: v[NEG:] + v[:NEG] for k, v in out.items()}        # 負の添字がそのまま反りになる並び
 CURL = _curls()
+def _curl0():                                        # 親指の付け根(thumb0)の回転表。CURL と同じ添字
+    out = {}
+    for s in "LR":
+        v = []
+        for i in range(-NEG, STEPS + 1): fist(rig, s, i / STEPS); v.append(rig.pose.bones["thumb0." + s].rotation_quaternion.copy())
+        fist(rig, s, 0.0); out[s] = v[NEG:] + v[:NEG]
+    return out
+CURL0 = _curl0()
 
 def shapes(p):
     """小道具の部品を (種類, 小道具座標→部品座標, 半寸法) にする。筒は握る相手として中身の詰まった円柱とみなす"""
@@ -40,6 +48,8 @@ def finger_pts(n, side, Hw, Tm, amt):
     """関節ごとの曲げ量 amt(刻み番号3つ)の指の、節ごとの点 [[中ほど, 先], ...](世界)"""
     names = [f"{n}{j}.{side}" for j in (1, 2, 3)]
     R = Hw.copy(); P = Tm + Hw @ (HEAD[names[0]] - HEAD["hand." + side]); out = []
+    if n == "thumb":
+        L0 = L3["thumb0." + side]; P = Tm + Hw @ (HEAD["thumb0." + side] - HEAD["hand." + side]); R = Hw @ (L0 @ CURL0[side][amt[0]].to_matrix() @ L0.inverted()); P = P + R @ (HEAD[names[0]] - HEAD["thumb0." + side])
     for j in range(3):
         q, loc = CURL[(n, side)][amt[j]][j]; L = L3[names[j]]
         if j == 0: P = P + Hw @ (L @ loc)
@@ -133,7 +143,7 @@ def grasp(a, frames, hands):
                 for j in range(3):
                     pb = rig.pose.bones[f"{m}{j+1}.{side}"]; q, loc = CURL[(m, side)][sm_[m][j]][j]; pb.rotation_quaternion = q; pb.location = loc
             if frames[k][0]["s" + side]: spread(rig, side, frames[k][0]["s" + side])
-            rig.pose.bones["thumb0." + side].rotation_quaternion = (1, 0, 0, 0)     # 付け根(CM関節)は持ち方がある時だけ回す
+            rig.pose.bones["thumb0." + side].rotation_quaternion = CURL0[side][sm_["thumb"][0]]
             for b, q in (gsol or {}).items():
                 pb = rig.pose.bones[b]; pb.rotation_quaternion = pb.rotation_quaternion.slerp(q, gw); pb.location = pb.location * (1 - gw)
             for b in FINGERS:

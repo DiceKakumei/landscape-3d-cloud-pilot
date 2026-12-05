@@ -34,6 +34,7 @@ class Grip:
                     L = L3[n]; s.sol[n] = (L.inverted() @ R @ L).to_quaternion()
             for m, x in s.loose.items():
                 for j, (q, loc) in enumerate(CURL[(m, s.side)][round(x * STEPS)]): s.sol[f"{m}{j+1}.{s.side}"] = q.copy()
+                if m == "thumb": s.sol["thumb0." + s.side] = CURL0[s.side][round(x * STEPS)].copy()
             GRIPS[s.name] = s.err
         return s.sol
 GRIPS = {}                                                # {持ち方: {指: (指先と物のすき間mm, 食い込みmm)}}

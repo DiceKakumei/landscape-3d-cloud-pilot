@@ -8,6 +8,18 @@ FING = dict(mcp=(88, 92, 94, 94), pip=(105, 106, 106, 104), dip=(65, 63, 65, 65)
 THUMB = [65.6, -16.3, 55.4, -3.2, 5.1, 2.9, -13.0, 24.0, 4.9]       # thumb1/2/3 の X,Y,Z 度(左手、骨ローカル軸基準でなく骨格空間)
 MX = Matrix.Diagonal((-1, 1, 1))
 SHIFT = {"middle": 0.003, "ring": 0.008, "pinky": 0.014}     # 握ると付け根(拳骨の列)が人差し指側へ寄る量(m)
+# 親指の付け根の骨(thumb0, rig_thumb.py)があるリグ用: (CM屈曲, CM外転, CM回旋, MP, IP) 度。0=開く、.3=力を抜く、1=握る
+THUMB_CM = ((0.0, (0, 0, 0, 0, 0)), (.3, (6, 8, 4, 8, 12)), (1.0, (18.3, 9, 8.9, 4.7, 52.1)))
+def _thumb_cm(rig, side, amount):
+    B = rig.data.bones; H = lambda i: B[f"thumb{i}.L"].head_local
+    i = 0 if amount <= .3 else 1; (a0, v0), (a1, v1) = THUMB_CM[i], THUMB_CM[i + 1]; u = (amount - a0) / (a1 - a0)
+    v = [x + (y - x) * u for x, y in zip(v0, v1)]; rot = lambda d, ax: Matrix.Rotation(math.radians(d), 3, ax.normalized())
+    mc = H(1) - H(0); rots = [rot(v[1], mc.cross(Vector((0, 0, -1)))) @ rot(v[0], mc.cross(Vector((0, 1, 0)))) @ rot(v[2], mc)]
+    for k, ang in ((1, v[3]), (2, v[4]), (3, v[4] * .65)): rots.append(rot(ang, (B[f"thumb{k}.L"].tail_local - H(k)).cross(Vector((0, .7, -.7)))))
+    for k, R in enumerate(rots):
+        if side == "R": R = MX @ R @ MX
+        L = B[f"thumb{k}.{side}"].matrix_local.to_3x3(); rig.pose.bones[f"thumb{k}.{side}"].rotation_quaternion = (L.inverted() @ R @ L).to_quaternion()
+
 def fist(rig, side="L", amount=1.0):
     # ①付け根を寄せる: 指の向きを人差し指と平行にそろえ(付け根の鉛直軸まわり)、付け根の位置も人差し指側へ少し寄せる
     # ②曲げる: そろった向きに垂直な軸で、全指まっすぐ曲げる(曲がる面は傾けない)
@@ -18,14 +30,16 @@ def fist(rig, side="L", amount=1.0):
     def dirn(nm):
         d = B[f"{nm}3.{side}"].tail_local - B[f"{nm}1.{side}"].head_local; d.x *= sx; d.z = 0; return d.normalized()
     phi_i = math.atan2(dirn("index").y, dirn("index").x)
-    axn = Vector((0, 0, 1)).cross(Vector((math.cos(phi_i), math.sin(phi_i), 0))).normalized()
     for k, nm in enumerate(("index", "middle", "ring", "pinky")):
         d = dirn(nm); phi = math.atan2(d.y, d.x); ax = Vector((0, 0, 1)).cross(d).normalized()
-        yaw = (phi_i - phi) * amount; f = lambda deg: math.radians(deg * amount)
-        put(f"{nm}1.{side}", Matrix.Rotation(f(FING["mcp"][k]), 3, axn) @ Matrix.Rotation(yaw, 3, "Z"))
+        # 人差し指へ寄せるのは固く握る時だけ(軽い握りで小指が引っ張られない)。力を抜いた手は中指へ少し閉じる
+        gather = max(amount, 0.0) ** 3; ease = min(max(amount / .3, 0.0), 1.0) * (1 - gather) * .4
+        phi_m = math.atan2(dirn("middle").y, dirn("middle").x); yaw = (phi_i - phi) * gather + (phi_m - phi) * ease; f = lambda deg: math.radians(deg * amount)
+        put(f"{nm}1.{side}", Matrix.Rotation(yaw, 3, "Z") @ Matrix.Rotation(f(FING["mcp"][k]), 3, ax))     # 指自身の面で曲げてから寄せる
         put(f"{nm}2.{side}", Matrix.Rotation(f(FING["pip"][k]), 3, ax)); put(f"{nm}3.{side}", Matrix.Rotation(f(FING["dip"][k]), 3, ax))
         if nm in SHIFT:
-            L = B[f"{nm}1.{side}"].matrix_local.to_3x3(); rig.pose.bones[f"{nm}1.{side}"].location = L.inverted() @ Vector((0, -SHIFT[nm] * amount, 0))
+            L = B[f"{nm}1.{side}"].matrix_local.to_3x3(); rig.pose.bones[f"{nm}1.{side}"].location = L.inverted() @ Vector((0, -SHIFT[nm] * gather, 0))
+    if "thumb0." + side in B: _thumb_cm(rig, side, amount); return
     for i in range(3):
         x, y, z = [math.radians(v * amount) for v in THUMB[3 * i:3 * i + 3]]
         put(f"thumb{i+1}.{side}", Matrix.Rotation(z, 3, "Z") @ Matrix.Rotation(y, 3, "Y") @ Matrix.Rotation(x, 3, "X"))

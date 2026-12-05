@@ -52,7 +52,7 @@ def thumb(ax, ang):
     reset(); mc = B["thumb1.L"].head_local - B["thumb0.L"].head_local
     axis = (mc, mc.cross(Vector((0, 1, 0))), mc.cross(Vector((0, 0, -1))))[("roll", "flex", "abd").index(ax)]
     L = B["thumb0.L"].matrix_local.to_3x3(); rig.pose.bones["thumb0.L"].rotation_quaternion = (L.inverted() @ Matrix.Rotation(math.radians(ang), 3, axis.normalized()) @ L).to_quaternion()
-poses = [("open", reset), *[(f + "_only", lambda f=f: only(f, .8)) for f in CH],
+poses = [("open", reset), ("relax", lambda: (reset(), fist(rig, "L", .3))), ("grab", lambda: (reset(), fist(rig, "L", .5))), *[(f + "_only", lambda f=f: only(f, .8)) for f in CH],
          ("fist30", lambda: (reset(), fist(rig, "L", .3))), ("fist60", lambda: (reset(), fist(rig, "L", .6))), ("fist100", lambda: (reset(), fist(rig, "L", 1.0))),
          ("cm_flex", lambda: thumb("flex", 30)), ("cm_abd", lambda: thumb("abd", 32)), ("cm_roll", lambda: thumb("roll", 12))]
 C = B["middle1.L"].head_local + Vector((0, 0, 0))
