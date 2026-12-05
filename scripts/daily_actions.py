@@ -63,7 +63,7 @@ _PHW = dict(thumb=.5, index=.2, middle=.2, ring=.2, pinky=.15)
 PHONE_VIEW = Grip("phone_view", "R", tips=dict(_PH4, thumb=(.078, .013, .040)), w=_PHW, **_PH)
 PHONE_EAR = Grip("phone_ear", "R", tips=dict(_PH4, thumb=(.070, .050, .032)), w=_PHW, **_PH)    # 通話中は親指を側面へ
 # 錠剤: 親指と人差し指でつまむ
-PILL = Grip("pill", "L", (.105, .030, .035), {"x": (1, 0, 0), "z": (0, 1, 0)}, {"thumb": (.104, .040, .035), "index": (.106, .019, .035)}, {"middle": .45, "ring": .6, "pinky": .7})
+PILL = GR["pill"]
 
 @action("待機(呼吸・まばたき)", 6.0)
 def idle(a):
@@ -199,10 +199,10 @@ def read(a):
     chair(a); seated(a)
     at = (0, -.13, .905)
     book = a.prop(Prop("book", [box((.125, .185, .008), (-.064, 0, .007), "cream", (0, 9, 0)), box((.125, .185, .008), (.064, 0, .007), "cream", (0, -9, 0)),
-                                box((.135, .195, .006), (-.065, 0, -.002), "red", (0, 9, 0)), box((.135, .195, .006), (.065, 0, -.002), "red", (0, -9, 0))], at, (50, 0, 0)))
+                                box((.135, .195, .006), (-.065, 0, -.002), "red", (0, 9, 0)), box((.135, .195, .006), (.065, 0, -.002), "red", (0, -9, 0))], at, (-50, 0, 0)))
     book.solid = False                               # 手で支える物は押し出さない
-    Lh = dict(GR["bookL"].key("w", at, RX(50)), eL=(.8, .35, -.5))
-    Rh = dict(GR["bookR"].key("w", at, RX(50)), eR=(-.8, .35, -.5))
+    Lh = dict(GR["bookL"].key("w", at, RX(-50)), eL=(.8, .35, -.5))
+    Rh = dict(GR["bookR"].key("w", at, RX(-50)), eR=(-.8, .35, -.5))
     a.grip(GR["bookL"], 0, 6.0, book.parts); a.grip(GR["bookR"], 0, 2.55, book.parts); a.grip(GR["bookR"], 4.35, 6.0, book.parts)
     a.k(0, bend=5.0, look=(20, 0, 0), **Lh, **Rh)
     a.k(2.6, **Rh); a.k(3.0, hR=w(-.11, -.07, .95), oR=o("w", (.8, -.55, .2), (0, 0, -1)), gR=.6, iR=.2); a.k(3.55, hR=w(.0, -.09, .97), oR=o("w", (.9, -.4, .1), (0, 0, -1))); a.k(4.3, iR=.2, **Rh)
@@ -316,7 +316,7 @@ def pickup(a):
     ball_ = a.prop(Prop("can", [cyl((.056, .056, .10), (0, 0, 0), "red"), cyl((.05, .05, .006), (0, 0, .052), "metal")], at, (0, 90, 20)))
     g = GR["can"].key("w", at, RZ(20) @ RY(90))
     d = crouch(a, .3, 1.5); a.hold(.5, "hR", "oR", "gR", "eR"); a.k(1.1, hR=c(-.15, -.15, 1.05)); a.k(1.75, gR=.1, eR=(-.8, .3, -.3), **g); a.k(2.05, gR=.6, **g); a.k(2.15, **d)
-    for t in (1.5, 2.15): a.k(t, pos=(0, .11, -.55), bend=55.0)
+    for t in (1.5, 2.15): a.k(t, pos=(0, .11, -.575), bend=60.0)
     a.k(3.5, pos=(0, 0, 0), hrot=(0, 0, 0), bend=0.0, look=(14, -6, 0), fL=DEFAULT["fL"], fR=DEFAULT["fR"], fpR=0.0, toeR=0.0, fyL=3.0, fyR=-3.0)
     a.k(2.7, hR=c(-.16, -.20, 1.11)); a.k(3.7, eR=DEFAULT["eR"], **GR["can"].key("c", (-.06, -.245, 1.18), RZ(-45))); a.k(4.8, look=(14, -6, 0))
     a.k(4.8, **GR["can"].key("c", (-.06, -.245, 1.18), RZ(-45))); ball_.grab(2.0, 4.8, "R", g=GR["can"]); a.f(3.8, 微笑み=0); a.f(4.4, 微笑み=.7)
@@ -347,7 +347,7 @@ def door(a):
     def knob(ang): q = Vector((HX, DY, 0)) + RZ(-ang) @ Vector((.72, .072, 1.06)); return tuple(q)
     def at(t, ang): a.k(t, **GR["lever"].hand("w", knob(ang), tuple(RZ(-ang) @ Vector((0, -1, 0))), (0, 0, -1)))
     a.grip(GR["lever"], 1.5, 2.4, [box((.11, .018, .018), (0, 0, 0), "metal")])
-    t1 = walk(a, 0, (0, 0), (.08, -.35), 1, .55)
+    t1 = walk(a, 0, (0, 0), (.08, -.38), 1, .55)
     a.hold(.5, "hL", "oL", "gL"); at(1.5, 0); a.k(1.2, gL=.1, look=(12, 8, 0)); d.at(0, (HX, DY, 0)).at(1.8, (HX, DY, 0))
     for t, ang in ((1.8, 0), (2.1, 8), (2.4, 18)): at(t, ang); d.at(t, (HX, DY, 0), (0, 0, -ang))
     a.k(1.8, pos=(.08, -.35, 0)); a.k(2.1, pos=(.08, -.40, -.008)); a.k(2.4, pos=(.08, -.45, -.012))
@@ -454,7 +454,7 @@ def chop(a):
     t = .3; x = -.055
     for i in range(10):
         put(t, x, 1.075); put(t + .19, x, 1.025); put(t + .27, x, 1.025); t += .44
-        if i % 2: x += .008; a.k(t, hL=w(.15 + (i // 2) * .006, -.225, 1.025))
+        if i % 2: x += .006; a.k(t, hL=w(.15 + (i // 2) * .002, -.225, 1.025))
     put(4.9, x, 1.07); a.f(0, 微笑み=.2); a.f(5, 微笑み=.2); a.cam = dict(center=(0, -.15, .9), scale=1.8)
 @action("フライパンで炒める", 5.4)
 def fry(a):
@@ -536,7 +536,7 @@ def vacuum(a):
     pr = a.prop(Prop("vac", [cyl((.028, .028, L), (0, 0, L / 2), "metal"), box((.26, .09, .05), (0, 0, -.005), "red"), cyl((.085, .085, .20), (0, 0, L - .33), "red"), cyl((.04, .04, .1), (0, 0, L - .02), "black")]))
     for t, tip, top in traj:
         d = (Vector(top) - Vector(tip)).normalized(); e = Vector((0, 0, 1)).rotation_difference(d).to_euler("XYZ"); pr.at(t, tip, tuple(math.degrees(x) for x in e))
-        at = Vector(tip) + d * (L - .04); f = Vector((.6, -.8, 0)); f = (f - d * f.dot(d)).normalized(); n = d.cross(f)
+        at = Vector(tip) + d * (L - .075); f = Vector((.6, -.8, 0)); f = (f - d * f.dot(d)).normalized(); n = d.cross(f)
         if n.x < 0: n = -n
         back = top[1] > -.1
         a.k(t, **GR["vac"].hand("w", at, tuple(f), tuple(n))); a.k(t, bend=(7.0 if back else 17.0), pos=(0, .06 if back else -.03, -.04 if back else -.055), look=(15, -4, 0))
@@ -545,37 +545,37 @@ def vacuum(a):
     a.cam = dict(center=(0, -.35, .86), scale=2.0)
 @action("洗濯物を干す", 6.4)
 def hang(a):
-    LY, LZ = -.30, 1.62
+    LY, LZ = -.30, 1.52
     a.prop(Prop("rack", [cyl((.025, .025, 1.3), (0, 0, LZ), "metal", (0, 90, 0)), cyl((.03, .03, LZ), (-.65, 0, LZ / 2), "metal"), cyl((.03, .03, LZ), (.65, 0, LZ / 2), "metal")], (0, LY, 0)))
-    towel = a.prop(Prop("towel", [box((.30, .012, .24), (0, 0, -.12), "pink")], (0, -.30, 1.19)))
+    towel = a.prop(Prop("towel", [box((.30, .012, .24), (0, 0, -.12), "pink")], (0, -.27, 1.19)))
     towel.solid = False
-    def pinch(z, y=-.30): return dict(GR["towelL"].hand("w", (0, y, z), (-1, -.15, 0), (0, 0, -1)), **GR["towelR"].hand("w", (0, y, z), (1, -.15, 0), (0, 0, -1)))
+    def pinch(z, y=-.27): return dict(GR["towelL"].key("w", (0, y, z)), **GR["towelR"].key("w", (0, y, z)))
     a.grip(GR["towelL"], 0, 3.1, towel.parts); a.grip(GR["towelR"], 0, 3.1, towel.parts)             # 上端を親指と指で挟む
-    low = pinch(1.19); hi = pinch(1.66)
+    low = pinch(1.19); hi = pinch(1.56)
     a.k(0, eL=(1, .25, -.3), eR=(-1, .25, -.3), look=(14, 0, 0), **low); a.k(.8, look=(14, 0, 0), **low)
-    a.k(2.0, look=(-14, 0, 0), bend=-4.0, **hi); a.k(2.7, **hi, bend=-4.0); a.k(3.1, **pinch(1.635))
+    a.k(2.0, look=(-14, 0, 0), bend=-4.0, **hi); a.k(2.7, **hi, bend=-4.0); a.k(3.1, **pinch(1.535))
     ol = o("w", (-.05, -.35, .94), (0, -.94, -.35)); orr = o("w", (.05, -.35, .94), (0, -.94, -.35))
     a.k(3.5, oL=ol, oR=orr)
     for t, s in ((3.6, 1), (4.1, 0), (4.6, 1), (5.0, 0)):
-        a.k(t, hL=w(.12 + .03 * s, -.25, 1.50 - .05 * s), hR=w(-.12 - .03 * s, -.25, 1.50 - .05 * s), gL=.2 + .4 * (1 - s), gR=.2 + .4 * (1 - s))
+        a.k(t, hL=w(.12 + .03 * s, -.25, 1.41 - .05 * s), hR=w(-.12 - .03 * s, -.25, 1.41 - .05 * s), gL=.2 + .4 * (1 - s), gR=.2 + .4 * (1 - s))
     a.k(6.2, hL=HANG_L, hR=HANG_R, oL=None, oR=None, gL=.3, gR=.3, look=(-3, 0, 0), bend=0.0, eL=DEFAULT["eL"], eR=DEFAULT["eR"])
-    towel.at(.8, (0, -.30, 1.19)).at(2.0, (0, -.30, 1.66)).at(2.7, (0, -.30, 1.66)).at(3.1, (0, -.30, 1.635))
+    towel.at(.8, (0, -.27, 1.19)).at(2.0, (0, -.27, 1.56)).at(2.7, (0, -.27, 1.56)).at(3.1, (0, -.27, 1.535))
     a.f(5.2, 微笑み=0); a.f(6.0, 微笑み=.9)
 
 # ===== 外出・金銭 =====
 @action("支払う(レジ)", 5.4)
 def pay(a):
-    table(a, "register", 0, -.47, .98, .8, .36, "cream"); a.prop(Prop("tray", [box((.14, .10, .012), (0, 0, 0), "blue")], (-.10, -.36, .987)))
+    table(a, "register", 0, -.47, .98, .8, .36, "cream"); a.prop(Prop("tray", [box((.14, .10, .012), (0, 0, 0), "blue")], (-.10, -.33, .987)))
     wl = a.prop(Prop("wallet", [box((.11, .035, .085), (0, 0, 0), "red")], (.10, -.23, 1.16)))
     card = a.prop(Prop("card", [box((.085, .054, .003), (0, 0, 0), "yellow")], (.08, -.23, 1.17))).show(1.4, 5.4)
     wallet = dict(GR["wallet"].hand("c", (.085, -.235, 1.165), (-.75, -.6, .25), (-.15, .5, .85)), eL=(.8, .3, -.55))
     a.k(0, look=(14, 6, 0), **wallet); wl.grab(0, 5.4, "L", g=GR["wallet"])
     a.hold(.4, "hR", "oR", "gR"); inw = GR["card"].hand("c", (.035, -.255, 1.185), (.9, -.35, -.2), (0, .2, -1))
     a.k(1.2, **inw); a.k(1.7, **inw)
-    tray = GR["card"].hand("w", (-.10, -.35, 1.012), (.2, -.95, -.25), (.95, .2, 0))
-    a.k(2.6, look=(16, -8, 0), bend=9.0, **tray); a.k(3.0, **tray); a.k(3.8, hR=c(-.12, -.18, 1.08), oR=None, gR=.3, iR=.3, bend=0.0, look=(-2, 0, 0))
+    tray = GR["card"].hand("w", (-.10, -.32, 1.012), (.2, -.95, -.25), (.95, .2, 0))
+    a.k(2.6, look=(16, -8, 0), bend=14.0, **tray); a.k(3.0, **tray); a.k(3.8, hR=c(-.12, -.18, 1.08), oR=None, gR=.3, iR=.3, bend=0.0, look=(-2, 0, 0))
     a.k(4.4, bend=0.0, look=(-2, 0, 0)); a.k(4.8, bend=9.0, look=(14, 0, 0)); a.k(5.4, bend=0.0, look=(-2, 0, 0))
-    card.grab(1.45, 2.95, "R", g=GR["card"]); card.at(2.9, (-.10, -.36, .997), (0, 0, 100))
+    card.grab(1.45, 2.95, "R", g=GR["card"]); card.at(2.9, (-.10, -.33, .997), (0, 0, 100))
     a.f(3.4, 微笑み=0); a.f(4.0, 微笑み=.9)
 @action("傘を差して待つ", 5.6)
 def umbrella(a):
