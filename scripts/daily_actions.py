@@ -55,7 +55,7 @@ def rolled(G, x, f_want):
 def deg(M): return tuple(math.degrees(v) for v in M.to_euler("XYZ"))
 # コップ: 親指と人差し指・中指・薬指の4本で持ち、小指は立てない。指先はやや斜め下
 CUP = Grip("cup", "R", (.078, -.015, .043), {"x": (.978, .21, 0), "z": (-.21, .978, 0)},         # 位置は scratchpad の探索で、全指が触れる値
-           {"index": (.115, .022, .050), "middle": (.118, .003, .050), "ring": (.112, -.016, .050), "thumb": (.045, .035, .055)}, {"pinky": .5})
+           {"index": (.115, .017, .050), "middle": (.118, .004, .050), "ring": (.112, -.009, .050), "pinky": (.102, -.021, .050), "thumb": (.045, .035, .055)})
 CUP_PARTS = [("tube", (.062, .062, .095), (0, 0, 0), "white")]
 def cup_at_mouth(tilt, up=0.0):                           # 縁が口に当たる位置。tilt=顔の方へ傾ける角度
     R = RX(-tilt) @ RZ(-45); rim = Vector((-.004, -.114, 1.488 + up))

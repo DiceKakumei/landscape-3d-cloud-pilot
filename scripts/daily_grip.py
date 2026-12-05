@@ -42,6 +42,7 @@ GRIPS = {}                                                # {持ち方: {指: (�
 # 探索する角度(度)の範囲。人差し指〜小指: 付け根の曲げ、付け根の横振り、第2関節(指先は第2関節の .65 倍)
 # 親指: CM の屈曲、外転、回旋(Cooney 1981 の可動域 53/42/17度)、MP の曲げ、IP の曲げ
 LIM = ((-15, 90), (-8, 8), (0, 105)); LIM_T = ((-23, 30), (-10, 32), (-12, 12), (-10, 60), (-10, 80))
+ADDUCT = .65
 LEAD = {"index": "middle", "ring": "middle", "pinky": "ring"}       # 隣の指と曲げをそろえる(指が1本ずつばらけない)
 def _fk(m, side, v):
     """角度 v の指の、各関節の回転(骨格空間)と、節の点(手首原点の手の座標、最後が指先)"""
@@ -56,7 +57,9 @@ def _fk(m, side, v):
     else:
         names = [f"{m}{j}.{side}" for j in (1, 2, 3)]
         d = B[f"{m}3.L"].tail_local - HEAD[f"{m}1.L"]; d.z = 0; ax = Vector((0, 0, 1)).cross(d)
-        rots = [rot(v[0], ax) @ rot(v[1], Vector((0, 0, 1))), rot(v[2], ax), rot(v[2] * .65, ax)]
+        dm = B["middle3.L"].tail_local - HEAD["middle1.L"]
+        close = math.degrees(math.atan2(dm.y, dm.x) - math.atan2(d.y, d.x)) * ADDUCT     # 物を持つ指は中指へ寄る(指どうしが隣り合う)
+        rots = [rot(close, Vector((0, 0, 1))) @ rot(v[0], ax) @ rot(v[1], Vector((0, 0, 1))), rot(v[2], ax), rot(v[2] * .65, ax)]
     rots = [mir(R) for R in rots]
     P = HEAD[names[0]] - HEAD["hand." + side]; R = Matrix.Identity(3); pts = []
     for j, n in enumerate(names):
