@@ -86,7 +86,7 @@ COL = dict(wood=(188, 140, 96), dark=(74, 66, 68), white=(240, 238, 234), metal=
 class Prop:
     """部品の寄せ集め。原点まわりに部品を置き、姿勢は at()(世界に置く)と grab()(手に持つ)で書く。"""
     def __init__(s, name, parts, loc=(0, 0, 0), rot=(0, 0, 0)):
-        s.name, s.parts = name, parts; s.keys = [(0.0, Vector(loc), Vector(rot))]; s.holds = []; s.vis = None
+        s.name, s.parts = name, parts; s.keys = [(0.0, Vector(loc), Vector(rot))]; s.holds = []; s.vis = None; s.solid = True
     def at(s, t, loc, rot=(0, 0, 0)):
         s.keys = sorted([k for k in s.keys if abs(k[0] - t) > 1e-6] + [(t, Vector(loc), Vector(rot))], key=lambda k: k[0]); return s
     def grab(s, t0, t1, side, off=None):
@@ -203,7 +203,7 @@ def bake(a):
     sw = {}
     for hang, aim, pv, bone, l, zt in GRAVS:
         piv = [W[bone][1] + W[bone][0] @ (Vector(pv) - HEAD[bone]) for _, W, _, _ in frames]; sw[hang] = (piv, pendulum(piv, l, zt))
-    boxes = static_boxes(a, n); arm = {}; stat = {}
+    boxes = static_boxes(a, n); arm = {}; stat = {}; WHY.clear()
     for side in "LR":
         T, before, after, moved = avoid(frames, boxes, side); arm[side] = (T, swivel(frames, boxes, side, T)); stat[side] = (before, after, moved)
     rest(); PREV.clear()
@@ -277,7 +277,7 @@ def bake(a):
     for o in solo: o.hide_viewport = False
     res = {"title": a.title, "frames": n, "seconds": a.dur, "hand_miss_mm": round(miss * 1000, 1), "hand_miss_at": worst, "foot_ik_miss_mm": round(ikm * 1000, 1),
            "pen_frames_before": stat["L"][0] + stat["R"][0], "pen_frames_after": stat["L"][1] + stat["R"][1],
-           "pushed_mm": round(max(stat["L"][2], stat["R"][2]) * 1000, 1), "wrist_clamped_deg": round(over_max, 1)}
+           "pushed_mm": round(max(stat["L"][2], stat["R"][2]) * 1000, 1), "wrist_clamped_deg": round(over_max, 1), "push_by": dict(sorted(WHY.items(), key=lambda x: -x[1])[:4])}
     rig.animation_data.action = None; hd.animation_data.action = None
     for kb in hd.key_blocks: kb.value = saved[kb.name]
     return act, face, res

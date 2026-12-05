@@ -48,10 +48,10 @@ def static_boxes(a, n):
     """手に持たない小道具の、8cm 以上ある部品を箱として毎コマ返す"""
     out = [[] for _ in range(n)]
     for p in a.props:
-        if p.holds: continue
+        if p.holds or not p.solid: continue
         ts = [x[0] for x in p.keys]
         for kind, size, loc, color, *rot in p.parts:
-            if kind not in ("box", "cyl") or max(size) < .08: continue
+            if kind not in ("box", "cyl") or sorted(size)[1] < .05: continue       # 細い棒は握る物
             rr = rot[0] if rot else (0, 0, 0)
             Lm = Matrix.Translation(Vector(loc)) @ (RZ(rr[2]) @ RY(rr[1]) @ RX(rr[0])).to_4x4()
             for k in range(n):
@@ -61,6 +61,7 @@ def static_boxes(a, n):
                 M = Matrix.Translation(vchip(ts, [x[1] for x in p.keys], t)) @ (RZ(e.z) @ RY(e.y) @ RX(e.x)).to_4x4() @ Lm
                 out[k].append((M, M.inverted(), Vector(size) / 2))
     return out
+WHY = {}
 def pushes(W, lg, boxes, q, r):
     yield push_torso(W, q, r)
     for a, b in lg: yield push_capsule(a, b, .066, .045, q, r)
@@ -103,8 +104,9 @@ def hand_pen(W, v, lg, boxes, side, T, orient):
     ax = Hw @ Vector((1 if side == "L" else -1, 0, 0)); curl = 1 - .45 * v["g" + side]; best = Vector((0, 0, 0))
     for dist, r in HAND_PTS:
         q = Tm + ax * dist * (curl if dist > .1 else 1)
-        for p in pushes(W, lg, boxes, q, r):
-            if p is not None and p.length > best.length: best = p
+        for i, p in enumerate(pushes(W, lg, boxes, q, r)):
+            if p is not None and p.length > best.length:
+                best = p; hand_pen.why = "胴" if i == 0 else "脚" if i < 3 else "頭" if i == 3 + len(boxes) else "物%d(%s)" % (i - 3, ",".join("%.2f" % x for x in boxes[i - 3][0].translation))
     return best
 def avoid(frames, boxes, side):
     n = len(frames); T = [f[3][side].copy() for f in frames]; off = [Vector((0, 0, 0)) for _ in range(n)]; before = 0
@@ -114,6 +116,7 @@ def avoid(frames, boxes, side):
             p = hand_pen(W, v, lg, boxes[k], side, T[k] + off[k], v["ow" + side])
             if it == 0 and p.length > .008: before += 1
             if p.length < .002: break
+            WHY[hand_pen.why] = max(WHY.get(hand_pen.why, 0), round((off[k] + p).length * 1000))
             off[k] += p * 1.05
     # 急に跳ねないように、前後の大きい押し出しを先取りしてから平均する
     big = [max(off[max(k - 4, 0):k + 5], key=lambda o: o.length) for k in range(n)]
