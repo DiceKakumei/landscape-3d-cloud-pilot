@@ -100,11 +100,12 @@ class Prop:
             if kind == "box": bpy.ops.mesh.primitive_cube_add(size=1)
             elif kind == "cyl": bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=.5, depth=1)
             elif kind == "tube": bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=.5, depth=1, end_fill_type="NOTHING")
+            elif kind == "cone": bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=.5, radius2=0, depth=1, end_fill_type="NOTHING")
             elif kind == "ball": bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=.5)
             o = bpy.context.active_object; o.data.transform(Matrix.Diagonal((*size, 1)))
             if kind != "ball":
                 bm = o.modifiers.new("bevel", "BEVEL"); bm.width = min(.006, min(size) * .25); bm.segments = 2; bm.limit_method = "ANGLE"
-            if kind == "tube": so = o.modifiers.new("solid", "SOLIDIFY"); so.thickness = .004; so.offset = 0
+            if kind in ("tube", "cone"): so = o.modifiers.new("solid", "SOLIDIFY"); so.thickness = .004; so.offset = 0
             for pl in o.data.polygons: pl.use_smooth = kind == "ball"
             o.data.materials.append(toon("PM_" + color, COL[color])); o.name = "P_%s_%d" % (s.name, i)
             for c in list(o.users_collection): c.objects.unlink(o)
