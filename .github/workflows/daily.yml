@@ -8,6 +8,9 @@ on:
       stills:
         description: '0=動画、n=n時点の静止画だけ'
         default: '0'
+      close:
+        description: 'L / R でその手に寄って描く'
+        default: ''
       tag:
         default: 'daily1'
 permissions:
@@ -43,6 +46,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ACT: ${{ matrix.act }}
           STILLS: ${{ inputs.stills }}
+          CLOSE: ${{ inputs.close }}
         run: |
           mkdir -p out
           gh release download taiso-chk1 -p daily_base.blend -R "$GITHUB_REPOSITORY"

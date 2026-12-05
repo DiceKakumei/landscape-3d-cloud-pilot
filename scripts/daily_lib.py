@@ -203,7 +203,7 @@ def bake(a):
     sw = {}
     for hang, aim, pv, bone, l, zt in GRAVS:
         piv = [W[bone][1] + W[bone][0] @ (Vector(pv) - HEAD[bone]) for _, W, _, _ in frames]; sw[hang] = (piv, pendulum(piv, l, zt))
-    boxes = static_boxes(a, n); arm = {}; stat = {}; WHY.clear()
+    palm_clearance(a, frames); boxes = static_boxes(a, n); arm = {}; stat = {}; WHY.clear()
     for side in "LR":
         T, before, after, moved = avoid(frames, boxes, side); arm[side] = (T, swivel(frames, boxes, side, T)); stat[side] = (before, after, moved)
     rest(); PREV.clear()
@@ -219,14 +219,13 @@ def bake(a):
             loc, m, twist[side], over = solve_arm(W, v, side, arm[side][0][k], v["ow" + side], arm[side][1][k], twist[side]); over_max = max(over_max, over)
             if m > miss: miss, worst = m, (round(k / FPS, 2), side)
             for b, R in loc.items(): setR(f"{b}.{side}", R)
-            fingers(side, v["g" + side], v["i" + side], v["s" + side])
             foot = v["f" + side]; Rf = RZ(v["fy" + side] - 3 * sx) @ RX(v["fp" + side])
             setL("ik_foot." + side, foot - HEAD["ik_foot." + side]); setR("ik_foot." + side, Rf); setR("toe." + side, RX(v["toe" + side]))
             kd = RZ(v["fy" + side]) @ v["k" + side].normalized(); hj = W["hips"][1] + Rh @ (HEAD["thigh." + side] - HEAD["hips"])
             setL("knee." + side, (hj + foot) / 2 + kd * .6 - HEAD["knee." + side])
         for hang, aim, pv, bone, l, zt in GRAVS:
             piv, ph = sw[hang]; d = Vector((*ph[k], -1.0)).normalized() * .12; setL(aim, piv[k] + d - HEAD[aim])
-        for b in ANIM:
+        for b in (x for x in ANIM if x not in FINGERS):
             pb = rig.pose.bones[b]; pb.keyframe_insert("rotation_quaternion", frame=k + 1, group=b); pb.keyframe_insert("location", frame=k + 1, group=b)
         hands.append({s: W["hand." + s] for s in "LR"})
     # 表情
@@ -248,7 +247,7 @@ def bake(a):
     if a.props:
         col = bpy.data.collections.new("PROP_" + a.name); sc.collection.children.link(col)
     for p in a.props:
-        p.name = a.name + "_" + p.name; root = p.build(col); root.rotation_mode = "QUATERNION"
+        p.name = a.name + "_" + p.name; root = p.build(col); root.rotation_mode = "QUATERNION"; p.world = []
         ts = [x[0] for x in p.keys]; held = {}; prevq = None
         for k in range(n):
             t = k / FPS; loc = vchip(ts, [x[1] for x in p.keys], t); rot = vchip(ts, [x[2] for x in p.keys], t)
@@ -262,11 +261,12 @@ def bake(a):
                 w = (1.0 if t0 <= 0 else sm((t - t0) / .12)) if t <= t1 else 1 - sm((t - t1) / .2)
                 loc = loc.lerp(hl, w); q = q.slerp(hq, w)
             if prevq: q.make_compatible(prevq)
-            prevq = q; root.location = loc; root.rotation_quaternion = q
+            prevq = q; root.location = loc; root.rotation_quaternion = q; p.world.append((loc.copy(), q.copy()))
             root.keyframe_insert("location", frame=k + 1); root.keyframe_insert("rotation_quaternion", frame=k + 1)
             if p.vis:
                 hidden = not (p.vis[0] <= t <= p.vis[1])
                 for o in p.objs[1:]: o.hide_render = o.hide_viewport = hidden; o.keyframe_insert("hide_render", frame=k + 1); o.keyframe_insert("hide_viewport", frame=k + 1)
+    fpen = grasp(a, frames, hands)
     # 検査: 足のIKの届かなさ、接地した足のすべり、靴の最下点
     solo = [o for o in sc.objects if o.type != "ARMATURE" and not o.hide_viewport and not o.name.startswith("P_")]
     for o in solo: o.hide_viewport = True
@@ -277,8 +277,9 @@ def bake(a):
     for o in solo: o.hide_viewport = False
     res = {"title": a.title, "frames": n, "seconds": a.dur, "hand_miss_mm": round(miss * 1000, 1), "hand_miss_at": worst, "foot_ik_miss_mm": round(ikm * 1000, 1),
            "pen_frames_before": stat["L"][0] + stat["R"][0], "pen_frames_after": stat["L"][1] + stat["R"][1],
-           "pushed_mm": round(max(stat["L"][2], stat["R"][2]) * 1000, 1), "wrist_clamped_deg": round(over_max, 1), "push_by": dict(sorted(WHY.items(), key=lambda x: -x[1])[:4])}
+           "pushed_mm": round(max(stat["L"][2], stat["R"][2]) * 1000, 1), "wrist_clamped_deg": round(over_max, 1), "finger_pen_before": fpen[0], "finger_pen_after": fpen[1], "push_by": dict(sorted(WHY.items(), key=lambda x: -x[1])[:4])}
     rig.animation_data.action = None; hd.animation_data.action = None
     for kb in hd.key_blocks: kb.value = saved[kb.name]
     return act, face, res
 exec(open(os.path.join(HERE, "daily_hands.py"), encoding="utf-8").read())
+exec(open(os.path.join(HERE, "daily_grasp.py"), encoding="utf-8").read())

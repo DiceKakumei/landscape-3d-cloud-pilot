@@ -4,7 +4,7 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 for f in ("daily_lib.py", "daily_actions.py"): exec(open(os.path.join(HERE, f), encoding="utf-8").read())
 os.makedirs("out", exist_ok=True)
-NAME = os.environ["ACT"]; STILLS = int(os.environ.get("STILLS") or 0)
+NAME = os.environ["ACT"]; STILLS = int(os.environ.get("STILLS") or 0); CLOSE = os.environ.get("CLOSE", "")   # L / R で手元に寄る
 assert "N_head" in bpy.data.objects and bpy.data.objects["N_eyes"].hide_render
 if NAME == "all":
     report = {}; first = None
@@ -34,7 +34,9 @@ else:
         for vn, d in views.items():
             dv = Vector(d).normalized(); up = Vector((0, 0, 1)); side = up.cross(dv).normalized(); up2 = dv.cross(side)
             sun.rotation_euler = (-(dv * .75 + side * .3 + up2 * .65).normalized()).to_track_quat("-Z", "Y").to_euler()
-            cd.ortho_scale = a.cam["scale"]; cam.location = Vector(a.cam["center"]) + dv * 5; cam.rotation_euler = (-dv).to_track_quat("-Z", "Y").to_euler()
+            cd.ortho_scale = a.cam["scale"]; cam.location = Vector(a.cam["center"]) + dv * 5
+            if CLOSE: cd.ortho_scale = .34; cam.location = rig.matrix_world @ rig.pose.bones["middle1." + CLOSE].head + dv * 5
+            cam.rotation_euler = (-dv).to_track_quat("-Z", "Y").to_euler()
             sc.render.filepath = os.path.abspath("out/frames/%s_%04d.png" % (vn, i)); bpy.ops.render.render(write_still=True)
         print("rendered", i, flush=True)
     json.dump({"views": list(views), "times": [k / FPS for k in ks], "title": a.title}, open("out/frames/meta.json", "w", encoding="utf-8"), ensure_ascii=False)
