@@ -95,3 +95,7 @@ _t = Grip("selftest", "R", (.062, 0, .043), {"x": (1, 0, 0), "z": (0, 1, 0)}, {"
 _t.solve([("cyl", (.062, .062, .095), (0, 0, 0), "white")])
 assert _t.err["middle"][0] < 12 and _t.err["middle"][1] < 3, _t.err
 GRIPS.clear()
+
+import json
+_n = ["hand"] + [f"{m}{j}" for m in NAMES for j in (1, 2, 3)]
+print("BONES " + json.dumps({"head": {f"{b}.{s}": list(HEAD[f"{b}.{s}"]) for b in _n for s in "LR"}, "tail": {f"{m}3.{s}": list(B[f"{m}3.{s}"].tail_local) for m in NAMES for s in "LR"}, "NAMES": list(NAMES)}), flush=True)
