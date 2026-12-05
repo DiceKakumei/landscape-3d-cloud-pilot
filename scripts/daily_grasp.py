@@ -1,6 +1,6 @@
 # 指と小道具の当たり。daily_hands.py の後に exec する。指は物の表面に触れた関節から先に止まり、残りの関節だけ曲げ続ける。
 FR, PR, STEPS = .0075, .011, 20                     # 指の太さの半分、手のひらの厚さの半分、曲げの刻み
-NEG = 8                                             # 反らせる側の刻み数(握り量 -0.4 まで)
+NEG = 4                                             # 反らせる側の刻み数(握り量 -0.2 まで)
 NAMES = tuple(RELAX)
 
 def _curls():
@@ -71,7 +71,7 @@ def palm_clearance(a, frames):
             k0 = min(int(round(t0 * FPS)), len(frames) - 1); ow = frames[k0][0]["ow" + side]
             if ow is None: continue
             e = vchip(ts, [x[2] for x in p.keys], t0); rel = (ow[0].to_matrix().inverted() @ (RZ(e.z) @ RY(e.y) @ RX(e.x))).inverted()
-            sx = 1 if side == "L" else -1; palm = [Vector((sx * d, y, 0)) for d in (.03, .05, .07) for y in (-.012, .012)]
+            sx = 1 if side == "L" else -1; palm = [Vector((sx * d, y, 0)) for d in (.03, .05, .07, .09, .105) for y in (-.012, .012)]
             new = off.copy()
             while off.z - new.z < .035 and max(depth(sh, rel @ (q - new), PR) for q in palm) > .001: new.z -= .003
             # 持つ前と離した後は、手のひらと反対の側へふくらむ道を通る(物を突き抜けない)
