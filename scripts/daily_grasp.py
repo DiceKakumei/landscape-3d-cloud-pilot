@@ -73,7 +73,7 @@ def palm_clearance(a, frames):
             e = vchip(ts, [x[2] for x in p.keys], t0); rel = (ow[0].to_matrix().inverted() @ (RZ(e.z) @ RY(e.y) @ RX(e.x))).inverted()
             sx = 1 if side == "L" else -1; palm = [Vector((sx * d, y, 0)) for d in (.03, .05, .07) for y in (-.012, .012)]
             new = off.copy()
-            while off.z - new.z < .035 and max(depth(sh, rel @ (q - new), PR) for q in palm) > .001: new.z -= .003
+            while hi not in p.grips and off.z - new.z < .035 and max(depth(sh, rel @ (q - new), PR) for q in palm) > .001: new.z -= .003
             # 持つ前と離した後は、手のひらと反対の側へふくらむ道を通る(物を突き抜けない)
             for k, f in enumerate(frames):
                 t = k / FPS; o = f[0]["ow" + side]
@@ -118,7 +118,8 @@ def grasp(a, frames, hands):
             for m in NAMES:                                           # 前後1コマの小さい方を取ってから均す(急な開閉を防ぐ)
                 low = [[min(got[i][m][j] for i in range(max(h - 1, 0), min(h + 2, n))) for j in range(3)] for h in range(max(k - 1, 0), min(k + 2, n))]
                 sm_[m] = [round(sum(x[j] for x in low) / len(low)) for j in range(3)]
-            if objs_k[k]:
+            gw, gsol = grip_blend(a, side, k / FPS)
+            if objs_k[k] and gw < .9:
                 before += any(touch(objs_k[k], sum(finger_pts(m, side, Hw, Tm, want[k][m]), [])) > .003 for m in NAMES)
                 bad = False
                 for m in NAMES:
@@ -132,6 +133,8 @@ def grasp(a, frames, hands):
                 for j in range(3):
                     pb = rig.pose.bones[f"{m}{j+1}.{side}"]; q, loc = CURL[(m, side)][sm_[m][j]][j]; pb.rotation_quaternion = q; pb.location = loc
             if frames[k][0]["s" + side]: spread(rig, side, frames[k][0]["s" + side])
+            for b, q in (gsol or {}).items():
+                pb = rig.pose.bones[b]; pb.rotation_quaternion = pb.rotation_quaternion.slerp(q, gw); pb.location = pb.location * (1 - gw)
             for b in FINGERS:
                 if b.endswith("." + side):
                     pb = rig.pose.bones[b]; pb.keyframe_insert("rotation_quaternion", frame=k + 1, group=b); pb.keyframe_insert("location", frame=k + 1, group=b)

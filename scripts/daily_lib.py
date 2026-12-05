@@ -44,7 +44,7 @@ DEFAULT = dict(
 class Act:
     def __init__(s, name, title, dur):
         s.name, s.title, s.dur = name, title, dur
-        s.tr = {k: [(0.0, v)] for k, v in DEFAULT.items()}; s.face = {}; s.props = []; s.blink = True
+        s.tr = {k: [(0.0, v)] for k, v in DEFAULT.items()}; s.face = {}; s.props = []; s.grips = []; s.blink = True
         s.cam = dict(center=(0, 0, .86), scale=1.9)
     def k(s, t, **kw):
         for n, v in kw.items():
@@ -63,6 +63,7 @@ class Act:
         s.k((t0 + t1) / 2, **{fk: tuple(m), pk: 10.0}); s.k(t1, **{fk: tuple(b), pk: 0.0})
         if yaw is not None: s.k(t1, **{yk: yaw})
     def prop(s, p): s.props.append(p); return p
+    def grip(s, g, t0, t1, parts): s.grips.append((t0, t1, g, parts))   # 手に追従させない物(柄・ノブ)の指の形
 
 # ---------- 持つ位置 ----------
 def grip(side, d=.072, palm=.032): return ((1 if side == "L" else -1) * d, 0.0, -palm)
@@ -86,11 +87,12 @@ COL = dict(wood=(188, 140, 96), dark=(74, 66, 68), white=(240, 238, 234), metal=
 class Prop:
     """部品の寄せ集め。原点まわりに部品を置き、姿勢は at()(世界に置く)と grab()(手に持つ)で書く。"""
     def __init__(s, name, parts, loc=(0, 0, 0), rot=(0, 0, 0)):
-        s.name, s.parts = name, parts; s.keys = [(0.0, Vector(loc), Vector(rot))]; s.holds = []; s.vis = None; s.solid = True
+        s.name, s.parts = name, parts; s.keys = [(0.0, Vector(loc), Vector(rot))]; s.holds = []; s.grips = {}; s.vis = None; s.solid = True
     def at(s, t, loc, rot=(0, 0, 0)):
         s.keys = sorted([k for k in s.keys if abs(k[0] - t) > 1e-6] + [(t, Vector(loc), Vector(rot))], key=lambda k: k[0]); return s
-    def grab(s, t0, t1, side, off=None):
+    def grab(s, t0, t1, side, off=None, g=None):
         """t0〜t1 は手に追従(持った瞬間の向きのまま手と一緒に回る)。off は T ポーズの手の座標(x=指先方向(右手は-x)、-y=親指側、-z=手のひら側)"""
+        if g: s.grips[len(s.holds)] = g; off, side = g.pos, g.side        # 持ち方(daily_grip.py)があれば位置も向きも固定
         s.holds.append((t0, t1, side, Vector(off or grip(side)))); return s
     def show(s, t0, t1): s.vis = (t0, t1); return s
     def build(s, col):
@@ -256,7 +258,7 @@ def bake(a):
                 if t < t0 - 1e-6: continue
                 Hw, P = hands[min(k, int(round(t1 * FPS)))][side]
                 if hi not in held:
-                    k0 = int(round(t0 * FPS)); held[hi] = hands[k0][side][0].to_quaternion().inverted() @ q
+                    k0 = int(round(t0 * FPS)); held[hi] = p.grips[hi].R.to_quaternion() if hi in p.grips else hands[k0][side][0].to_quaternion().inverted() @ q
                 hq = Hw.to_quaternion() @ held[hi]; hl = P + Hw @ off
                 w = (1.0 if t0 <= 0 else sm((t - t0) / .12)) if t <= t1 else 1 - sm((t - t1) / .2)
                 loc = loc.lerp(hl, w); q = q.slerp(hq, w)
@@ -266,7 +268,7 @@ def bake(a):
             if p.vis:
                 hidden = not (p.vis[0] <= t <= p.vis[1])
                 for o in p.objs[1:]: o.hide_render = o.hide_viewport = hidden; o.keyframe_insert("hide_render", frame=k + 1); o.keyframe_insert("hide_viewport", frame=k + 1)
-    fpen = grasp(a, frames, hands)
+    GRIPS.clear(); fpen = grasp(a, frames, hands)
     # 検査: 足のIKの届かなさ、接地した足のすべり、靴の最下点
     solo = [o for o in sc.objects if o.type != "ARMATURE" and not o.hide_viewport and not o.name.startswith("P_")]
     for o in solo: o.hide_viewport = True
@@ -277,9 +279,10 @@ def bake(a):
     for o in solo: o.hide_viewport = False
     res = {"title": a.title, "frames": n, "seconds": a.dur, "hand_miss_mm": round(miss * 1000, 1), "hand_miss_at": worst, "foot_ik_miss_mm": round(ikm * 1000, 1),
            "pen_frames_before": stat["L"][0] + stat["R"][0], "pen_frames_after": stat["L"][1] + stat["R"][1],
-           "pushed_mm": round(max(stat["L"][2], stat["R"][2]) * 1000, 1), "wrist_clamped_deg": round(over_max, 1), "finger_pen_before": fpen[0], "finger_pen_after": fpen[1], "finger_worst": dict(sorted(WORST.items(), key=lambda x: -x[1][0])[:4]), "push_by": dict(sorted(WHY.items(), key=lambda x: -x[1])[:4])}
+           "pushed_mm": round(max(stat["L"][2], stat["R"][2]) * 1000, 1), "wrist_clamped_deg": round(over_max, 1), "finger_pen_before": fpen[0], "finger_pen_after": fpen[1], "finger_worst": dict(sorted(WORST.items(), key=lambda x: -x[1][0])[:4]), "grips": dict(GRIPS), "push_by": dict(sorted(WHY.items(), key=lambda x: -x[1])[:4])}
     rig.animation_data.action = None; hd.animation_data.action = None
     for kb in hd.key_blocks: kb.value = saved[kb.name]
     return act, face, res
 exec(open(os.path.join(HERE, "daily_hands.py"), encoding="utf-8").read())
 exec(open(os.path.join(HERE, "daily_grasp.py"), encoding="utf-8").read())
+exec(open(os.path.join(HERE, "daily_grip.py"), encoding="utf-8").read())
