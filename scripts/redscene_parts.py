@@ -77,6 +77,222 @@ def metal(name, c, rough=0.25):
     return m
 
 
+# ---------- 材質(手続き型テクスチャ。UV不要・物の座標で貼る) ----------
+def _n(nt, t, **kw):
+    n = nt.nodes.new(t)
+    for k, v in kw.items():
+        if k in n.inputs: n.inputs[k].default_value = v
+        else: setattr(n, k, v)
+    return n
+
+
+def _ramp(nt, fac, stops):
+    r = nt.nodes.new("ShaderNodeValToRGB"); el = r.color_ramp.elements
+    while len(el) < len(stops): el.new(0.5)
+    for e, (pos, col) in zip(el, stops):
+        e.position = pos; e.color = (*col, 1) if len(col) == 3 else col
+    nt.links.new(fac, r.inputs["Fac"])
+    return r
+
+
+def _mix(nt, a, b, fac, mode="MIX"):
+    m = nt.nodes.new("ShaderNodeMix"); m.data_type = "RGBA"; m.blend_type = mode
+    nt.links.new(fac, m.inputs["Factor"]) if not isinstance(fac, (int, float)) else None
+    if isinstance(fac, (int, float)): m.inputs["Factor"].default_value = fac
+    nt.links.new(a, m.inputs[6]); nt.links.new(b, m.inputs[7])
+    return m.outputs[2]
+
+
+def _coord(nt, scale=(1, 1, 1)):
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = _n(nt, "ShaderNodeMapping"); mp.inputs["Scale"].default_value = scale
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    return mp.outputs[0]
+
+
+def _bump(nt, b, h, strength, dist=0.001):
+    bp = _n(nt, "ShaderNodeBump", Strength=strength, Distance=dist)
+    nt.links.new(h, bp.inputs["Height"]); nt.links.new(bp.outputs["Normal"], b.inputs["Normal"])
+
+
+def _grime(nt, dist):
+    """くぼみの汚れ(AO)。0=奥まった所"""
+    ao = _n(nt, "ShaderNodeAmbientOcclusion"); ao.inputs["Distance"].default_value = dist; ao.samples = 8
+    return ao.outputs["AO"]
+
+
+def mat_wood(name="walnut", c1=(0.16, 0.075, 0.035), c2=(0.33, 0.17, 0.08), scale=1.0):
+    m, b = L.principled(name, c2, rough=0.35, coat=0.6, coat_rough=0.08); nt = m.node_tree
+    v = _coord(nt, (scale * 3, scale * 3, scale * 0.6))
+    wv = _n(nt, "ShaderNodeTexWave", Scale=4.0, Distortion=7.0, Detail=6.0); wv.wave_type = "RINGS"
+    nt.links.new(v, wv.inputs["Vector"])
+    nz = _n(nt, "ShaderNodeTexNoise", Scale=30.0, Detail=8.0); nt.links.new(v, nz.inputs["Vector"])
+    f = _mix(nt, wv.outputs["Color"], nz.outputs["Color"], 0.35)
+    col = _ramp(nt, f, [(0.25, c1), (0.75, c2)])
+    nt.links.new(col.outputs["Color"], b.inputs["Base Color"])
+    _bump(nt, b, wv.outputs["Fac"], 0.05)
+    return m
+
+
+def mat_gilt(name="gilt_wood"):
+    """金箔の木: 角は金が明るく、くぼみは下地の赤茶(ボール)と汚れが出る"""
+    m, b = L.principled(name, (0.83, 0.62, 0.28), rough=0.28, metal=1.0); nt = m.node_tree
+    v = _coord(nt)
+    nz = _n(nt, "ShaderNodeTexNoise", Scale=90.0, Detail=10.0, Roughness=0.7); nt.links.new(v, nz.inputs["Vector"])
+    gold = _ramp(nt, nz.outputs["Fac"], [(0.35, (0.62, 0.43, 0.17)), (0.7, (0.90, 0.70, 0.34))])
+    ao = _grime(nt, 0.015)
+    worn = _ramp(nt, ao, [(0.55, (1, 1, 1)), (0.85, (0, 0, 0))])  # 1=くぼみ(金がはげる)
+    wear = _mix(nt, worn.outputs["Color"], nz.outputs["Color"], 0.35, "MULTIPLY")
+    col = _mix(nt, gold.outputs["Color"], _ramp(nt, nz.outputs["Fac"], [(0.3, (0.18, 0.06, 0.03)), (0.8, (0.30, 0.12, 0.05))]).outputs["Color"], wear)
+    nt.links.new(col, b.inputs["Base Color"])
+    met = _ramp(nt, wear, [(0.2, (1, 1, 1)), (0.6, (0.1, 0.1, 0.1))]); nt.links.new(met.outputs["Color"], b.inputs["Metallic"])
+    rgh = _ramp(nt, wear, [(0.2, (0.25, 0.25, 0.25)), (0.6, (0.7, 0.7, 0.7))]); nt.links.new(rgh.outputs["Color"], b.inputs["Roughness"])
+    _bump(nt, b, nz.outputs["Fac"], 0.08)
+    return m
+
+
+def mat_brass(name="aged_brass"):
+    """古い真鍮: 磨かれた面は金色、くぼみは黒ずみ(緑青を少し)"""
+    m, b = L.principled(name, (0.78, 0.58, 0.28), rough=0.25, metal=1.0); nt = m.node_tree
+    v = _coord(nt)
+    nz = _n(nt, "ShaderNodeTexNoise", Scale=60.0, Detail=8.0); nt.links.new(v, nz.inputs["Vector"])
+    ao = _grime(nt, 0.02)
+    dirt = _ramp(nt, ao, [(0.5, (0.10, 0.08, 0.05)), (0.9, (0.78, 0.58, 0.28))])
+    green = _ramp(nt, nz.outputs["Fac"], [(0.62, (0, 0, 0)), (0.75, (1, 1, 1))])
+    col = _mix(nt, dirt.outputs["Color"], _n(nt, "ShaderNodeRGB").outputs[0], 0.0)
+    col = _mix(nt, dirt.outputs["Color"], green.outputs["Color"], 0.0)
+    nt.links.new(dirt.outputs["Color"], b.inputs["Base Color"])
+    rg = _ramp(nt, nz.outputs["Fac"], [(0.3, (0.18, 0.18, 0.18)), (0.8, (0.42, 0.42, 0.42))]); nt.links.new(rg.outputs["Color"], b.inputs["Roughness"])
+    _bump(nt, b, nz.outputs["Fac"], 0.04)
+    return m
+
+
+def mat_silver(name="silver"):
+    m, b = L.principled(name, (0.90, 0.90, 0.89), rough=0.12, metal=1.0); nt = m.node_tree
+    v = _coord(nt, (1, 1, 1))
+    sc = _n(nt, "ShaderNodeTexNoise", Scale=600.0, Detail=2.0); nt.links.new(v, sc.inputs["Vector"])  # 細かい拭き傷
+    rg = _ramp(nt, sc.outputs["Fac"], [(0.45, (0.08, 0.08, 0.08)), (0.65, (0.22, 0.22, 0.22))]); nt.links.new(rg.outputs["Color"], b.inputs["Roughness"])
+    ao = _grime(nt, 0.004)
+    col = _ramp(nt, ao, [(0.4, (0.35, 0.33, 0.30)), (0.9, (0.90, 0.90, 0.89))]); nt.links.new(col.outputs["Color"], b.inputs["Base Color"])
+    return m
+
+
+def mat_iron(name="wrought_iron"):
+    """黒塗りの錬鉄: つやの残る塗装+はげた所に赤錆"""
+    m, b = L.principled(name, (0.03, 0.03, 0.032), rough=0.45, coat=0.3); nt = m.node_tree
+    v = _coord(nt)
+    nz = _n(nt, "ShaderNodeTexNoise", Scale=14.0, Detail=12.0, Roughness=0.65); nt.links.new(v, nz.inputs["Vector"])
+    rust = _ramp(nt, nz.outputs["Fac"], [(0.60, (0, 0, 0)), (0.68, (1, 1, 1))])
+    ao = _grime(nt, 0.03); aor = _ramp(nt, ao, [(0.4, (1, 1, 1)), (0.8, (0, 0, 0))])
+    mask = _mix(nt, rust.outputs["Color"], aor.outputs["Color"], 1.0, "LIGHTEN")
+    rc = _ramp(nt, nz.outputs["Fac"], [(0.5, (0.18, 0.06, 0.02)), (0.8, (0.40, 0.17, 0.06))])
+    col = _mix(nt, _n(nt, "ShaderNodeRGB").outputs[0], rc.outputs["Color"], mask)
+    rgb = nt.nodes[-2] if False else None
+    nt.links.new(col, b.inputs["Base Color"])
+    rg = _ramp(nt, mask, [(0.2, (0.42, 0.42, 0.42)), (0.8, (0.92, 0.92, 0.92))]); nt.links.new(rg.outputs["Color"], b.inputs["Roughness"])
+    _bump(nt, b, nz.outputs["Fac"], 0.25)
+    return m
+
+
+def mat_porcelain(name="porcelain"):
+    """白磁+縁の金線(半径で決める)"""
+    m, b = L.principled(name, (0.93, 0.92, 0.89), rough=0.08, coat=1.0, coat_rough=0.02); nt = m.node_tree
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(tc.outputs["Object"], sep.inputs[0])
+    cmb = nt.nodes.new("ShaderNodeCombineXYZ"); nt.links.new(sep.outputs[0], cmb.inputs[0]); nt.links.new(sep.outputs[1], cmb.inputs[1])
+    ln = nt.nodes.new("ShaderNodeVectorMath"); ln.operation = "LENGTH"; nt.links.new(cmb.outputs[0], ln.inputs[0])
+    mr = _n(nt, "ShaderNodeMapRange"); mr.inputs["From Min"].default_value = 0.0; mr.inputs["From Max"].default_value = 0.14
+    nt.links.new(ln.outputs["Value"], mr.inputs["Value"])
+    band = _ramp(nt, mr.outputs["Result"], [(0.855, (0, 0, 0)), (0.86, (1, 1, 1)), (0.885, (1, 1, 1)), (0.89, (0, 0, 0))])
+    col = _mix(nt, _n(nt, "ShaderNodeRGB").outputs[0], _n(nt, "ShaderNodeRGB").outputs[0], band.outputs["Color"])
+    rgbs = [n for n in nt.nodes if n.type == "RGB"]
+    rgbs[0].outputs[0].default_value = (0.93, 0.92, 0.89, 1); rgbs[1].outputs[0].default_value = (0.85, 0.63, 0.25, 1)
+    nt.links.new(col, b.inputs["Base Color"]); nt.links.new(band.outputs["Color"], b.inputs["Metallic"])
+    return m
+
+
+def mat_concrete(name="facade"):
+    """外壁(コンクリート+汚れの筋)と窓(暗いガラス)。窓はレンガ模様で並べる(1階3.5m・窓の間隔1.8m)"""
+    m, b = L.principled(name, (0.45, 0.44, 0.42), rough=0.85); nt = m.node_tree
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(tc.outputs["Object"], sep.inputs[0])
+    add = nt.nodes.new("ShaderNodeMath"); add.operation = "ADD"
+    nt.links.new(sep.outputs[0], add.inputs[0]); nt.links.new(sep.outputs[1], add.inputs[1])
+    cmb = nt.nodes.new("ShaderNodeCombineXYZ"); nt.links.new(add.outputs[0], cmb.inputs[0]); nt.links.new(sep.outputs[2], cmb.inputs[1])
+    br = _n(nt, "ShaderNodeTexBrick", Scale=1.0); br.offset = 0.0
+    br.inputs["Brick Width"].default_value = 1.8; br.inputs["Row Height"].default_value = 3.5
+    br.inputs["Mortar Size"].default_value = 0.55; br.inputs["Mortar Smooth"].default_value = 0.0
+    nt.links.new(cmb.outputs[0], br.inputs["Vector"])
+    wall_m = br.outputs["Fac"]  # 1=壁(目地)、0=窓
+    nz = _n(nt, "ShaderNodeTexNoise", Scale=0.8, Detail=10.0); nt.links.new(tc.outputs["Object"], nz.inputs["Vector"])
+    streak = _n(nt, "ShaderNodeTexNoise", Scale=1.0, Detail=6.0); mp = _n(nt, "ShaderNodeMapping"); mp.inputs["Scale"].default_value = (3, 3, 0.08)
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"]); nt.links.new(mp.outputs[0], streak.inputs["Vector"])
+    wall = _ramp(nt, nz.outputs["Fac"], [(0.3, (0.34, 0.33, 0.31)), (0.7, (0.52, 0.51, 0.48))])
+    wall_c = _mix(nt, wall.outputs["Color"], _ramp(nt, streak.outputs["Fac"], [(0.4, (1, 1, 1)), (0.7, (0.6, 0.58, 0.55))]).outputs["Color"], 1.0, "MULTIPLY")
+    win = _ramp(nt, nz.outputs["Fac"], [(0.3, (0.02, 0.025, 0.03)), (0.7, (0.06, 0.07, 0.08))])
+    col = _mix(nt, win.outputs["Color"], wall_c, wall_m)
+    nt.links.new(col, b.inputs["Base Color"])
+    met = _ramp(nt, wall_m, [(0.0, (0.9, 0.9, 0.9)), (0.5, (0, 0, 0))]); nt.links.new(met.outputs["Color"], b.inputs["Metallic"])
+    rg = _ramp(nt, wall_m, [(0.0, (0.05, 0.05, 0.05)), (0.5, (0.85, 0.85, 0.85))]); nt.links.new(rg.outputs["Color"], b.inputs["Roughness"])
+    _bump(nt, b, wall_m, 0.6, dist=0.05)
+    return m
+
+
+def mat_linen(name="linen"):
+    """白い麻のテーブルクロス(織り目+しわのムラ)"""
+    m, b = L.principled(name, (0.86, 0.84, 0.79), rough=0.9); nt = m.node_tree
+    b.inputs["Sheen Weight"].default_value = 0.4
+    v = _coord(nt)
+    w1 = _n(nt, "ShaderNodeTexWave", Scale=900.0, Distortion=0.6); w1.bands_direction = "X"
+    w2 = _n(nt, "ShaderNodeTexWave", Scale=900.0, Distortion=0.6); w2.bands_direction = "Y"
+    nt.links.new(v, w1.inputs["Vector"]); nt.links.new(v, w2.inputs["Vector"])
+    weave = _mix(nt, w1.outputs["Color"], w2.outputs["Color"], 0.5)
+    nz = _n(nt, "ShaderNodeTexNoise", Scale=6.0, Detail=6.0); nt.links.new(v, nz.inputs["Vector"])
+    col = _ramp(nt, nz.outputs["Fac"], [(0.3, (0.80, 0.78, 0.73)), (0.7, (0.90, 0.89, 0.85))])
+    nt.links.new(col.outputs["Color"], b.inputs["Base Color"])
+    h = _mix(nt, weave, nz.outputs["Color"], 0.3)
+    _bump(nt, b, h, 0.15, dist=0.0005)
+    return m
+
+
+def mat_velvet(name="velvet", c1=(0.02, 0.07, 0.07), c2=(0.05, 0.16, 0.15)):
+    """ベルベット(深い青緑): 端でつやが立つ(sheen)+毛並みのムラ"""
+    m, b = L.principled(name, c2, rough=0.9); nt = m.node_tree
+    b.inputs["Sheen Weight"].default_value = 1.0; b.inputs["Sheen Roughness"].default_value = 0.35
+    b.inputs["Sheen Tint"].default_value = (0.6, 0.85, 0.8, 1)
+    v = _coord(nt)
+    nz = _n(nt, "ShaderNodeTexNoise", Scale=25.0, Detail=8.0); nt.links.new(v, nz.inputs["Vector"])
+    col = _ramp(nt, nz.outputs["Fac"], [(0.35, c1), (0.7, c2)]); nt.links.new(col.outputs["Color"], b.inputs["Base Color"])
+    fine = _n(nt, "ShaderNodeTexNoise", Scale=1500.0, Detail=2.0); nt.links.new(v, fine.inputs["Vector"])
+    _bump(nt, b, fine.outputs["Fac"], 0.2, dist=0.0003)
+    return m
+
+
+def mat_hedge(name="hedge"):
+    """刈り込んだ生け垣: 葉の粒(ボロノイ)+色のばらつき+強い凹凸"""
+    m, b = L.principled(name, (0.05, 0.15, 0.04), rough=0.7); nt = m.node_tree
+    b.inputs["Subsurface Weight"].default_value = 0.15
+    v = _coord(nt)
+    vo = _n(nt, "ShaderNodeTexVoronoi", Scale=45.0); nt.links.new(v, vo.inputs["Vector"])
+    nz = _n(nt, "ShaderNodeTexNoise", Scale=4.0, Detail=6.0); nt.links.new(v, nz.inputs["Vector"])
+    leaf = _ramp(nt, vo.outputs["Color"], [(0.0, (0.02, 0.07, 0.015)), (0.5, (0.05, 0.16, 0.04)), (1.0, (0.12, 0.26, 0.06))])
+    patch = _ramp(nt, nz.outputs["Fac"], [(0.35, (0.55, 0.6, 0.5)), (0.7, (1, 1, 1))])
+    ao = _grime(nt, 0.08); aor = _ramp(nt, ao, [(0.3, (0.25, 0.25, 0.25)), (0.9, (1, 1, 1))])
+    col = _mix(nt, _mix(nt, leaf.outputs["Color"], patch.outputs["Color"], 1.0, "MULTIPLY"), aor.outputs["Color"], 1.0, "MULTIPLY")
+    nt.links.new(col, b.inputs["Base Color"])
+    _bump(nt, b, vo.outputs["Distance"], 0.9, dist=0.01)
+    return m
+
+
+def mat_wax(name="wax"):
+    m, b = L.principled(name, (0.93, 0.89, 0.80), rough=0.4); nt = m.node_tree
+    b.inputs["Subsurface Weight"].default_value = 0.5; b.inputs["Subsurface Radius"].default_value = (0.004, 0.003, 0.002)
+    v = _coord(nt, (1, 1, 0.2))
+    nz = _n(nt, "ShaderNodeTexNoise", Scale=60.0, Detail=6.0); nt.links.new(v, nz.inputs["Vector"])  # 垂れの筋
+    _bump(nt, b, nz.outputs["Fac"], 0.1)
+    return m
+
+
 # ---------- 部品 ----------
 def glass():
     P = [(0.010, 0.001), (0.030, 0.0008), (0.038, 0.0006), (0.0400, 0.0022), (0.0385, 0.0042), (0.025, 0.0062),
@@ -92,19 +308,22 @@ def plate():
     P = [(0.075, 0.0030), (0.085, 0.0012), (0.090, 0.0002), (0.094, 0.0002), (0.0975, 0.0020), (0.110, 0.0050),
          (0.125, 0.0120), (0.133, 0.0190), (0.1355, 0.0220), (0.1348, 0.0235), (0.1320, 0.0232), (0.120, 0.0192),
          (0.100, 0.0112), (0.090, 0.0078), (0.070, 0.0070), (0.040, 0.0067), (0.020, 0.0066)]
-    pm, pb = L.principled("porcelain", (0.92, 0.91, 0.88), rough=0.12, coat=1.0, coat_rough=0.02)
-    L.add_bump(pm, pb, 200, 0.02)
+    pm = mat_porcelain()
     bm = bmesh.new(); lathe_obj(bm, P, segs=48)
     p = L.obj_from_bm("plate", bm, [pm])
-    silver = metal("silver", (0.85, 0.85, 0.84), 0.18)
+    silver = mat_silver()
 
-    # ナイフ(23cm): 柄+刃。+Y向き(奥)に置く
-    bm = bmesh.new()
-    L.sweep(bm, L.catmull([(-0.115, 0, 0.004), (-0.04, 0, 0.0055), (0.005, 0, 0.004)], 10),
-            L.rounded_rect(0.0095, 0.0055, 0.0022), up=(0, 0, 1), scale=lambda t: 0.85 + 0.25 * math.sin(PI * t))
-    L.sweep(bm, L.catmull([(-0.002, 0.0015, 0.0025), (0.06, 0.0025, 0.0022), (0.112, 0.000, 0.0018)], 14),
-            L.rounded_rect(0.019, 0.0020, 0.0008), up=(0, 0, 1), scale=lambda t: 1.0 - 0.75 * t ** 3)
-    knife = L.obj_from_bm("knife", bm, [silver])
+    # スプーン(20cm): 楕円の皿(回転体をX方向に1.5倍)+柄。+Y向き(奥)に置く
+    bm = bmesh.new(); n0 = len(bm.verts)
+    lathe_obj(bm, [(0.004, 0.0), (0.012, 0.0012), (0.018, 0.0045), (0.0212, 0.0090), (0.0215, 0.0102),
+                   (0.0205, 0.0106), (0.0195, 0.0096), (0.015, 0.0059), (0.008, 0.0033), (0.003, 0.0029)], segs=24)
+    bm.verts.ensure_lookup_table()
+    for v in bm.verts[n0:]:
+        v.co.x = v.co.x * 1.5 + 0.068
+    L.sweep(bm, L.catmull([(0.040, 0, 0.0085), (0.020, 0, 0.0095), (-0.04, 0, 0.0130), (-0.10, 0, 0.0105)], 16),
+            L.rounded_rect(0.0105, 0.0036, 0.0016), up=(0, 0, 1),
+            scale=lambda t: 0.75 - 0.25 * math.sin(PI * min(t / 0.4, 1)) + 0.55 * t)
+    knife = L.obj_from_bm("spoon", bm, [silver])
     # フォーク(20cm): 柄+首+4本の歯
     bm = bmesh.new()
     L.sweep(bm, L.catmull([(-0.10, 0, 0.0045), (-0.03, 0, 0.0065), (0.035, 0, 0.0040)], 12),
@@ -121,9 +340,7 @@ def plate():
 
 
 def candelabra():
-    iron = metal("dark_brass", (0.30, 0.22, 0.12), 0.32)
-    wax, wb = L.principled("wax", (0.90, 0.86, 0.76), rough=0.45)
-    wb.inputs["Subsurface Weight"].default_value = 0.3
+    iron = mat_brass(); wax = mat_wax()
     body = [(0.040, 0.004), (0.075, 0.0025), (0.085, 0.0005), (0.0905, 0.004), (0.088, 0.012), (0.070, 0.022),
             (0.045, 0.035), (0.025, 0.050), (0.018, 0.065), (0.020, 0.075), (0.028, 0.085), (0.020, 0.095),
             (0.014, 0.110), (0.012, 0.200), (0.020, 0.215), (0.012, 0.230), (0.011, 0.380), (0.024, 0.395),
@@ -162,7 +379,7 @@ def candelabra():
 
 
 def fence():
-    iron = metal("wrought_iron", (0.035, 0.035, 0.038), 0.55)
+    iron = mat_iron()
     W, H, gap = 1.83, 1.55, 0.12
     bm = bmesh.new()
     xs = [0.075 + gap * i for i in range(int((W - 0.15) / gap) + 1)]
@@ -185,8 +402,7 @@ def fence():
 
 
 def buildings():
-    conc, cb = L.principled("concrete", (0.32, 0.31, 0.30), rough=0.85)
-    L.add_noise(conc, cb, "Roughness", 3, 0.7, 0.95); L.add_bump(conc, cb, 8, 0.15)
+    conc = mat_concrete()
     specs = {  # 段(幅, 奥行, 高さ)を下から
         "building_A": [(20, 16, 60), (14, 12, 84), (5, 5, 90)],
         "building_B": [(14, 14, 38), (11, 11, 45), (3, 3, 52)],
@@ -211,14 +427,12 @@ def buildings():
 
 
 def table():
-    cloth, clb = L.principled("tablecloth", (0.55, 0.05, 0.05), rough=0.85)
-    clb.inputs["Sheen Weight"].default_value = 0.6
-    L.add_bump(cloth, clb, 400, 0.1)
+    cloth = mat_linen()
     bm = bmesh.new()
     L.sweep(bm, vpath(0, 0, 0.30, 0.76, 0.02), L.rounded_rect(3.0, 1.0, 0.03, 2), up=(0, 1, 0),
             scale=None)
     o = bevel(L.obj_from_bm("banquet_table", bm, [cloth], subsurf=0, smooth=False), 0.012)
-    wood, wb = L.principled("wood", (0.20, 0.10, 0.05), rough=0.5)
+    wood = mat_wood()
     bm = bmesh.new()
     for x in (-1.40, 1.40):
         for y in (-0.40, 0.40):
@@ -228,8 +442,7 @@ def table():
 
 
 def bush():
-    leaf, lb = L.principled("hedge", (0.05, 0.16, 0.04), rough=0.8)
-    L.add_bump(leaf, lb, 60, 0.6)
+    leaf = mat_hedge()
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=2.0)
     bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=7, use_grid_fill=True)
@@ -241,8 +454,88 @@ def bush():
     return [L.obj_from_bm("topiary_bush", bm, [leaf], subsurf=1)]
 
 
+def sweep_closed(bm, path, section, up):
+    """閉じた道に沿わせる(継ぎ目なしの輪)"""
+    up = Vector(up); rings = []; n = len(path)
+    for i, p in enumerate(path):
+        T = (path[(i + 1) % n] - path[i - 1]).normalized()
+        X = T.cross(up).normalized(); Y = X.cross(T).normalized()
+        rings.append([bm.verts.new(p + X * u + Y * v) for u, v in section])
+    m = len(section)
+    for i in range(n):
+        a, b = rings[i], rings[(i + 1) % n]
+        for k in range(m):
+            bm.faces.new((a[k], a[(k + 1) % m], b[(k + 1) % m], b[k]))
+
+
+def back_outline(n=32):
+    """背もたれの形(XZ面): 下が細く、肩が張り、頂部に冠のふくらみ。中心z=0.86"""
+    pts = []
+    for i in range(n):
+        a = 2 * PI * i / n
+        c, s = math.cos(a), math.sin(a)
+        x = 0.225 * math.copysign(abs(c) ** 0.6, c)
+        z = 0.30 * math.copysign(abs(s) ** 0.75, s)
+        if s < 0: x *= 0.86 + 0.14 * (1 + s)          # 下すぼまり
+        if s > 0: z += 0.05 * s ** 4 * (1 - abs(x) / 0.225) ** 0.5  # 冠
+        pts.append((x, 0.86 + z))
+    return pts
+
+
+def xform_new(bm, n0, mat, pivot=(0, 0, 0)):
+    bm.verts.ensure_lookup_table(); pv = Vector(pivot)
+    for v in bm.verts[n0:]:
+        v.co = mat @ (v.co - pv) + pv
+
+
+def chair():
+    """バロック調の背の高い食堂椅子。座面48cm・全高約1.2m・幅0.58m(リサーチ参照)。
+    金箔の木枠+ベルベット張り+くるみの脚(猫脚)"""
+    gilt = mat_gilt(); vel = mat_velvet(); wood = mat_wood()
+    tilt = Matrix.Rotation(math.radians(-9), 3, "X"); pivot = (0, 0.24, 0.48)
+    # 張り物: 座面クッション+背もたれ+ボタン
+    bm = bmesh.new()
+    L.sweep(bm, vpath(0, 0, 0.42, 0.50, 0.015), L.rounded_rect(0.54, 0.52, 0.07, 2), up=(0, 1, 0))
+    n0 = len(bm.verts)
+    ol = back_outline()
+    sec = [(x * 0.93, (z - 0.86) * 0.93 + 0.86) for x, z in ol]
+    L.sweep(bm, [Vector((0, y, 0)) for y in (0.215, 0.225, 0.245, 0.265, 0.275)], sec, up=(0, 0, 1))
+    for bx, bz in ((-0.09, 0.98), (0.09, 0.98), (0.0, 0.86), (-0.10, 0.74), (0.10, 0.74), (0.0, 1.06), (0.0, 0.66)):
+        k = len(bm.verts)
+        lathe_obj(bm, [(0.008, 0.0), (0.0085, 0.003), (0.006, 0.006), (0.002, 0.007)], segs=12)
+        xform_new(bm, k, Matrix.Rotation(PI / 2, 3, "X"))
+        shift_new(bm, k, (bx, 0.218, bz))
+    xform_new(bm, n0, tilt, pivot)
+    up = bevel(L.obj_from_bm("chair_upholstery", bm, [vel], subsurf=0, smooth=False), 0.02, 4)
+    # 金箔の木枠: 背もたれの縁+冠の彫り+座枠(幕板)
+    bm = bmesh.new(); n0 = len(bm.verts)
+    sweep_closed(bm, [Vector((x, 0.245, z)) for x, z in ol], L.rounded_rect(0.040, 0.075, 0.016), up=(0, 1, 0))
+    for sx in (-1, 1):  # 肩の渦巻き
+        k = len(bm.verts); torus(bm, 0.028, 0.008, at=(sx * 0.15, 0.245, 1.135));
+    k = len(bm.verts)  # 頂部の飾り(貝殻風の玉)
+    lathe_obj(bm, [(0.018, 0.0), (0.030, 0.015), (0.028, 0.035), (0.015, 0.050), (0.004, 0.056)], at=(0, 0.245, 1.19), segs=16)
+    xform_new(bm, n0, tilt, pivot)
+    sweep_closed(bm, [Vector((x * 0.31 / 0.225, y, 0.40)) for x, y in [(p[0], 0.27 * math.copysign(abs(math.sin(2 * PI * i / 32)) ** 0.6, math.sin(2 * PI * i / 32))) for i, p in enumerate(back_outline())]],
+                 L.rounded_rect(0.030, 0.075, 0.010), up=(0, 0, 1))
+    for sx in (-1, 1):  # 背の支柱(座枠から背もたれへ)
+        k = len(bm.verts)
+        L.sweep(bm, [Vector((sx * 0.20, 0.245, z)) for z in (0.38, 0.40, 0.50, 0.60, 0.64)], L.rounded_rect(0.035, 0.035, 0.012), up=(0, 1, 0))
+        xform_new(bm, k, tilt, pivot)
+    fr = L.obj_from_bm("chair_gilt_frame", bm, [gilt], subsurf=2)
+    # くるみの脚: 前=猫脚(カブリオール)、後ろ=後ろへ開く
+    bm = bmesh.new()
+    for sx in (-1, 1):
+        x = sx * 0.25
+        L.sweep(bm, L.catmull([(x, -0.22, 0.42), (x, -0.25, 0.33), (x * 1.04, -0.205, 0.17), (x * 1.06, -0.235, 0.04), (x * 1.07, -0.265, 0.0)], 20),
+                L.rounded_rect(0.050, 0.050, 0.018), up=(1, 0, 0), scale=lambda t: 1.15 - 0.6 * math.sin(PI * min(t, 0.85) / 0.85 / 2) + 0.2 * max(0, t - 0.85) / 0.15)
+        L.sweep(bm, L.catmull([(sx * 0.22, 0.22, 0.42), (sx * 0.225, 0.25, 0.22), (sx * 0.23, 0.30, 0.0)], 14),
+                L.rounded_rect(0.042, 0.042, 0.014), up=(1, 0, 0), scale=lambda t: 1.0 - 0.25 * t)
+    legs = L.obj_from_bm("chair_legs", bm, [wood], subsurf=2)
+    return [up, fr, legs]
+
+
 PARTS = {"glass": glass, "plate": plate, "candelabra": candelabra, "fence": fence,
-         "buildings": buildings, "table": table, "bush": bush}
+         "buildings": buildings, "table": table, "bush": bush, "chair": chair}
 
 
 # ---------- 実行 ----------
@@ -269,8 +562,10 @@ def main(part):
     reports = [L.topo_report(o) for o in objs if o.type == "MESH"]
     for r in reports: print("TOPO", json.dumps(r, ensure_ascii=False))
     L.save(objs, outdir, reports)
+    lo, hi = L.bounds(objs)
+    if max(hi - lo) > 10:  # ビル: v1で白飛びしたため露出を下げる
+        L.sc().view_settings.exposure = -2.5
     L.render_six(objs, outdir, samples, width, dist=5.0)
-    silhouette(objs, outdir, width)
     bad = [r for r in reports if r["FAIL"]]
     if bad:
         print("TOPO FAIL", [(r["name"], r["FAIL"]) for r in bad]); sys.exit(1)
