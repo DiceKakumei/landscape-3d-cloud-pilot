@@ -4,8 +4,8 @@ def H(side, v): return Vector(((1 if side == "L" else -1) * v[0], -v[1], -v[2]))
 
 class Grip:
     """pos: 物の原点。axes: 物の軸 x/y/z のうち2つが手のどちらを向くか。tips: {指: 指先を置く点}。loose: {指: 点を持たない指の握り量}"""
-    def __init__(s, name, side, pos, axes, tips, loose=None, w=None):
-        s.name, s.side, s.tips, s.loose, s.w = name, side, tips, loose or {}, w or {}; s.pos = H(side, pos); s.sol = None
+    def __init__(s, name, side, pos, axes, tips, loose=None, w=None, video=None):
+        s.name, s.side, s.tips, s.loose, s.w, s.video = name, side, tips, loose or {}, w or {}, video; s.pos = H(side, pos); s.sol = None
         v = {k: H(side, x).normalized() for k, x in axes.items()}
         a, b = sorted(v); v[b] = (v[b] - v[a] * v[a].dot(v[b])).normalized()
         for k, i, j in (("x", "y", "z"), ("y", "z", "x"), ("z", "x", "y")):
@@ -24,7 +24,9 @@ class Grip:
             p = Prop("_g", parts); objs = [(shapes(p), (Matrix.Translation(s.pos) @ s.R.to_4x4()).inverted())]
             s.sol, s.err = {}, {}; rnd = random.Random(s.name)
             angles = {}
-            for m in ("middle", "index", "ring", "pinky", "thumb"):
+            for m, v in (s.video or {}).items():                      # 実写動画から取った関節角(案A)をそのまま使う。探索しない
+                for n, R in _fk(m, s.side, v)[0]: L = L3[n]; s.sol[n] = (L.inverted() @ R @ L).to_quaternion()
+            for m in (() if s.video else ("middle", "index", "ring", "pinky", "thumb")):
                 tip = H(s.side, s.tips[m]) if m in s.tips else None
                 if tip is None: continue
                 best = _search(m, s.side, tip, objs, rnd, s.w.get(m, .25), angles.get(LEAD.get(m))); angles[m] = best[1]
@@ -59,7 +61,7 @@ def _fk(m, side, v):
         d = B[f"{m}3.L"].tail_local - HEAD[f"{m}1.L"]; d.z = 0; ax = Vector((0, 0, 1)).cross(d)
         dm = B["middle3.L"].tail_local - HEAD["middle1.L"]
         close = math.degrees(math.atan2(dm.y, dm.x) - math.atan2(d.y, d.x)) * ADDUCT     # 物を持つ指は中指へ寄る(指どうしが隣り合う)
-        rots = [rot(close, Vector((0, 0, 1))) @ rot(v[0], ax) @ rot(v[1], Vector((0, 0, 1))), rot(v[2], ax), rot(v[2] * .65, ax)]
+        rots = [rot(close, Vector((0, 0, 1))) @ rot(v[0], ax) @ rot(v[1], Vector((0, 0, 1))), rot(v[2], ax), rot(v[3] if len(v) > 3 else v[2] * .65, ax)]
     rots = [mir(R) for R in rots]
     P = HEAD[names[0]] - HEAD["hand." + side]; R = Matrix.Identity(3); pts = []
     for j, n in enumerate(names):
