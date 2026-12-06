@@ -186,7 +186,8 @@ def mat_iron(name="wrought_iron"):
     ao = _grime(nt, 0.03); aor = _ramp(nt, ao, [(0.4, (1, 1, 1)), (0.8, (0, 0, 0))])
     mask = _mix(nt, rust.outputs["Color"], aor.outputs["Color"], 1.0, "LIGHTEN")
     rc = _ramp(nt, nz.outputs["Fac"], [(0.5, (0.18, 0.06, 0.02)), (0.8, (0.40, 0.17, 0.06))])
-    col = _mix(nt, _n(nt, "ShaderNodeRGB").outputs[0], rc.outputs["Color"], mask)
+    paint = _n(nt, "ShaderNodeRGB"); paint.outputs[0].default_value = (0.025, 0.025, 0.028, 1)
+    col = _mix(nt, paint.outputs[0], rc.outputs["Color"], mask)
     rgb = nt.nodes[-2] if False else None
     nt.links.new(col, b.inputs["Base Color"])
     rg = _ramp(nt, mask, [(0.2, (0.42, 0.42, 0.42)), (0.8, (0.92, 0.92, 0.92))]); nt.links.new(rg.outputs["Color"], b.inputs["Roughness"])
@@ -468,18 +469,35 @@ def sweep_closed(bm, path, section, up):
             bm.faces.new((a[k], a[(k + 1) % m], b[(k + 1) % m], b[k]))
 
 
-def back_outline(n=32):
-    """背もたれの形(XZ面): 下が細く、肩が張り、頂部に冠のふくらみ。中心z=0.86"""
+def back_outline(n=32, C=0.89):
+    """背もたれの形(XZ面): 下が細く、肩が張り、頂部に冠のふくらみ。中心z=C"""
     pts = []
     for i in range(n):
         a = 2 * PI * i / n
         c, s = math.cos(a), math.sin(a)
         x = 0.225 * math.copysign(abs(c) ** 0.6, c)
-        z = 0.30 * math.copysign(abs(s) ** 0.75, s)
+        z = 0.31 * math.copysign(abs(s) ** 0.75, s)
         if s < 0: x *= 0.86 + 0.14 * (1 + s)          # 下すぼまり
         if s > 0: z += 0.05 * s ** 4 * (1 - abs(x) / 0.225) ** 0.5  # 冠
-        pts.append((x, 0.86 + z))
+        pts.append((x, C + z))
     return pts
+
+
+def scroll(bm, cx, cz, y, r0, turns, sx, w, start=0.0):
+    """渦巻き(C/Sスクロール)。XZ面、y固定。sx=巻く向き"""
+    N = int(18 * turns) + 4; T = 2 * PI * turns
+    pts = []
+    for i in range(N):
+        t = i / (N - 1); a = start + t * T
+        r = r0 * (1 - 0.72 * t)
+        pts.append(Vector((cx + sx * r * math.cos(a), y, cz + r * math.sin(a))))
+    L.sweep(bm, pts, L.rounded_rect(w, w * 1.3, w * 0.45), up=(0, 1, 0), scale=lambda t: 1.0 - 0.5 * t)
+
+
+def leaf(bm, pts, w, y_up=(0, 1, 0)):
+    """アカンサスの葉: 平たい断面を、根元で太く先で細く巻き込む"""
+    L.sweep(bm, L.catmull(pts, 16), L.rounded_rect(w, w * 0.28, w * 0.12), up=y_up,
+            scale=lambda t: 0.35 + 0.9 * math.sin(PI * min(t * 1.3, 1)) * (1 - 0.6 * t))
 
 
 def xform_new(bm, n0, mat, pivot=(0, 0, 0)):
@@ -489,50 +507,98 @@ def xform_new(bm, n0, mat, pivot=(0, 0, 0)):
 
 
 def chair():
-    """バロック調の背の高い食堂椅子。座面48cm・全高約1.2m・幅0.58m(リサーチ参照)。
-    金箔の木枠+ベルベット張り+くるみの脚(猫脚)"""
-    gilt = mat_gilt(); vel = mat_velvet(); wood = mat_wood()
+    """バロック調の背の高い食堂椅子。座面50cm・全高約1.3m(冠の飾りまで)・幅0.58m(リサーチ参照)。
+    金箔の木枠(玉縁・冠の貝殻とスクロール・肩のアカンサス・ロゼット)+ベルベット張り(ボタン留め)+くるみの猫脚"""
+    gilt = mat_gilt(); vel = mat_velvet(c1=(0.004, 0.016, 0.016), c2=(0.012, 0.045, 0.043))
+    wood = mat_wood(c1=(0.045, 0.020, 0.009), c2=(0.11, 0.055, 0.024))
+    C = 0.89; YB = 0.245
     tilt = Matrix.Rotation(math.radians(-9), 3, "X"); pivot = (0, 0.24, 0.48)
-    # 張り物: 座面クッション+背もたれ+ボタン
+    ol = back_outline(C=C)
+    top = max(z for _, z in ol)
+    # ---- 張り物: 座面クッション(ふくらみ)+背もたれ+ボタン ----
     bm = bmesh.new()
-    L.sweep(bm, vpath(0, 0, 0.42, 0.50, 0.015), L.rounded_rect(0.54, 0.52, 0.07, 2), up=(0, 1, 0))
+    L.sweep(bm, [Vector((0, 0, z)) for z in (0.42, 0.435, 0.47, 0.495, 0.505)], L.rounded_rect(0.54, 0.52, 0.07, 2), up=(0, 1, 0),
+            scale=lambda t: 1.0 + 0.02 * math.sin(PI * t))
     n0 = len(bm.verts)
-    ol = back_outline()
-    sec = [(x * 0.93, (z - 0.86) * 0.93 + 0.86) for x, z in ol]
-    L.sweep(bm, [Vector((0, y, 0)) for y in (0.215, 0.225, 0.245, 0.265, 0.275)], sec, up=(0, 0, 1))
-    for bx, bz in ((-0.09, 0.98), (0.09, 0.98), (0.0, 0.86), (-0.10, 0.74), (0.10, 0.74), (0.0, 1.06), (0.0, 0.66)):
+    sec = [(x * 0.93, (z - C) * 0.93 + C) for x, z in ol]
+    L.sweep(bm, [Vector((0, y, 0)) for y in (0.212, 0.222, 0.245, 0.265, 0.275)], sec, up=(0, 0, 1))
+    for bx, bz in ((-0.09, C + 0.13), (0.09, C + 0.13), (0.0, C + 0.02), (-0.10, C - 0.10), (0.10, C - 0.10),
+                   (0.0, C + 0.22), (0.0, C - 0.20), (-0.13, C + 0.02), (0.13, C + 0.02)):
         k = len(bm.verts)
         lathe_obj(bm, [(0.008, 0.0), (0.0085, 0.003), (0.006, 0.006), (0.002, 0.007)], segs=12)
         xform_new(bm, k, Matrix.Rotation(PI / 2, 3, "X"))
-        shift_new(bm, k, (bx, 0.218, bz))
+        shift_new(bm, k, (bx, 0.215, bz))
     xform_new(bm, n0, tilt, pivot)
     up = bevel(L.obj_from_bm("chair_upholstery", bm, [vel], subsurf=0, smooth=False), 0.02, 4)
-    # 金箔の木枠: 背もたれの縁+冠の彫り+座枠(幕板)
+
+    # ---- 金箔の木枠と彫刻 ----
     bm = bmesh.new(); n0 = len(bm.verts)
-    sweep_closed(bm, [Vector((x, 0.245, z)) for x, z in ol], L.rounded_rect(0.040, 0.075, 0.016), up=(0, 1, 0))
-    for sx in (-1, 1):  # 肩の渦巻き
-        k = len(bm.verts); torus(bm, 0.028, 0.008, at=(sx * 0.15, 0.245, 1.135));
-    k = len(bm.verts)  # 頂部の飾り(貝殻風の玉)
-    lathe_obj(bm, [(0.018, 0.0), (0.030, 0.015), (0.028, 0.035), (0.015, 0.050), (0.004, 0.056)], at=(0, 0.245, 1.19), segs=16)
+    sweep_closed(bm, [Vector((x, YB, z)) for x, z in ol], L.rounded_rect(0.040, 0.075, 0.016), up=(0, 1, 0))
+    # 玉縁(縁の外側に並ぶ小さな玉)
+    for x, z in back_outline(n=56, C=C):
+        d = Vector((x, 0, z - C)); d = d / max(d.length, 1e-6)
+        lathe_obj(bm, [(0.0035, -0.0055), (0.0065, -0.003), (0.0065, 0.003), (0.0035, 0.0055)], segs=8,
+                  at=(x + d.x * 0.024, YB - 0.012, z + d.z * 0.024))
+    # 冠: 中央の貝殻(放射状のひだ)+左右のCスクロール+頂部の玉
+    sc0 = top + 0.005
+    lathe_obj(bm, [(0.018, -0.01), (0.026, 0.0), (0.024, 0.012), (0.012, 0.020), (0.003, 0.022)], at=(0, YB, sc0), segs=16)
+    for k in range(9):
+        ang = math.radians(20 + 140 * k / 8)
+        d = Vector((math.cos(ang), 0, math.sin(ang)))
+        rib = [Vector((0, YB - 0.004, sc0)) + d * 0.015, Vector((0, YB - 0.010, sc0)) + d * 0.050, Vector((0, YB - 0.006, sc0)) + d * 0.082]
+        L.sweep(bm, L.catmull(rib, 10), L.rounded_rect(0.011, 0.010, 0.0045), up=(0, 1, 0), scale=lambda t: 0.6 + 0.6 * t)
+    for sx in (-1, 1):
+        scroll(bm, sx * 0.095, sc0 + 0.010, YB, 0.040, 1.25, sx, 0.012, start=PI)       # 冠の左右の大きな渦
+        scroll(bm, sx * 0.170, top - 0.040, YB, 0.028, 1.1, sx, 0.010, start=PI / 2)    # 肩の渦
+        leaf(bm, [(sx * 0.18, YB - 0.01, top - 0.09), (sx * 0.23, YB - 0.03, top - 0.05), (sx * 0.25, YB - 0.04, top - 0.10),
+                  (sx * 0.235, YB - 0.035, top - 0.13)], 0.04)                          # 肩のアカンサス
+        leaf(bm, [(sx * 0.03, YB - 0.01, sc0 + 0.06), (sx * 0.07, YB - 0.02, sc0 + 0.085), (sx * 0.10, YB - 0.02, sc0 + 0.07)], 0.03)
+        # 背の下の角のロゼット
+        torus(bm, 0.020, 0.006, at=(sx * 0.17, YB - 0.018, C - 0.26))
+        k2 = len(bm.verts)
+        lathe_obj(bm, [(0.014, 0.0), (0.013, 0.006), (0.006, 0.011), (0.002, 0.012)], segs=12)
+        xform_new(bm, k2, Matrix.Rotation(PI / 2, 3, "X")); shift_new(bm, k2, (sx * 0.17, YB - 0.02, C - 0.26))
+    lathe_obj(bm, [(0.010, 0.0), (0.016, 0.012), (0.014, 0.026), (0.006, 0.034), (0.002, 0.036)], at=(0, YB, sc0 + 0.075), segs=16)
     xform_new(bm, n0, tilt, pivot)
-    sweep_closed(bm, [Vector((x * 0.31 / 0.225, y, 0.40)) for x, y in [(p[0], 0.27 * math.copysign(abs(math.sin(2 * PI * i / 32)) ** 0.6, math.sin(2 * PI * i / 32))) for i, p in enumerate(back_outline())]],
-                 L.rounded_rect(0.030, 0.075, 0.010), up=(0, 0, 1))
-    for sx in (-1, 1):  # 背の支柱(座枠から背もたれへ)
+    # 座枠(幕板)+前の中央の貝殻+幕板の玉縁
+    rim = [(p[0] * 0.31 / 0.225, 0.27 * math.copysign(abs(math.sin(2 * PI * i / 32)) ** 0.6, math.sin(2 * PI * i / 32)))
+           for i, p in enumerate(back_outline())]
+    sweep_closed(bm, [Vector((x, y, 0.40)) for x, y in rim], L.rounded_rect(0.030, 0.075, 0.010), up=(0, 0, 1))
+    k = len(bm.verts)
+    lathe_obj(bm, [(0.020, 0.0), (0.028, 0.008), (0.024, 0.016), (0.010, 0.022), (0.003, 0.024)], segs=16)
+    xform_new(bm, k, Matrix.Rotation(PI / 2, 3, "X")); shift_new(bm, k, (0, -0.282, 0.395))
+    for j in range(7):
+        ang = math.radians(-160 + 140 * j / 6)
+        d = Vector((math.cos(ang), 0, math.sin(ang)))
+        rib = [Vector((0, -0.29, 0.395)) + d * 0.012, Vector((0, -0.296, 0.395)) + d * 0.040, Vector((0, -0.292, 0.395)) + d * 0.060]
+        L.sweep(bm, L.catmull(rib, 8), L.rounded_rect(0.009, 0.008, 0.0035), up=(0, 1, 0), scale=lambda t: 0.6 + 0.5 * t)
+    for sx in (-1, 1):
+        scroll(bm, sx * 0.10, 0.385, -0.288, 0.022, 1.1, -sx, 0.008, start=0.0)       # 幕板のスクロール
+        for i in range(6):
+            lathe_obj(bm, [(0.003, -0.004), (0.0055, -0.002), (0.0055, 0.002), (0.003, 0.004)], segs=8,
+                      at=(sx * (0.15 + 0.022 * i), -0.285, 0.372))
+    for sx in (-1, 1):  # 背の支柱(座枠から背もたれへ)+支柱の頭の玉
         k = len(bm.verts)
-        L.sweep(bm, [Vector((sx * 0.20, 0.245, z)) for z in (0.38, 0.40, 0.50, 0.60, 0.64)], L.rounded_rect(0.035, 0.035, 0.012), up=(0, 1, 0))
+        L.sweep(bm, [Vector((sx * 0.20, YB, z)) for z in (0.38, 0.40, 0.52, 0.62, 0.66)], L.rounded_rect(0.035, 0.035, 0.012), up=(0, 1, 0))
+        lathe_obj(bm, [(0.018, 0.0), (0.024, 0.010), (0.020, 0.022), (0.010, 0.028), (0.003, 0.030)], at=(sx * 0.20, YB, 0.40), segs=12)
         xform_new(bm, k, tilt, pivot)
+        # 前脚の膝の葉(金箔)
+        leaf(bm, [(sx * 0.25, -0.252, 0.40), (sx * 0.252, -0.278, 0.35), (sx * 0.255, -0.262, 0.29), (sx * 0.256, -0.250, 0.27)], 0.034,
+             y_up=(1, 0, 0))
     fr = L.obj_from_bm("chair_gilt_frame", bm, [gilt], subsurf=2)
-    # くるみの脚: 前=猫脚(カブリオール)、後ろ=後ろへ開く
+
+    # ---- くるみの脚: 前=猫脚(カブリオール)+巻いたつま先、後ろ=後ろへ開く ----
     bm = bmesh.new()
     for sx in (-1, 1):
         x = sx * 0.25
         L.sweep(bm, L.catmull([(x, -0.22, 0.42), (x, -0.25, 0.33), (x * 1.04, -0.205, 0.17), (x * 1.06, -0.235, 0.04), (x * 1.07, -0.265, 0.0)], 20),
                 L.rounded_rect(0.050, 0.050, 0.018), up=(1, 0, 0), scale=lambda t: 1.15 - 0.6 * math.sin(PI * min(t, 0.85) / 0.85 / 2) + 0.2 * max(0, t - 0.85) / 0.15)
+        scroll(bm, x * 1.07, 0.018, -0.272, 0.016, 1.0, 1, 0.012, start=-PI / 2)
+        bm2 = None
         L.sweep(bm, L.catmull([(sx * 0.22, 0.22, 0.42), (sx * 0.225, 0.25, 0.22), (sx * 0.23, 0.30, 0.0)], 14),
                 L.rounded_rect(0.042, 0.042, 0.014), up=(1, 0, 0), scale=lambda t: 1.0 - 0.25 * t)
     legs = L.obj_from_bm("chair_legs", bm, [wood], subsurf=2)
     return [up, fr, legs]
-
 
 PARTS = {"glass": glass, "plate": plate, "candelabra": candelabra, "fence": fence,
          "buildings": buildings, "table": table, "bush": bush, "chair": chair}
