@@ -4,8 +4,8 @@ def H(side, v): return Vector(((1 if side == "L" else -1) * v[0], -v[1], -v[2]))
 
 class Grip:
     """pos: 物の原点。axes: 物の軸 x/y/z のうち2つが手のどちらを向くか。tips: {指: 指先を置く点}。loose: {指: 点を持たない指の握り量}"""
-    def __init__(s, name, side, pos, axes, tips, loose=None, w=None, phys=()):
-        s.name, s.side, s.tips, s.loose, s.w, s.phys = name, side, tips, loose or {}, w or {}, phys; s.pos = H(side, pos); s.sol = None
+    def __init__(s, name, side, pos, axes, tips, loose=None, w=None, phys=(), pose=None):
+        s.name, s.side, s.tips, s.loose, s.w, s.phys, s.pose = name, side, tips, loose or {}, w or {}, phys, pose or {}; s.pos = H(side, pos); s.sol = None     # pose: 探索せず角度(度)を直接指定 {指: [付け根の曲げ, 横振り, 第2関節]} 親指は5つ。phys: 目標点なしで物に当たるまで閉じる指
         v = {k: H(side, x).normalized() for k, x in axes.items()}
         a, b = sorted(v); v[b] = (v[b] - v[a] * v[a].dot(v[b])).normalized()
         for k, i, j in (("x", "y", "z"), ("y", "z", "x"), ("z", "x", "y")):
@@ -26,7 +26,8 @@ class Grip:
             angles = {}
             for m in ("middle", "index", "ring", "pinky", "thumb"):
                 tip = H(s.side, s.tips[m]) if m in s.tips else None
-                if m in s.phys: best = (0, _close(m, s.side, objs)); tip = None
+                if m in s.pose: best = (0.0, list(s.pose[m])); tip = None
+                elif m in s.phys: best = (0, _close(m, s.side, objs)); tip = None
                 elif tip is None: continue
                 else: best = _search(m, s.side, tip, objs, rnd, s.w.get(m, .25), angles.get(LEAD.get(m)))
                 angles[m] = best[1]

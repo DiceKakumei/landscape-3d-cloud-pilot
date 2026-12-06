@@ -54,8 +54,8 @@ def rolled(G, x, f_want):
     return max((Matrix.Rotation(math.radians(d), 3, x) @ base for d in range(0, 360, 5)), key=lambda M: (M @ G.R.inverted() @ rf).dot(Vector(f_want).normalized()))
 def deg(M): return tuple(math.degrees(v) for v in M.to_euler("XYZ"))
 # コップ: 親指と人差し指・中指・薬指の4本で持ち、小指は立てない。指先はやや斜め下
-CUP = Grip("cup", "R", (.054, .0046, .043), {"x": (.978, .21, 0), "z": (-.21, .978, 0)},          # 案C: 4本の指は目標点なしで、物に当たるまで閉じる
-           {"thumb": (.025, .045, .046)}, phys=("index", "middle", "ring", "pinky"))
+CUP = Grip("cup", "R", (.054, .0046, .043), {"x": (.978, .21, 0), "z": (-.21, .978, 0)},          # 4本の指は手で決めた角度(案B)、親指は探索
+           {"thumb": (.025, .045, .046)}, pose={"index": (20, 0, 74), "middle": (24, 0, 74), "ring": (17, -4, 68), "pinky": (16, -8, 44)})
 CUP_PARTS = [("tube", (.062, .062, .095), (0, 0, 0), "white")]
 def cup_at_mouth(tilt, up=0.0):                           # 縁が口に当たる位置。tilt=顔の方へ傾ける角度
     R = RX(-tilt) @ RZ(-45); rim = Vector((-.004, -.114, 1.488 + up))
