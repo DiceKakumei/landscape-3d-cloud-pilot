@@ -4,8 +4,8 @@ def H(side, v): return Vector(((1 if side == "L" else -1) * v[0], -v[1], -v[2]))
 
 class Grip:
     """pos: 物の原点。axes: 物の軸 x/y/z のうち2つが手のどちらを向くか。tips: {指: 指先を置く点}。loose: {指: 点を持たない指の握り量}"""
-    def __init__(s, name, side, pos, axes, tips, loose=None, w=None):
-        s.name, s.side, s.tips, s.loose, s.w = name, side, tips, loose or {}, w or {}; s.pos = H(side, pos); s.sol = None
+    def __init__(s, name, side, pos, axes, tips, loose=None, w=None, phys=()):
+        s.name, s.side, s.tips, s.loose, s.w, s.phys = name, side, tips, loose or {}, w or {}, phys; s.pos = H(side, pos); s.sol = None
         v = {k: H(side, x).normalized() for k, x in axes.items()}
         a, b = sorted(v); v[b] = (v[b] - v[a] * v[a].dot(v[b])).normalized()
         for k, i, j in (("x", "y", "z"), ("y", "z", "x"), ("z", "x", "y")):
@@ -26,8 +26,10 @@ class Grip:
             angles = {}
             for m in ("middle", "index", "ring", "pinky", "thumb"):
                 tip = H(s.side, s.tips[m]) if m in s.tips else None
-                if tip is None: continue
-                best = _search(m, s.side, tip, objs, rnd, s.w.get(m, .25), angles.get(LEAD.get(m))); angles[m] = best[1]
+                if m in s.phys: best = (0, _close(m, s.side, objs)); tip = None
+                elif tip is None: continue
+                else: best = _search(m, s.side, tip, objs, rnd, s.w.get(m, .25), angles.get(LEAD.get(m)))
+                angles[m] = best[1]
                 rots, pts = _fk(m, s.side, best[1])
                 sh, Mi = objs[0]; s.err[m] = (round(max(0.0, -depth(sh, Mi @ pts[-1], FR)) * 1000, 1), round(max(0.0, touch(objs, pts)) * 1000, 1))
                 for n, R in rots:
@@ -59,7 +61,7 @@ def _fk(m, side, v):
         d = B[f"{m}3.L"].tail_local - HEAD[f"{m}1.L"]; d.z = 0; ax = Vector((0, 0, 1)).cross(d)
         dm = B["middle3.L"].tail_local - HEAD["middle1.L"]
         close = math.degrees(math.atan2(dm.y, dm.x) - math.atan2(d.y, d.x)) * ADDUCT     # 物を持つ指は中指へ寄る(指どうしが隣り合う)
-        rots = [rot(close, Vector((0, 0, 1))) @ rot(v[0], ax) @ rot(v[1], Vector((0, 0, 1))), rot(v[2], ax), rot(v[2] * .65, ax)]
+        rots = [rot(close, Vector((0, 0, 1))) @ rot(v[0], ax) @ rot(v[1], Vector((0, 0, 1))), rot(v[2], ax), rot(v[3] if len(v) > 3 else v[2] * .65, ax)]
     rots = [mir(R) for R in rots]
     P = HEAD[names[0]] - HEAD["hand." + side]; R = Matrix.Identity(3); pts = []
     for j, n in enumerate(names):
@@ -67,6 +69,17 @@ def _fk(m, side, v):
         P2 = P + R @ end
         pts += [P.lerp(P2, u) for u in ((.5, 1.0) if j == 0 else (.25, .5, .75, 1.0))]; P = P2
     return list(zip(names, rots)), pts
+def _close(m, side, objs, rates=(.25, .3, .2), lim=(90, 105, 70)):
+    """案C: 腱で引くように MCP・PIP・DIP を同時に曲げ、節が物に当たったら、その関節と根元側を止める。指先の目標点は要らない。戻り値は _fk 用の角度 [MCP, 横振り, PIP, DIP]"""
+    v = [0.0, 0.0, 0.0]; frozen = [False] * 3; cut = (0, 2, 6, 10)
+    for _ in range(600):
+        pts = _fk(m, side, [v[0], 0.0, v[1], v[2]])[1]
+        for j in range(3):
+            if any(depth(sh, Mi @ p, FR) > .0015 for sh, Mi in objs for p in pts[cut[j]:cut[j + 1]]): frozen[:j + 1] = [True] * (j + 1)
+        free = [j for j in range(3) if not frozen[j] and v[j] < lim[j]]
+        if not free: break
+        for j in free: v[j] = min(lim[j], v[j] + rates[j])
+    return [v[0], 0.0, v[1], v[2]]
 def _search(m, side, tip, objs, rnd, wt, lead=None):      # 指先は必ず物の表面へ。tip はどの面かの目安
     lim = LIM_T if m == "thumb" else LIM
     def cost(v):
