@@ -172,8 +172,6 @@ def mat_silver(name="silver"):
     v = _coord(nt, (1, 1, 1))
     sc = _n(nt, "ShaderNodeTexNoise", Scale=600.0, Detail=2.0); nt.links.new(v, sc.inputs["Vector"])  # 細かい拭き傷
     rg = _ramp(nt, sc.outputs["Fac"], [(0.45, (0.08, 0.08, 0.08)), (0.65, (0.22, 0.22, 0.22))]); nt.links.new(rg.outputs["Color"], b.inputs["Roughness"])
-    ao = _grime(nt, 0.004)
-    col = _ramp(nt, ao, [(0.4, (0.35, 0.33, 0.30)), (0.9, (0.90, 0.90, 0.89))]); nt.links.new(col.outputs["Color"], b.inputs["Base Color"])
     return m
 
 
@@ -428,19 +426,11 @@ def buildings():
 
 
 def table():
+    """宴会テーブルの天板だけ(脚は見えない想定)。3.0×1.0m・厚さ4cm・上面76cm、白い麻のクロスを掛けた状態"""
     cloth = mat_linen()
     bm = bmesh.new()
-    L.sweep(bm, vpath(0, 0, 0.30, 0.76, 0.02), L.rounded_rect(3.0, 1.0, 0.03, 2), up=(0, 1, 0),
-            scale=None)
-    o = bevel(L.obj_from_bm("banquet_table", bm, [cloth], subsurf=0, smooth=False), 0.012)
-    wood = mat_wood()
-    bm = bmesh.new()
-    for x in (-1.40, 1.40):
-        for y in (-0.40, 0.40):
-            L.sweep(bm, vpath(x, y, 0.0, 0.32, 0.01), L.rounded_rect(0.06, 0.06, 0.008), up=(0, 1, 0))
-    legs = bevel(L.obj_from_bm("table_legs", bm, [wood], subsurf=0, smooth=False), 0.004)
-    return [o, legs]
-
+    L.sweep(bm, vpath(0, 0, 0.72, 0.76, 0.006), L.rounded_rect(3.0, 1.0, 0.03, 2), up=(0, 1, 0))
+    return [bevel(L.obj_from_bm("table_top", bm, [cloth], subsurf=0, smooth=False), 0.01)]
 
 def bush():
     leaf = mat_hedge()
@@ -604,6 +594,24 @@ PARTS = {"glass": glass, "plate": plate, "candelabra": candelabra, "fence": fenc
          "buildings": buildings, "table": table, "bush": bush, "chair": chair}
 
 
+def all_parts():
+    out = []; x = 0.0
+    for k in ("glass", "plate", "candelabra", "fence", "table", "chair", "bush"):
+        objs = PARTS[k]()
+        col = bpy.data.collections.new(k); L.sc().collection.children.link(col)
+        for o in objs:
+            L.sc().collection.objects.unlink(o); col.objects.link(o)
+        bpy.context.view_layer.update()
+        lo, hi = L.bounds(objs); dx = x - lo.x
+        for o in objs: o.location.x += dx
+        x += (hi.x - lo.x) + 0.4
+        out += objs
+    return out
+
+
+PARTS["all"] = all_parts
+
+
 # ---------- 実行 ----------
 def silhouette(objs, outdir, width):
     """本番の見え方: 赤い背景に黒い影絵"""
@@ -629,8 +637,7 @@ def main(part):
     for r in reports: print("TOPO", json.dumps(r, ensure_ascii=False))
     L.save(objs, outdir, reports)
     lo, hi = L.bounds(objs)
-    if max(hi - lo) > 10:  # ビル: v1で白飛びしたため露出を下げる
-        L.sc().view_settings.exposure = -2.5
+    L.sc().view_settings.exposure = -2.5 if max(hi - lo) > 10 else -0.7  # 白い皿・クロスが白飛びしたため
     L.render_six(objs, outdir, samples, width, dist=5.0)
     bad = [r for r in reports if r["FAIL"]]
     if bad:
