@@ -5,7 +5,7 @@ def H(side, v): return Vector(((1 if side == "L" else -1) * v[0], -v[1], -v[2]))
 class Grip:
     """pos: 物の原点。axes: 物の軸 x/y/z のうち2つが手のどちらを向くか。tips: {指: 指先を置く点}。loose: {指: 点を持たない指の握り量}"""
     def __init__(s, name, side, pos, axes, tips, loose=None, w=None, pose=None):
-        s.name, s.side, s.tips, s.loose, s.w, s.pose = name, side, tips, loose or {}, w or {}, pose or {}   # pose: 探索せず角度(度)を直接指定 {指: [付け根の曲げ, 横振り, 第2関節]} 親指は5つ; s.pos = H(side, pos); s.sol = None
+        s.name, s.side, s.tips, s.loose, s.w, s.pose = name, side, tips, loose or {}, w or {}, pose or {}; s.pos = H(side, pos); s.sol = None     # pose: 探索せず角度(度)を直接指定 {指: [付け根の曲げ, 横振り, 第2関節]} 親指は5つ
         v = {k: H(side, x).normalized() for k, x in axes.items()}
         a, b = sorted(v); v[b] = (v[b] - v[a] * v[a].dot(v[b])).normalized()
         for k, i, j in (("x", "y", "z"), ("y", "z", "x"), ("z", "x", "y")):
