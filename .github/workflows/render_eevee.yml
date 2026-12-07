@@ -49,7 +49,7 @@ jobs:
         run: |
           gh release download "$SOURCE" --repo "$GITHUB_REPOSITORY" -p '*.blend' -O scene.blend
           blender -b scene.blend --python-expr "import bpy;s=bpy.context.scene;open('r.txt','w').write(f'{s.frame_start} {s.frame_end} {s.render.fps/s.render.fps_base:g}')"
-          read FS FE FPS < r.txt
+          read FS FE FPS < r.txt || true  # r.txtは末尾改行なし
           if [ "$PART" = 0 ]; then echo $FPS > fps.txt; cat r.txt; gh release upload "$TAG" fps.txt --repo "$GITHUB_REPOSITORY"; fi
           N=$((FE - FS + 1)); K=$(( (N + PARTS - 1) / PARTS ))
           S=$((FS + PART * K)); E=$((S + K - 1)); [ $E -gt $FE ] && E=$FE
