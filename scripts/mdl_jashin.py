@@ -68,8 +68,8 @@ def merge(P, m, voxel, bump=0.0, bsize=0.05, stretch=(1, 1, 1)):
 
 def abysbell():
     P = []; rnd = random.Random(1)
-    skin = mat("a_skin", "1A1420", 0.45); face = mat("a_face", "5A5260", 0.5); mouth = mat("a_mouth", "050307", 0.9); tooth = mat("a_tooth", "C9C2B4", 0.35); horn = mat("a_horn", "2B2024", 0.45)
-    memb = mat("a_memb", "4A1620", 0.55); green = mat("a_green", "1F8F78", 0.4, glow=1.2)
+    skin = mat("a_skin", "1A1420", 0.45); face = mat("a_face", "3E3646", 0.42); mouth = mat("a_mouth", "050307", 0.9); tooth = mat("a_tooth", "C9C2B4", 0.35); horn = mat("a_horn", "2B2024", 0.45)
+    memb = mat("a_memb", "301018", 0.4); green = mat("a_green", "1F8F78", 0.4, glow=1.2)
     eye = mat("a_eye", "7A7CFF", 0.3, glow=14); crack = mat("a_crack", "B080FF", 0.3, glow=9); white = mat("a_white", "D8D4E2", 0.4, glow=0.25)
     bone = mat("a_bone", "BDB8CC", 0.35, glow=0.15)
     # 胴(細い腰、広い胸)・首・頭
@@ -168,7 +168,8 @@ def abysbell():
         a, b = spine[i] + V((-.09, 0, -.12)), spine[i + 4] + V((-.12, 0, -.15))
         tube(P, [a, a.lerp(b, .5) + V((-.04, rnd.uniform(-.03, .03), -.03)), b], [.017, .008, .016], bone, seg=8, n=10)
     merge(P, bone, .008, bump=.025, bsize=.07)
-    merge(P, face, .0032)
+    merge(P, face, .0028, bump=.004, bsize=.012)
+    P[-1].modifiers["smooth"].iterations = 9                     # 貼りつけた管に見えないよう溶かす
     merge(P, skin, .0055, bump=.018, bsize=.035, stretch=(.5, .5, 3.0))
     return P
 
