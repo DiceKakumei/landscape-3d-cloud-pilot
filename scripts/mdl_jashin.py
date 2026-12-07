@@ -71,7 +71,7 @@ def abysbell():
     skin = mat("a_skin", "1A1420", 0.45); face = mat("a_face", "332B38", 0.55); horn = mat("a_horn", "2B2024", 0.45)
     memb = mat("a_memb", "3A1418", 0.55); green = mat("a_green", "1F8F78", 0.4, glow=1.2)
     eye = mat("a_eye", "7A7CFF", 0.3, glow=14); crack = mat("a_crack", "B080FF", 0.3, glow=9); white = mat("a_white", "D8D4E2", 0.4, glow=0.25)
-    bone = mat("a_bone", "D8D4E2", 0.3, glow=0.3)
+    bone = mat("a_bone", "BDB8CC", 0.35, glow=0.15)
     # 胴(細い腰、広い胸)・首・頭
     tube(P, [(0, .01, .98), (0, 0, 1.12), (0, 0, 1.30), (0, -.01, 1.48), (0, .01, 1.60)], [.095, .07, .125, .17, .08], skin, squash=.62)
     tube(P, [(0, .01, 1.57), (0, 0, 1.68), (0, -.02, 1.75)], [.055, .042, .045], skin)
@@ -115,6 +115,7 @@ def abysbell():
             for _ in range(3):
                 o = V((rnd.uniform(-.035, .035), -.045, 0))
                 tube(P, [a0 + o * .6, a0.lerp(a1, .5) + o * 1.15, a1 + o * .4], [.007, .009, .002], skin, seg=8, n=10)
+    ball(P, (0, .008, .99), .10, skin, (1.05, .72, .95))          # 腰の継ぎ目を埋める
     # 胸の放射状の亀裂
     c = V((0, -.128, 1.43))
     ball(P, c, .032, crack, (1, .5, 1.4))
@@ -160,6 +161,7 @@ def vridgald():
         a = V((0, 1.1 - i * .23, 3.72 + .28 * math.sin(i / 8 * math.pi)))
         tube(P, [a, a + V((0, .1, .3)), a + V((0, .36, .44))], [.12, .06, .003], dark, seg=8, n=10)
     tube(P, [(0, 1.5, 2.8), (0, .55, 3.55), (0, -.25, 3.75), (0, -.9, 3.55)], [1.0, .68, .55, .5], shell, seg=16, squash=.9)
+    head0 = len(P)
     tube(P, [(0, -.55, 3.68), (0, -1.15, 3.52), (0, -1.75, 3.12), (0, -2.15, 2.66)], [.52, .55, .34, .06], shell, seg=16, squash=.82)
     for i in range(7):                                       # 首の下の棘
         a = V((0, .5 - i * .22, 3.0 - i * .02 + (.1 if i < 3 else 0)))
@@ -184,6 +186,8 @@ def vridgald():
             tube(P, [(s * .50, y, 3.35), (s * (.60 + j * .03), y + .22, 3.62), (s * .46, y + .45, 3.95)], [.012, .035, .003], pattern, seg=8, n=14)
         tube(P, [(s * .1, -2.02, 2.95), (s * .38, -1.5, 3.12), (s * .52, -.9, 3.30)], [.012, .05, .01], dark, seg=8, n=14)
     ball(P, (0, -1.80, 3.76), .12, jewel, (0.8, 0.6, 1.6))
+    M = Matrix.Translation((0, -.5, 3.7)) @ Matrix.Scale(1.42, 4) @ Matrix.Translation((0, .5, -3.7))   # 頭を大きく
+    for o in P[head0:]: o.data.transform(M)
     # 触手 8本(輪とS字)。(根元からの制御点, 太さ)
     arms = [
         ([(1.0, 1.0, 3.2), (2.4, .2, 4.2), (3.6, -.2, 4.9), (3.9, -.7, 4.0), (3.1, -1.0, 3.6), (2.9, -1.2, 4.2)], .46),
@@ -212,7 +216,7 @@ def vridgald():
                     loop = [c + q2 @ V((math.cos(2 * math.pi * j / 12) * rr * .30, math.sin(2 * math.pi * j / 12) * rr * .30, 0)) for j in range(13)]
                     L.sweep(bm, loop, ring, up=d, caps=False)
                     P.append(L.obj_from_bm("sucker", bm, [suck], subsurf=0))
-            tube(P, [p + V((-s * .35, -.75, -.55)).normalized() * radii[min(j, 5)] * .45 for j, p in enumerate(q)], [r * .75, r * .66, r * .5, r * .34, r * .2, .01], pink, seg=12, n=48)
+            tube(P, [p + V((-s * .35, -.75, -.55)).normalized() * radii[min(j, 5)] * .45 for j, p in enumerate(q)], [r * .25, r * .6, r * .5, r * .34, r * .2, .01], pink, seg=12, n=48)
             # 先端の棘ひれ
             for k in range(46, 63, 4):
                 T = (path[k] - path[k - 1]).normalized(); up = T.orthogonal().normalized()
