@@ -19,9 +19,9 @@ K = HF / M.H
 M.SH_X = 0.19 * 0.96
 M.HIP_X = 0.098
 PROF = {  # 男性版の寸法の単位(身長1.75m)。腰は張り、ウエストは細く
-    "mnq_pelvis": [(0.045, 0.84), (0.13, 0.865), (0.18, 0.92), (0.185, 0.98), (0.157, 1.06), (0.114, 1.13), (0.05, 1.145)],
+    "mnq_pelvis": [(0.045, 0.84), (0.125, 0.865), (0.172, 0.92), (0.177, 0.98), (0.152, 1.06), (0.114, 1.13), (0.05, 1.145)],
     "mnq_chest": [(0.05, 1.12), (0.106, 1.135), (0.123, 1.2), (0.142, 1.3), (0.154, 1.38), (0.145, 1.43), (0.1, 1.462), (0.043, 1.475)]}
-SY = {"mnq_pelvis": 0.72}
+SY = {"mnq_pelvis": 0.70}
 R = {"mnq_neck": 0.9, "mnq_upper_arm": 0.9, "mnq_forearm": 0.9, "mnq_shin": 0.95}   # 太さだけ変える
 BALL = {"mnq_waist_joint": 0.96, "mnq_shoulder_joint": 0.9, "mnq_elbow_joint": 0.92, "mnq_hip_joint": 1.03, "mnq_knee_joint": 0.95}
 _part = M.part
@@ -40,7 +40,7 @@ M.part = part
 
 # 胸: 乳頭点の高さ=身長の0.72、左右の間隔18cm(実寸)。胸の前面から少し外・下向きに出る丸い面
 BZ, BX = 0.72 * M.H, 0.08
-BREAST = [(0.038, 0.0), (0.051, 0.01), (0.054, 0.025), (0.05, 0.042), (0.04, 0.057), (0.024, 0.068), (0.008, 0.074)]   # 胸の前面から約4cm出る
+BREAST = [(0.038, 0.0), (0.051, 0.01), (0.054, 0.024), (0.051, 0.038), (0.043, 0.05), (0.031, 0.058), (0.02, 0.062)]   # 先は尖らせず丸く(前面から約3cm)
 
 
 def breasts(J):
@@ -73,6 +73,9 @@ if __name__ == "__main__":
     outdir, samples, width = L.args(); os.makedirs(outdir, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     objs, arm = M.build()
+    bm_ = M.body_mat("mannequin_breast", axes="XZ")   # 胸は縦横の線だけ(前後方向の格子面は丸い輪になるので描かない)
+    for o in objs:
+        if o.name.startswith("mnq_breast"): o.data.materials[0] = bm_
     shrink(objs, arm, K)
     hz = max((o.matrix_world @ v.co).z for o in objs for v in o.data.vertices)
     print("HEIGHT", round(hz, 4)); assert abs(hz - HF) < 0.01, hz
