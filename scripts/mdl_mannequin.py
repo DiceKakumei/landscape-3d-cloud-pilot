@@ -3,6 +3,7 @@
 各部品を1本のボーンに重み100%で付ける。手は指5本×3節(f_<指>_<1-3>.<L/R>、ローカルX+回転で握る)(剛体スキン。曲げてもメッシュが伸びない・崩れない)。
 寸法: Drillis & Contini (1966) の身長比率。根拠は リサーチ/2026-12-07_マネキンの寸法_人体比率.md
 向き: 前=+Y、上=+Z、足の裏=z0。右(.R)=+X。
+接触の変形: やわらかい部品(頭・胸・腰・上腕・太もも・すね)は、mnq_colliders の物が食い込むと、へこんで周りがふくらむ(soft_setup)。
 実行: gh workflow run model.yml -f script=mdl_mannequin -f tag=mannequin-v1
 """
 import bpy, bmesh, sys, os, json, math
@@ -264,16 +265,193 @@ def pose_shots(objs, arm, outdir, samples, width):
     bpy.context.view_layer.update()
 
 
+# ---------- 接触の変形(肉のつぶれ・ふくらみ) ----------
+# 物理シミュレーション(フレームを進める Soft Body)ではなく、ポーズを付けた瞬間に決まる「接触の変形」。
+# やわらかい部品に、コレクション mnq_colliders の物(マネキンの手・椅子など)が食い込むと、
+# 食い込んだ点を相手の表面まで押し戻し(へこみ=相手の形)、押しのけた分をまわりに盛り上げる(ふくらみ)。
+SOFT = {"mnq_head": 1.0, "mnq_chest": 1.0, "mnq_pelvis": 1.4, "mnq_upper_arm.L": 1.2, "mnq_upper_arm.R": 1.2,
+        "mnq_thigh.L": 1.4, "mnq_thigh.R": 1.4, "mnq_shin.L": 1.0, "mnq_shin.R": 1.0}   # 部品名: ふくらみの強さ
+HARD = ("mnq_hand.", "mnq_thumb_", "mnq_index_", "mnq_middle_", "mnq_ring_", "mnq_pinky_")  # 押す側(マネキンの手)
+
+
+def soft_tree():
+    t = bpy.data.node_groups.new("mnq_soft_contact", "GeometryNodeTree")
+    io = t.interface
+    for n, st, io_ in (("Geometry", "NodeSocketGeometry", "INPUT"), ("Colliders", "NodeSocketCollection", "INPUT"),
+                       ("Bulge", "NodeSocketFloat", "INPUT"), ("Spread", "NodeSocketInt", "INPUT"),
+                       ("Smooth", "NodeSocketInt", "INPUT"), ("Max Depth", "NodeSocketFloat", "INPUT"),
+                       ("Geometry", "NodeSocketGeometry", "OUTPUT")):
+        io.new_socket(n, in_out=io_, socket_type=st)
+    N = t.nodes.new; K = t.links.new
+    gi = N("NodeGroupInput"); go = N("NodeGroupOutput")
+
+    def vm(op, a, b=None, sc=None):
+        n = N("ShaderNodeVectorMath"); n.operation = op; K(a, n.inputs[0])
+        if b is not None: K(b, n.inputs[1])
+        if sc is not None:
+            if isinstance(sc, (int, float)): n.inputs[3].default_value = sc
+            else: K(sc, n.inputs[3])
+        return n.outputs["Value"] if op == "DOT_PRODUCT" else n.outputs["Vector"]
+
+    def m(op, a, b=None):
+        n = N("ShaderNodeMath"); n.operation = op
+        for i, v in enumerate((a, b)):
+            if v is None: continue
+            if isinstance(v, (int, float)): n.inputs[i].default_value = v
+            else: K(v, n.inputs[i])
+        return n.outputs[0]
+
+    ci = N("GeometryNodeCollectionInfo"); ci.transform_space = "RELATIVE"; K(gi.outputs["Colliders"], ci.inputs["Collection"])
+    rz = N("GeometryNodeRealizeInstances"); K(ci.outputs[0], rz.inputs[0])
+    P = N("GeometryNodeInputPosition").outputs[0]; Nn = N("GeometryNodeInputNormal").outputs[0]
+    px = N("GeometryNodeProximity"); px.target_element = "FACES"
+    print("PROX in", [i.name for i in px.inputs], "out", [o.name for o in px.outputs]); print("SNS in", [i.name for i in N("GeometryNodeSampleNearestSurface").inputs])
+    K(rz.outputs[0], px.inputs[0]); K(P, next(i for i in px.inputs if i.name in ("Source Position", "Sample Position")))
+    sn = N("GeometryNodeSampleNearestSurface"); sn.data_type = "FLOAT_VECTOR"
+    K(rz.outputs[0], sn.inputs["Mesh"]); K(N("GeometryNodeInputNormal").outputs[0], sn.inputs["Value"]); K(P, sn.inputs["Sample Position"])
+    C = px.outputs["Position"]; dist = px.outputs["Distance"]; NC = sn.outputs["Value"]
+    toP = vm("SUBTRACT", P, C)
+    inside = m("MULTIPLY", m("LESS_THAN", vm("DOT_PRODUCT", toP, NC), 0.0), m("LESS_THAN", dist, gi.outputs["Max Depth"]))
+    if "Is Valid" in px.outputs: inside = m("MULTIPLY", inside, px.outputs["Is Valid"])
+    depth = m("MULTIPLY", inside, dist)
+    push = vm("SCALE", vm("ADD", vm("SUBTRACT", C, P), vm("SCALE", NC, sc=0.0005)), sc=inside)   # 相手の表面の少し外まで
+    bl = N("GeometryNodeBlurAttribute"); bl.data_type = "FLOAT_VECTOR"; K(push, bl.inputs["Value"]); K(gi.outputs["Smooth"], bl.inputs["Iterations"])
+    bd = N("GeometryNodeBlurAttribute"); bd.data_type = "FLOAT"; K(depth, bd.inputs["Value"]); K(gi.outputs["Spread"], bd.inputs["Iterations"])
+    bulge = m("MULTIPLY", m("MULTIPLY", bd.outputs[0], gi.outputs["Bulge"]), m("SUBTRACT", 1.0, inside))
+    outside = vm("ADD", bl.outputs[0], vm("SCALE", Nn, sc=bulge))     # へこみの縁はなめらかに、まわりは法線方向にふくらむ
+    sw = N("GeometryNodeSwitch"); sw.input_type = "VECTOR"
+    K(m("GREATER_THAN", inside, 0.5), sw.inputs["Switch"]); K(outside, sw.inputs["False"]); K(push, sw.inputs["True"])
+    sp = N("GeometryNodeSetPosition"); K(gi.outputs["Geometry"], sp.inputs["Geometry"]); K(sw.outputs[0], sp.inputs["Offset"])
+    K(sp.outputs[0], go.inputs[0])
+    return t
+
+
+def soft_setup(objs):
+    """やわらかい部品に接触の変形を付ける。押す側はコレクション mnq_colliders(椅子などの小道具はここに入れる)"""
+    col = bpy.data.collections.new("mnq_colliders"); L.sc().collection.children.link(col)
+    for o in objs:
+        if o.name.startswith(HARD): col.objects.link(o)
+    t = soft_tree(); ids = {it.name: it.identifier for it in t.interface.items_tree if getattr(it, "in_out", "") == "INPUT"}
+    for o in objs:
+        if o.name not in SOFT: continue
+        o.modifiers["subd"].render_levels = 3   # へこみに相手の形が出るよう、描画は細かく
+        md = o.modifiers.new("soft_contact", "NODES"); md.node_group = t
+        md[ids["Colliders"]] = col; md[ids["Bulge"]] = SOFT[o.name]; md[ids["Spread"]] = 14
+        md[ids["Smooth"]] = 2; md[ids["Max Depth"]] = 0.05
+    return col
+
+
+def soft_on(objs, on):
+    for o in objs:
+        if "soft_contact" in o.modifiers: o.modifiers["soft_contact"].show_viewport = on; o.modifiers["soft_contact"].show_render = on
+
+
+def aim(arm, n, d, roll_from=None):
+    """ボーン n を(アーマチュア空間で)向き d に向ける。静止姿勢からの最小回転"""
+    b = arm.data.bones[n]; pb = arm.pose.bones[n]; bpy.context.view_layer.update()
+    R = b.matrix_local.to_3x3(); q = R.col[1].rotation_difference(Vector(d).normalized())
+    M = (q.to_matrix() @ R).to_4x4(); M.translation = pb.head.copy(); pb.matrix = M
+    bpy.context.view_layer.update()
+
+
+def world_pts(objs):
+    dg = bpy.context.evaluated_depsgraph_get(); pts = []
+    for o in objs:
+        ev = o.evaluated_get(dg); me = ev.to_mesh(); mw = o.matrix_world
+        pts += [mw @ v.co for v in me.vertices]; ev.to_mesh_clear()
+    return pts
+
+
+def bvh_world(o):
+    from mathutils.bvhtree import BVHTree
+    dg = bpy.context.evaluated_depsgraph_get(); ev = o.evaluated_get(dg); me = ev.to_mesh(); mw = o.matrix_world
+    t = BVHTree.FromPolygons([mw @ v.co for v in me.vertices], [tuple(p.vertices) for p in me.polygons]); ev.to_mesh_clear()
+    return t
+
+
+def max_pen(pts, tree):
+    worst = 0.0
+    for p in pts:
+        c, n, i, d = tree.find_nearest(p)
+        if c is not None and (p - c).dot(n) < 0: worst = max(worst, d)
+    return worst
+
+
+def contact_shots(objs, arm, outdir, samples, width, col):
+    """確認用の場面: 椅子に座る(太もも・お尻)と、頬杖(頬)。接触の変形あり/なしを撮り比べる"""
+    by = {o.name: o for o in objs}; ab = lambda p: p - arm.location   # 世界→アーマチュア空間(移動だけ)
+    soft_on(objs, False)
+    # 座る: 太ももを前へ水平、すねを下へ。足首が元の高さに来るまで全体を下げる
+    for s in "LR": rot(arm, f"thigh.{s}", (1, 0, 0), 90); rot(arm, f"shin.{s}", (1, 0, 0), -90)
+    bpy.context.view_layer.update()
+    an = arm.matrix_world @ arm.pose.bones["shin.L"].tail; arm.location.z += ANK_Z - an.z; bpy.context.view_layer.update()
+    thighs = [by["mnq_thigh.L"], by["mnq_thigh.R"], by["mnq_pelvis"]]
+    zmin = min(p.z for p in world_pts(thighs)); kn = arm.matrix_world @ arm.pose.bones["thigh.L"].tail
+    top = zmin + 0.03   # 座面が3cm食い込む高さ
+    bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0); seat = L.obj_from_bm("chair_seat", bm, subsurf=0)
+    seat.scale = (0.5, kn.y - 0.06 + 0.25, 0.05); seat.location = (0, (kn.y - 0.06 - 0.25) / 2, top - 0.025)
+    seat.data.materials.append(L.principled("chair_wood", (0.25, 0.16, 0.09), rough=0.5)[0])
+    bv = seat.modifiers.new("bevel", "BEVEL"); bv.width = 0.008; bv.segments = 3
+    col.objects.link(seat)
+    # 頬杖: 右手を握り、こぶしの上に右の頬をのせる。こぶしが頬に1.5cm食い込む位置を探す
+    curl(arm, "R", 95, thumb=45); bpy.context.view_layer.update()
+    head = by["mnq_head"]; hc = head.matrix_world @ Vector((0, 0, 0.07))
+    dr = Vector((0.85, 0.45, -0.45)).normalized(); tree = bvh_world(head)
+    C, *_ = tree.ray_cast(hc + dr * 0.4, -dr)
+    v = Vector((-0.45, -0.35, 1.0)).normalized()
+    S = ab(arm.matrix_world @ arm.pose.bones["upper_arm.R"].head)
+    fist = [o for o in objs if o.name.endswith(".R") and o.name.startswith(HARD)]
+
+    def place(s_):
+        Wt = ab(C) - v * s_; dv = Wt - S; dl = dv.length; u = dv / dl
+        a = (UA * UA - FA * FA + dl * dl) / (2 * dl); r = math.sqrt(max(UA * UA - a * a, 0.0)); c0 = S + u * a
+        e1 = u.orthogonal().normalized(); e2 = u.cross(e1)
+        E = max((c0 + (e1 * math.cos(t) + e2 * math.sin(t)) * r for t in [k * math.pi / 90 for k in range(180)]),
+                key=lambda e: (Wt - e).normalized().dot(v))   # 前腕がなるべく v の向き(下から頬へ)になる肘
+        aim(arm, "upper_arm.R", E - S); aim(arm, "forearm.R", Wt - E); aim(arm, "hand.R", Wt - E)
+        return max_pen(world_pts(fist), tree)
+    lo_, hi_ = 0.0, 0.3
+    for _ in range(16):
+        mid = (lo_ + hi_) / 2
+        if place(mid) > 0.015: lo_ = mid
+        else: hi_ = mid
+    pen = place(hi_); print("CHEEK pen", round(pen, 4), "s", round(hi_, 3), "SEAT top", round(top, 3))
+    # 撮影
+    s = L.sc(); allo = objs + [seat]; lo, hi = L.studio(allo, face=(0.6, 0.8, 0.3)); size = max(hi - lo); cen = (lo + hi) / 2
+    s.render.engine = "CYCLES"; s.cycles.samples = samples; s.cycles.use_denoising = True; s.view_settings.view_transform = "Standard"
+    thy = (arm.matrix_world @ arm.pose.bones["thigh.L"].head).y * 0.45 + kn.y * 0.55
+    for on in (False, True):
+        soft_on(objs, on); tag = "on" if on else "off"
+        L.aim_lights(cen, (0.6, 0.8, 0.25)); cam = L.camera("c", cen + Vector((0.6, 0.8, 0.25)).normalized() * size * 3.2, cen, lens=85)
+        L.shoot(cam, f"{outdir}/extra_sit_{tag}.png", (width, width)); bpy.data.objects.remove(cam)
+        # 太ももの断面(前から見て、太ももの途中で切る)
+        cz = top + 0.04; cam = L.camera("c", Vector((0, 1.5, cz)), Vector((0, 0, cz)), ortho=0.55)
+        cam.data.clip_start = 1.5 - thy; L.aim_lights(Vector((0, thy, cz)), (0.2, 1, 0.3))
+        L.shoot(cam, f"{outdir}/extra_thigh_cut_{tag}.png", (width // 2, width // 2)); bpy.data.objects.remove(cam)
+        # 頬の寄りと、頬の高さで水平に切った断面(上から)
+        L.aim_lights(C, (0.75, 0.6, 0.1)); cam = L.camera("c", C + Vector((0.75, 0.6, 0.1)).normalized() * 0.45, C, lens=85)
+        L.shoot(cam, f"{outdir}/extra_cheek_{tag}.png", (width // 2, width // 2)); bpy.data.objects.remove(cam)
+        cam = L.camera("c", C + Vector((0, 0, 1.0)), C, ortho=0.3); cam.data.clip_start = 1.0; L.aim_lights(C, (0.3, 0.5, 1))
+        L.shoot(cam, f"{outdir}/extra_cheek_cut_{tag}.png", (width // 2, width // 2)); bpy.data.objects.remove(cam)
+    soft_on(objs, True)
+    for n in ("backdrop", "key", "fill", "rim"): bpy.data.objects.remove(s.objects[n])
+    bpy.data.objects.remove(seat); arm.location = (0, 0, 0)
+    for pb in arm.pose.bones: pb.location = (0, 0, 0); pb.rotation_quaternion = (1, 0, 0, 0); pb.scale = (1, 1, 1)
+    bpy.context.view_layer.update()
+
+
 if __name__ == "__main__":
     outdir, samples, width = L.args(); os.makedirs(outdir, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     objs, arm = build()
+    col = soft_setup(objs)
     reports = [L.topo_report(o) for o in objs]
     for r in reports: print("TOPO", json.dumps(r, ensure_ascii=False))
     L.save(objs + [arm], outdir, reports)
     w = min(width, 1000)
     L.render_six(objs, outdir, samples, w, aspect=1.0)
     pose_shots(objs, arm, outdir, samples, w)
+    contact_shots(objs, arm, outdir, samples, w, col)
     L.render_review(objs, outdir, samples, width, [("hero", (0.62, 0.78, 0.25)), ("side", (0.95, 0.25, 0.12))])
     bad = [r for r in reports if r["FAIL"]]
     if bad: print("TOPO FAIL", [(r["name"], r["FAIL"]) for r in bad]); sys.exit(1)
