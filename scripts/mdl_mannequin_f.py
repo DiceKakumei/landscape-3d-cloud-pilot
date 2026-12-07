@@ -1,6 +1,6 @@
 """
 女性のマネキン(関節が球のデッサン人形型・身長1.58m)。男性版 mdl_mannequin.py の部品・リグ・接触の変形をそのまま使い、
-体形だけを変える。胸は胴体の面をジオメトリノード(モディファイア bust の Size: 0=平ら、1=標準、2=大きい)でふくらませる(デッサン人形と同じ、なめらかな面だけ)。
+体形だけを変える。胸は胴体の面をジオメトリノード(モディファイア bust: Size・Height・Spacing、上限なし)で球の形にふくらませる(なめらかな面だけ)。
 寸法: AIST/HQL 人体寸法・形状データベース2003 の青年女性/青年男性の平均の比
   (身長1578/1697mm、胸部横径273.5/305.9、ウエスト幅236.4/261.6、腰幅336.4/327.0、背肩幅(弧)392.6/439.5)。
   https://www.airc.aist.go.jp/dhrt/fbodydb/2003_Statistics.pdf
@@ -26,64 +26,90 @@ R = {"mnq_neck": 0.9, "mnq_upper_arm": 0.9, "mnq_forearm": 0.9, "mnq_shin": 0.95
 BALL = {"mnq_waist_joint": 0.96, "mnq_shoulder_joint": 0.9, "mnq_elbow_joint": 0.92, "mnq_hip_joint": 1.03, "mnq_knee_joint": 0.95}
 _part = M.part
 
-# 胸: 胴体(mnq_chest)の面をジオメトリノード(モディファイア bust、入力 Size)でふくらませる。別の球は付けない。
-# デッサン人形と同じ、なめらかな面だけ。乳頭点の高さ=身長の0.72、左右の間隔14.5cm。上はゆるやかに、下は短く丸く落ちる。
-# 値は男性版の寸法の単位(身長1.75m)。縮めたあとの実寸は K 倍
-BZ, BX, BA = 0.72 * 1.75, 0.08, 0.038    # 中心の高さ・横の位置・Size=1 の前への出っ張り
-BRX, BRU, BRD = 0.06, 0.085, 0.055       # ふくらみの横・上・下の半径(Size=1)
+# 胸: 胴体(mnq_chest)の面をジオメトリノード(モディファイア bust)でふくらませる。別の部品は付けない。
+# 形は球: 胴体の前面の点 S の少し奥に中心を置いた球の表面まで、前へ押し出す。上側は胴体へなめらかにつなぎ、下側は付け根を締める。
+# 入力: Size(球の半径の倍率。上限・下限なし。0以下で平ら)、Height(中心の高さ、胴体の原点から)、Spacing(中心の左右の位置)。
+# 値は実寸(m)。既定の位置と向きは、ユーザーがBlenderで直した値(2026-12-07: 中心を5cm上へ、向きを少し内側へ)
+R0 = 0.04          # Size=1 の球の半径(前へ約3.4cm)
+DEPTH = 0.15       # 球の中心を前面から奥へ置く深さ(半径に対する比)
+HEIGHT0, SPACING0, SIZE0 = 0.16737, 0.0722, 2.0
+DIR = (-0.08, 1.0, -0.06)   # 押し出す向き(x は左右で反転。負=内向き)
 
 
-def bust_tree(waist_z, k):
-    """静止姿勢の座標(リグより前)で、胸の前面を押し出す。Size=0 で平ら、1 で標準、2 で大きい"""
+def bust_tree():
     t = bpy.data.node_groups.new("mnq_bust", "GeometryNodeTree"); io = t.interface
     io.new_socket("Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
-    sz = io.new_socket("Size", in_out="INPUT", socket_type="NodeSocketFloat"); sz.default_value = 1.0; sz.min_value = 0.0; sz.max_value = 2.0
+    for n, v in (("Size", 1.0), ("Height", HEIGHT0), ("Spacing", SPACING0)):
+        io.new_socket(n, in_out="INPUT", socket_type="NodeSocketFloat").default_value = v   # 上限・下限は付けない
     io.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
     N = t.nodes.new; Kl = t.links.new
-    gi = N("NodeGroupInput"); go = N("NodeGroupOutput")
+    gi = N("NodeGroupInput"); go = N("NodeGroupOutput"); G = gi.outputs
 
-    def m(op, a, b=None):
+    def lk(v, sock):
+        if isinstance(v, (int, float)): sock.default_value = v
+        else: Kl(v, sock)
+
+    def m(op, a, b=None, c=None):
         n = N("ShaderNodeMath"); n.operation = op
-        for i_, v in enumerate((a, b)):
-            if v is None: continue
-            if isinstance(v, (int, float)): n.inputs[i_].default_value = v
-            else: Kl(v, n.inputs[i_])
+        for i_, v in enumerate((a, b, c)):
+            if v is not None: lk(v, n.inputs[i_])
         return n.outputs[0]
-    sep = N("ShaderNodeSeparateXYZ"); Kl(N("GeometryNodeInputPosition").outputs[0], sep.inputs[0])
-    x, y, z = sep.outputs["X"], sep.outputs["Y"], sep.outputs["Z"]
-    S = gi.outputs["Size"]; rs = m("ADD", 0.75, m("MULTIPLY", S, 0.25))      # 大きいほど裾も少し広がる
-    dz = m("SUBTRACT", z, (BZ - waist_z) * k)
-    rz = m("ADD", BRD * k, m("MULTIPLY", m("GREATER_THAN", dz, 0.0), (BRU - BRD) * k))
-    qx = m("DIVIDE", m("SUBTRACT", m("ABSOLUTE", x), BX * k), m("MULTIPLY", rs, BRX * k))
-    qz = m("DIVIDE", dz, m("MULTIPLY", rs, rz))
-    q = m("ADD", m("MULTIPLY", qx, qx), m("MULTIPLY", qz, qz))
-    f = m("POWER", m("MAXIMUM", m("SUBTRACT", 1.0, q), 0.0), 2.0)
-    f = m("MULTIPLY", f, m("MINIMUM", m("DIVIDE", m("MAXIMUM", y, 0.0), 0.03 * k), 1.0))   # 背中側は0、脇は弱く
-    amt = m("MULTIPLY", m("MULTIPLY", f, S), BA * k)
-    cx = N("ShaderNodeCombineXYZ"); Kl(m("MULTIPLY", m("SIGN", x), 0.12), cx.inputs[0]); cx.inputs[1].default_value = 1.0; cx.inputs[2].default_value = -0.06
-    nv = N("ShaderNodeVectorMath"); nv.operation = "NORMALIZE"; Kl(cx.outputs[0], nv.inputs[0])
-    sc = N("ShaderNodeVectorMath"); sc.operation = "SCALE"; Kl(nv.outputs["Vector"], sc.inputs[0]); Kl(amt, sc.inputs[3])
-    sp = N("GeometryNodeSetPosition"); Kl(gi.outputs["Geometry"], sp.inputs["Geometry"]); Kl(sc.outputs["Vector"], sp.inputs["Offset"])
+
+    def vm(op, a, b=None, sc=None):
+        n = N("ShaderNodeVectorMath"); n.operation = op; lk(a, n.inputs[0])
+        if b is not None: lk(b, n.inputs[1])
+        if sc is not None: lk(sc, n.inputs[3])
+        return n.outputs["Value"] if op in ("DOT_PRODUCT", "LENGTH") else n.outputs["Vector"]
+
+    def xyz(x, y, z):
+        n = N("ShaderNodeCombineXYZ")
+        for i_, v in enumerate((x, y, z)): lk(v, n.inputs[i_])
+        return n.outputs[0]
+    P = N("GeometryNodeInputPosition").outputs[0]; Nn = N("GeometryNodeInputNormal").outputs[0]
+    sep = N("ShaderNodeSeparateXYZ"); Kl(P, sep.inputs[0])
+    side = m("SUBTRACT", m("MULTIPLY", m("GREATER_THAN", sep.outputs["X"], 0.0), 2.0), 1.0)   # 右=+1、左(と正中線)=-1
+    D = vm("NORMALIZE", xyz(m("MULTIPLY", side, DIR[0]), DIR[1], DIR[2]))
+    # 前面の点 S: 中心の位置の前から、胴体(ふくらませる前)へ光線を当てる
+    rc = N("GeometryNodeRaycast"); Kl(G["Geometry"], rc.inputs["Target Geometry"])
+    Kl(xyz(m("MULTIPLY", side, G["Spacing"]), 1.0, G["Height"]), rc.inputs["Source Position"])
+    rc.inputs["Ray Direction"].default_value = (0, -1, 0); rc.inputs["Ray Length"].default_value = 2.0
+    S = rc.outputs["Hit Position"]
+    R = m("MULTIPLY", m("MAXIMUM", G["Size"], 0.0), R0); d = m("MULTIPLY", R, DEPTH)
+    w = vm("SUBTRACT", P, S); s_ = vm("DOT_PRODUCT", w, D)                       # 前後(押し出す向き)の位置
+    rho = vm("LENGTH", vm("SUBTRACT", w, vm("SCALE", D, sc=s_)))                # 軸からの距離
+    # 球の前面の高さ(S の面から)。球の外側は斜めに下げて続ける(途切れない)
+    h = m("SUBTRACT", m("SUBTRACT", m("SQRT", m("MAXIMUM", m("SUBTRACT", m("MULTIPLY", R, R), m("MULTIPLY", rho, rho)), 0.0)), d),
+          m("MAXIMUM", m("SUBTRACT", rho, R), 0.0))
+    x_ = m("SUBTRACT", h, s_)
+    # なめらかな max(0, x_)。つなぎの幅 k は上側で広く(なだらか)、下側で狭く(付け根を締める)
+    up = m("MINIMUM", m("MAXIMUM", m("ADD", 0.5, m("DIVIDE", vm("DOT_PRODUCT", w, (0, 0, 1)), m("MAXIMUM", R, 1e-6))), 0.0), 1.0)
+    k = m("MAXIMUM", m("MULTIPLY", R, m("ADD", 0.12, m("MULTIPLY", up, 0.45))), 1e-6)
+    hh = m("DIVIDE", m("MAXIMUM", m("SUBTRACT", k, m("ABSOLUTE", x_)), 0.0), k)
+    disp = m("ADD", m("MAXIMUM", x_, 0.0), m("MULTIPLY", m("MULTIPLY", hh, hh), m("MULTIPLY", k, 0.25)))
+    disp = m("MULTIPLY", disp, m("MINIMUM", m("MAXIMUM", m("MULTIPLY", vm("DOT_PRODUCT", Nn, D), 3.0), 0.0), 1.0))   # 前を向いた面だけ(背中には出さない)
+    sp = N("GeometryNodeSetPosition"); Kl(G["Geometry"], sp.inputs["Geometry"]); Kl(vm("SCALE", D, sc=disp), sp.inputs["Offset"])
     Kl(sp.outputs[0], go.inputs[0])
     return t
 
 
-def bust_setup(chest, k):
-    t = bust_tree(1.13, k)   # 1.13 = 胴体の原点(腰の関節)の高さ(男性版の単位)
+def bust_setup(chest):
+    t = bust_tree()
     md = chest.modifiers.new("bust", "NODES"); md.node_group = t
     chest.modifiers.move(len(chest.modifiers) - 1, 0)   # リグより前(静止姿勢で形を作ってから曲げる)
-    return md, next(it.identifier for it in t.interface.items_tree if getattr(it, "name", "") == "Size")
+    sid = next(it.identifier for it in t.interface.items_tree if getattr(it, "name", "") == "Size")
+    md[sid] = SIZE0
+    return md, sid
 
 
 def bust_shots(objs, md, sid, outdir, samples, width):
     s = L.sc(); lo, hi = L.studio(objs, face=(0.6, 0.8, 0.3))
     s.render.engine = "CYCLES"; s.cycles.samples = samples; s.cycles.use_denoising = True; s.view_settings.view_transform = "Standard"
-    c = Vector((0, 0.02, 1.13 * K + 0.12)); d = Vector((0.75, 0.6, 0.12))
+    c = Vector((0, 0.04, 1.13 * K + 0.14)); d = Vector((1.0, 0.35, 0.1))
     L.aim_lights(c, d); cam = L.camera("c", c + d.normalized() * 2.2, c, lens=85)
-    for v in (0.0, 1.0, 1.6):
+    for v in (0.0, 1.0, 2.0, 3.0):
         md[sid] = v; chest = md.id_data; chest.data.update(); bpy.context.view_layer.update()
         L.shoot(cam, f"{outdir}/extra_bust_{v:.1f}.png", (width // 2, width // 2))
-    md[sid] = 1.0; chest.data.update(); bpy.data.objects.remove(cam)
+    md[sid] = SIZE0; chest.data.update(); bpy.data.objects.remove(cam)
     for n in ("backdrop", "key", "fill", "rim"): bpy.data.objects.remove(s.objects[n])
     bpy.context.view_layer.update()
 
@@ -95,9 +121,9 @@ def part(name, prof, *a, **k):
     elif b in BALL: prof = [(r * BALL[b], z * BALL[b]) for r, z in prof]
     if b in SY: k["sy"] = SY[b]
     if b != "mnq_chest": return _part(name, prof, *a, **k)
-    # 胴体は細かく(周48・縦32の輪)する(胸のふくらみをなめらかに出すため)
-    prof = [(p.x, p.y) for p in L.catmull([Vector((r, z, 0)) for r, z in prof], 32)]
-    sg = M.SEGS; M.SEGS = 48
+    # 胴体は細かく(周64・縦40の輪)する(胸のふくらみをなめらかに出すため)
+    prof = [(p.x, p.y) for p in L.catmull([Vector((r, z, 0)) for r, z in prof], 40)]
+    sg = M.SEGS; M.SEGS = 64
     try: o = _part(name, prof, *a, **k)
     finally: M.SEGS = sg
     return o
@@ -125,7 +151,7 @@ if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     objs, arm = M.build()
     shrink(objs, arm, K)
-    md, sid = bust_setup(next(o for o in objs if o.name == "mnq_chest"), K)
+    md, sid = bust_setup(next(o for o in objs if o.name == "mnq_chest"))
     hz = max((o.matrix_world @ v.co).z for o in objs for v in o.data.vertices)
     print("HEIGHT", round(hz, 4)); assert abs(hz - HF) < 0.01, hz
     col = M.soft_setup(objs)
