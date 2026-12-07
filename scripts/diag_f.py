@@ -1,4 +1,5 @@
-import bpy, os, json, hashlib
+import bpy, os, json, hashlib, subprocess
+subprocess.run(["gh","release","download","mannequin-f-user1","-p","orig.blend","-R",os.environ.get("GITHUB_REPOSITORY","DiceKakumei/landscape-3d-cloud-pilot"),"--clobber"],check=True)
 os.makedirs("out", exist_ok=True)
 def dump():
     r = {}
