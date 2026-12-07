@@ -68,6 +68,6 @@ jobs:
           which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           gh release download "${{ inputs.tag }}" -p 'part*.zip' -R "$GITHUB_REPOSITORY"
           mkdir f && for z in part*.zip; do unzip -q -o "$z" -d f; done
-          test "$(ls f/*.png | wc -l)" = 720
+          test "$(ls f/*.png | wc -l)" = "$(ls f/*.png | tail -1 | tr -dc 0-9 | sed 's/^0*//')"
           ffmpeg -y -framerate 24 -i f/f%04d.png -c:v libx264 -crf 20 -pix_fmt yuv420p abys_anim.mp4
           gh release upload "${{ inputs.tag }}" abys_anim.mp4 --clobber -R "$GITHUB_REPOSITORY"
