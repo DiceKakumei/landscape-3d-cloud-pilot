@@ -110,7 +110,7 @@ def king_face(P, m):
     P.append(L.obj_from_bm("face", bm, [m], subsurf=1))
 
 
-def abysbell():def abysbell():
+def abysbell():
     P = []; rnd = random.Random(1)
     skin = mat("a_skin", "1A1420", 0.45); face = mat("a_face", "241C2C", 0.30, metal=0.25); shellp = mat("a_shell", "1F1826", 0.28, metal=0.3); mouth = mat("a_mouth", "050307", 0.9); tooth = mat("a_tooth", "8F8778", 0.35); horn = mat("a_horn", "2B2024", 0.45)
     memb = mat("a_memb", "301018", 0.4); green = mat("a_green", "1F8F78", 0.4, glow=1.2)
