@@ -74,10 +74,14 @@ def king_face(P, m):
          (1.902, .050, .062, .062), (1.922, .032, .040, .042), (1.934, .004, .006, .010)]
 
     def prof(z):
-        for a, b in zip(K, K[1:]):
-            if a[0] <= z <= b[0]:
-                t = (z - a[0]) / (b[0] - a[0]); return [a[i] + (b[i] - a[i]) * t for i in (1, 2, 3)]
-        return list(K[-1][1:])
+        n = len(K)
+        i = next((i for i in range(n - 1) if K[i][0] <= z <= K[i + 1][0]), n - 2)
+        a, b = K[i], K[i + 1]; h = b[0] - a[0]; t = (z - a[0]) / h; out = []
+        for c in (1, 2, 3):
+            m0 = (b[c] - K[max(i - 1, 0)][c]) / (b[0] - K[max(i - 1, 0)][0]); m1 = (K[min(i + 2, n - 1)][c] - a[c]) / (K[min(i + 2, n - 1)][0] - a[0])
+            t2, t3 = t * t, t * t * t
+            out.append((2 * t3 - 3 * t2 + 1) * a[c] + (t3 - 2 * t2 + t) * h * m0 + (-2 * t3 + 3 * t2) * b[c] + (t3 - t2) * h * m1)
+        return out
 
     def seg(x, z, p0, p1, w):                                 # 線分からの距離のガウス
         ax, az = p0; bx, bz = p1; dx, dz = bx - ax, bz - az
@@ -151,7 +155,8 @@ def abysbell():
         # 王の襟: 胸から肩の上へ反り上がる甲殻の板と、緑の差し色
         collar = [V((s * .020, -.100, 1.500)), V((s * .120, -.092, 1.545)), V((s * .225, -.050, 1.610)), V((s * .345, .010, 1.720)),
                   V((s * .250, .030, 1.575)), V((s * .175, -.020, 1.500)), V((s * .085, -.090, 1.455))]
-        plate(P, collar, shellp, .020)
+        plate(P, collar, shellp, .024); P[-1].name = "plate_collar"
+        bv = P[-1].modifiers.new("bev", "BEVEL"); bv.width = .009; bv.segments = 4
         tube(P, [collar[0], collar[1], collar[2], collar[3]], [.007, .011, .010, .001], skin, seg=8, n=24)
         tube(P, [(s * .165, -.092, 1.548), (s * .205, -.075, 1.578), (s * .262, -.045, 1.628)], [.0015, .0085, .001], green, seg=8, n=12)
         tube(P, [(s * .13, .01, 1.52), (s * .20, .005, 1.55), (s * .25, .012, 1.56)], [.062, .045, .012], skin)
@@ -181,20 +186,6 @@ def abysbell():
                 o = V((rnd.uniform(-.035, .035), -.045, 0))
                 tube(P, [a0 + o * .6, a0.lerp(a1, .5) + o * 1.15, a1 + o * .4], [.007, .009, .002], skin, seg=8, n=10)
     ball(P, (0, .012, 1.0), .078, skin, (1.15, .8, 1.0))           # 腰の継ぎ目を埋める
-    # 胸の稲妻状の亀裂(中心から上下左右へ枝分かれ)
-    c = V((0, -.126, 1.425))
-    ball(P, c, .022, crack, (1, .45, 1.5))
-    def bolt(a, b, r, fork=True):
-        n_ = 5; pts = [a]
-        for i in range(1, n_):
-            t = i / n_; q = a.lerp(b, t) + V((rnd.uniform(-.016, .016), 0, rnd.uniform(-.016, .016))); pts.append(q)
-        pts.append(b)
-        tube(P, pts, [r, r * .6, r * .25, .0006], crack, seg=8, n=22)
-        if fork:
-            m_ = pts[2]; bolt(m_, m_ + (b - a) * .35 + V((rnd.uniform(-.05, .05), .004, rnd.uniform(-.04, .04))), r * .5, False)
-    for end in ((.115, -.082, 1.510), (-.118, -.082, 1.515), (.100, -.088, 1.370), (-.095, -.088, 1.375), (.018, -.090, 1.555),
-                (.030, -.070, 1.215), (-.040, -.082, 1.280)):
-        bolt(c, V(end), .0105)
     # 右腕の外側の棘の房(本人の右 = -X)
     for i in range(9):
         t = i / 8; a = V((-.30, .05, 1.35)).lerp(V((-.40, -.02, .92)), t)
@@ -213,6 +204,25 @@ def abysbell():
         tube(P, [a, a.lerp(b, .5) + V((-.04, rnd.uniform(-.03, .03), -.03)), b], [.017, .008, .016], bone, seg=8, n=10)
     merge(P, bone, .008, bump=.025, bsize=.07)
     merge(P, skin, .0055, bump=.018, bsize=.035, stretch=(.5, .5, 3.0))
+    # 胸の稲妻状の亀裂(中心から上下左右へ枝分かれ)。体と襟の表面に沿わせる
+    from mathutils.bvhtree import BVHTree
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get()
+    surf = [BVHTree.FromObject(o, dg) for o in P if o.name.startswith(("merged_a_skin", "plate_collar"))]
+
+    def on_skin(q):
+        hits = [h[0].y for h in (t.ray_cast(V((q.x, -1, q.z)), V((0, 1, 0))) for t in surf) if h[0] is not None]
+        return V((q.x, min(hits) - .003, q.z)) if hits else q
+
+    def bolt(a, b, r, fork=True):
+        pts = [a] + [a.lerp(b, i / 5) + V((rnd.uniform(-.016, .016), 0, rnd.uniform(-.016, .016))) for i in range(1, 5)] + [b]
+        fine = [on_skin(u.lerp(w, t / 6)) for u, w in zip(pts, pts[1:]) for t in range(6)] + [on_skin(b)]
+        tube(P, fine, [r, r * .65, r * .35, .001], crack, seg=8, n=len(fine))
+        if fork:
+            m_ = pts[2]; bolt(m_, m_ + (b - a) * .35 + V((rnd.uniform(-.05, .05), 0, rnd.uniform(-.04, .04))), r * .55, False)
+    c = V((0, 0, 1.425))
+    ball(P, on_skin(c), .024, crack, (1, .35, 1.5))
+    for end in ((.12, 0, 1.515), (-.12, 0, 1.52), (.095, 0, 1.37), (-.09, 0, 1.372), (.015, 0, 1.55), (.025, 0, 1.22), (-.035, 0, 1.285)):
+        bolt(c, V(end), .0095)
     return P
 
 
@@ -302,7 +312,12 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     A = abysbell()
     head = [o for o in A if o.name.startswith("face")]
+    studio0 = L.studio
     for group, prefix, dist in ((A, "v_", 2.7), (head, "extra_", 9.0)):
+        if prefix == "extra_":
+            def studio_low(objs, *a, **k):
+                r = studio0(objs, *a, **k); bpy.context.scene.objects["backdrop"].location.z -= 2.0; return r
+            L.studio = studio_low
         L.SIX = [(prefix + n, d) for n, d in (("right", (1, 0, 0)), ("left", (-1, 0, 0)), ("front", (0, 1, 0)), ("back", (0, -1, 0)))]
         L.SIX += [(prefix + "34", (-.55, .83, .12)), (prefix + "top", (0, 0, 1))]
         bpy.context.scene.view_settings.exposure = -1.15
