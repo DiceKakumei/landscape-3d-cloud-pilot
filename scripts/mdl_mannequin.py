@@ -74,10 +74,10 @@ for s in "LR":
 
 BODY = (0.45, 0.45, 0.44)   # 白飛びしない明るさのグレー(トレス元として輪郭と陰影を読みやすく)
 INK = (0.03, 0.03, 0.035)
-# 向きの目印(トレス用)。部品のローカル座標(原点=支点、回転なし)で (軸, 値, 前側だけか)。線の半幅2.5mm
-MARKS = {"mnq_head": [("X", 0.0, False), ("Z", 0.073, True)],   # 正中線(前〜頭頂)・目の高さの線(前だけ)
-         "mnq_chest": [("X", 0.0, True), ("Z", 0.20, True)],    # 正中線・胸の高さの線(前だけ)
-         "mnq_pelvis": [("X", 0.0, True)]}                       # 正中線(前だけ)
+# 向きの目印(トレス用)。部品のローカル座標(原点=支点、回転なし)で (軸, 値)。前後とも一周する。前後は鼻で見分ける
+MARKS = {"mnq_head": [("X", 0.0), ("Z", 0.073)],    # 正中線(顔〜頭頂〜後頭部)・目の高さの線
+         "mnq_chest": [("X", 0.0), ("Z", 0.20)],    # 正中線(胸・背中)・胸の高さの線
+         "mnq_pelvis": [("X", 0.0)]}                # 正中線(前・後ろ)
 
 
 GRID = 0.03          # 格子の間隔(m)。部品のローカル座標で x・y・z とも同じ間隔=正方形のマス
@@ -112,10 +112,8 @@ def body_mat(name, lines=()):
         g = op("LESS_THAN", d, GRID_HW); grid = g if grid is None else op("MAXIMUM", grid, g)
     out = color(grid, GRID_INK, BODY)
     mask = None
-    for ax, v, front in lines:
+    for ax, v in lines:
         line = op("LESS_THAN", op("ABSOLUTE", op("SUBTRACT", sep.outputs[ax], v)), MARK_HW)
-        if front: line = op("MULTIPLY", line, op("GREATER_THAN", sep.outputs["Y"], 0.0))
-        elif ax == "X": line = op("MULTIPLY", line, op("GREATER_THAN", sep.outputs["Y"], -0.01))
         mask = line if mask is None else op("MAXIMUM", mask, line)
     if mask is not None: out = color(mask, INK, out)
     K(out, b.inputs["Base Color"])
@@ -139,6 +137,9 @@ def build():
     parts.append((part("mnq_neck", [(0.03, 1.45), (0.047, 1.46), (0.045, 1.52), (0.043, 1.575), (0.025, 1.585)], (0, 0, 0), up, J["neck"]), "neck"))
     parts.append((part("mnq_head", [(0.02, 1.515), (0.05, 1.528), (0.074, 1.565), (0.087, 1.625), (0.09, 1.67), (0.08, 1.712), (0.055, 1.738), (0.02, 1.75)],
                        (0, 0.012, 0), up, J["head"], sy=1.2), "head"))
+    # 鼻(前後の見分け用)。目の線(z=1.633)の下、顔の前面から少し下向きに出す
+    parts.append((part("mnq_nose", [(0.007, 0.0), (0.013, 0.012), (0.013, 0.026), (0.008, 0.036), (0.003, 0.04)],
+                       (0, 0.098, 1.612), (0, 1, -0.35), J["head"], sx=1.0, sy=1.35), "head"))
     for s in "LR":
         g = lambda k: J[f"{k}.{s}"]
         for nm, a, b_, rs, sx, sy in (("upper_arm", "sh", "el", [(0.05, 0.03), (0.051, 0.12), (0.045, 0.6), (0.039, 0.92)], 1.0, 1.0),
