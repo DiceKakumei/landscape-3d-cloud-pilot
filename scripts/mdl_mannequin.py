@@ -90,7 +90,7 @@ GRID_INK = (0.16, 0.16, 0.17)
 def body_mat(name, lines=()):
     """本体の材質。静止姿勢の座標(属性 rest)で、正方形の格子と、向きの目印(lines)を描く。
     rest を使うので、ポーズを付けても線は体についていく"""
-    m, b = L.principled(name, BODY, rough=0.42, coat=0.3, coat_rough=0.25)
+    m, b = L.principled(name, BODY, rough=1.0, coat=0.0)   # 反射なし(形を取りやすく)
     L.add_bump(m, b, 900, 0.04)
     nt = m.node_tree; N = nt.nodes.new; K = nt.links.new
     at = N("ShaderNodeAttribute"); at.attribute_name = "rest"
@@ -171,7 +171,7 @@ def curl(arm, s, deg, thumb=None):
 def build():
     global MATS
     skin = body_mat("mannequin_white")
-    jnt, b2 = L.principled("mannequin_joint", (0.07, 0.07, 0.08), rough=0.35, coat=0.5, coat_rough=0.15)
+    jnt, b2 = L.principled("mannequin_joint", (0.07, 0.07, 0.08), rough=1.0, coat=0.0)
     L.add_bump(jnt, b2, 900, 0.03)
     MATS = [skin, jnt]
     J = joints(); parts = []  # (obj, bone)
@@ -269,8 +269,8 @@ def pose_shots(objs, arm, outdir, samples, width):
 # 物理シミュレーション(フレームを進める Soft Body)ではなく、ポーズを付けた瞬間に決まる「接触の変形」。
 # やわらかい部品に、コレクション mnq_colliders の物(マネキンの手・椅子など)が食い込むと、
 # 食い込んだ点を相手の表面まで押し戻し(へこみ=相手の形)、押しのけた分をまわりに盛り上げる(ふくらみ)。
-SOFT = {"mnq_head": 1.0, "mnq_chest": 1.0, "mnq_pelvis": 1.4, "mnq_upper_arm.L": 1.2, "mnq_upper_arm.R": 1.2,
-        "mnq_thigh.L": 1.4, "mnq_thigh.R": 1.4, "mnq_shin.L": 1.0, "mnq_shin.R": 1.0}   # 部品名: ふくらみの強さ
+SOFT = {"mnq_head": 6, "mnq_chest": 6, "mnq_pelvis": 9, "mnq_upper_arm.L": 8, "mnq_upper_arm.R": 8,
+        "mnq_thigh.L": 11, "mnq_thigh.R": 11, "mnq_shin.L": 8, "mnq_shin.R": 8}   # 部品名: ふくらみの強さ(太ももは断面積がほぼ保たれる値)
 HARD = ("mnq_hand.", "mnq_thumb_", "mnq_index_", "mnq_middle_", "mnq_ring_", "mnq_pinky_")  # 押す側(マネキンの手)
 
 
@@ -291,7 +291,7 @@ def soft_tree():
         if sc is not None:
             if isinstance(sc, (int, float)): n.inputs[3].default_value = sc
             else: K(sc, n.inputs[3])
-        return n.outputs["Value"] if op == "DOT_PRODUCT" else n.outputs["Vector"]
+        return n.outputs["Value"] if op in ("DOT_PRODUCT", "LENGTH") else n.outputs["Vector"]
 
     def m(op, a, b=None):
         n = N("ShaderNodeMath"); n.operation = op
@@ -304,21 +304,22 @@ def soft_tree():
     ci = N("GeometryNodeCollectionInfo"); ci.transform_space = "RELATIVE"; K(gi.outputs["Colliders"], ci.inputs["Collection"])
     rz = N("GeometryNodeRealizeInstances"); K(ci.outputs[0], rz.inputs[0])
     P = N("GeometryNodeInputPosition").outputs[0]; Nn = N("GeometryNodeInputNormal").outputs[0]
-    px = N("GeometryNodeProximity"); px.target_element = "FACES"
-    print("PROX in", [i.name for i in px.inputs], "out", [o.name for o in px.outputs]); print("SNS in", [i.name for i in N("GeometryNodeSampleNearestSurface").inputs])
-    K(rz.outputs[0], px.inputs[0]); K(P, next(i for i in px.inputs if i.name in ("Source Position", "Sample Position")))
-    sn = N("GeometryNodeSampleNearestSurface"); sn.data_type = "FLOAT_VECTOR"
-    K(rz.outputs[0], sn.inputs["Mesh"]); K(N("GeometryNodeInputNormal").outputs[0], sn.inputs["Value"]); K(P, sn.inputs["Sample Position"])
-    C = px.outputs["Position"]; dist = px.outputs["Distance"]; NC = sn.outputs["Value"]
-    toP = vm("SUBTRACT", P, C)
-    inside = m("MULTIPLY", m("LESS_THAN", vm("DOT_PRODUCT", toP, NC), 0.0), m("LESS_THAN", dist, gi.outputs["Max Depth"]))
-    if "Is Valid" in px.outputs: inside = m("MULTIPLY", inside, px.outputs["Is Valid"])
+    # 体の内側(法線の逆)へ光線を飛ばし、相手の中から出る面(法線が光線と同じ向き)に当たれば「食い込んでいる」
+    dirn = vm("SCALE", Nn, sc=-1.0)
+    rc = N("GeometryNodeRaycast"); K(rz.outputs[0], rc.inputs["Target Geometry"]); K(P, rc.inputs["Source Position"])
+    K(dirn, rc.inputs["Ray Direction"]); K(gi.outputs["Max Depth"], rc.inputs["Ray Length"])
+    C = rc.outputs["Hit Position"]; dist = rc.outputs["Hit Distance"]
+    inside = m("MULTIPLY", rc.outputs["Is Hit"], m("GREATER_THAN", vm("DOT_PRODUCT", rc.outputs["Hit Normal"], dirn), 0.0))
+    NC = dirn
     depth = m("MULTIPLY", inside, dist)
-    push = vm("SCALE", vm("ADD", vm("SUBTRACT", C, P), vm("SCALE", NC, sc=0.0005)), sc=inside)   # 相手の表面の少し外まで
+    push = vm("SCALE", vm("ADD", vm("SUBTRACT", C, P), vm("SCALE", NC, sc=0.0005)), sc=inside)   # 相手の表面の少し外まで(体の内側へ)
     bl = N("GeometryNodeBlurAttribute"); bl.data_type = "FLOAT_VECTOR"; K(push, bl.inputs["Value"]); K(gi.outputs["Smooth"], bl.inputs["Iterations"])
-    bd = N("GeometryNodeBlurAttribute"); bd.data_type = "FLOAT"; K(depth, bd.inputs["Value"]); K(gi.outputs["Spread"], bd.inputs["Iterations"])
-    bulge = m("MULTIPLY", m("MULTIPLY", bd.outputs[0], gi.outputs["Bulge"]), m("SUBTRACT", 1.0, inside))
-    outside = vm("ADD", bl.outputs[0], vm("SCALE", Nn, sc=bulge))     # へこみの縁はなめらかに、まわりは法線方向にふくらむ
+    # ふくらみ: 押し戻しの向きと量を広くぼかし、押された向きに直角な成分だけ外へ出す(上から押せば横へ逃げる)
+    bd = N("GeometryNodeBlurAttribute"); bd.data_type = "FLOAT_VECTOR"; K(push, bd.inputs["Value"]); K(gi.outputs["Spread"], bd.inputs["Iterations"])
+    mag = vm("LENGTH", bd.outputs[0]); u = vm("NORMALIZE", bd.outputs[0])
+    perp = vm("SUBTRACT", Nn, vm("SCALE", u, sc=vm("DOT_PRODUCT", Nn, u)))
+    bulge = m("MULTIPLY", m("MULTIPLY", mag, gi.outputs["Bulge"]), m("SUBTRACT", 1.0, inside))
+    outside = vm("ADD", bl.outputs[0], vm("SCALE", perp, sc=bulge))     # へこみの縁はなめらかに
     sw = N("GeometryNodeSwitch"); sw.input_type = "VECTOR"
     K(m("GREATER_THAN", inside, 0.5), sw.inputs["Switch"]); K(outside, sw.inputs["False"]); K(push, sw.inputs["True"])
     sp = N("GeometryNodeSetPosition"); K(gi.outputs["Geometry"], sp.inputs["Geometry"]); K(sw.outputs[0], sp.inputs["Offset"])
@@ -334,9 +335,9 @@ def soft_setup(objs):
     t = soft_tree(); ids = {it.name: it.identifier for it in t.interface.items_tree if getattr(it, "in_out", "") == "INPUT"}
     for o in objs:
         if o.name not in SOFT: continue
-        o.modifiers["subd"].render_levels = 3   # へこみに相手の形が出るよう、描画は細かく
+        o.modifiers["subd"].levels = o.modifiers["subd"].render_levels = 3   # へこみに相手の形が出るよう細かく(広がりの回数が表示と描画で同じになるよう両方3)
         md = o.modifiers.new("soft_contact", "NODES"); md.node_group = t
-        md[ids["Colliders"]] = col; md[ids["Bulge"]] = SOFT[o.name]; md[ids["Spread"]] = 14
+        md[ids["Colliders"]] = col; md[ids["Bulge"]] = SOFT[o.name]; md[ids["Spread"]] = 300
         md[ids["Smooth"]] = 2; md[ids["Max Depth"]] = 0.05
     return col
 
