@@ -46,7 +46,7 @@ def bust_tree():
     gi = N("NodeGroupInput"); go = N("NodeGroupOutput"); G = gi.outputs
 
     def lk(v, sock):
-        if isinstance(v, (int, float)): sock.default_value = v
+        if isinstance(v, (int, float, tuple)): sock.default_value = v
         else: Kl(v, sock)
 
     def m(op, a, b=None, c=None):
