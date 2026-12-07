@@ -1,0 +1,91 @@
+name: Render eevee
+
+# Releaseにある.blendを、中身を変えずにファイルの設定どおり(エンジン・コンポジット含む)で連番PNG→MP4にする
+# gh workflow run render_eevee.yml -f source_tag=rs-int-user1 -f tag=rs-int-render1
+# 結果: gh release download <tag> -p "<tag>.mp4" -p "frames.zip"
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_tag: {description: '.blendが添付されたReleaseのタグ名', required: true}
+      tag: {description: '結果を添付するReleaseのタグ名', required: true}
+      base_url: {description: '比較元の.blendのURL', required: false, default: 'https://github.com/DiceKakumei/landscape-3d-cloud-pilot/releases/download/live-rs-13/extra_int.blend'}
+
+permissions:
+  contents: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  TAG: ${{ inputs.tag }}
+  SOURCE: ${{ inputs.source_tag }}
+  PARTS: 20
+
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes "eevee render of $SOURCE"
+
+  render:
+    needs: prep
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - name: Download Blender
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libegl-mesa0 libgl1-mesa-dri libgles2 libxkbcommon0 libsm6 libxi6 libxrender1 libxxf86vm1 libxfixes3 >/dev/null
+          for base in https://download.blender.org https://mirrors.ocf.berkeley.edu/blender https://mirror.clarkson.edu/blender; do
+            curl -fL -o blender.tar.xz "$base/release/Blender5.0/blender-5.0.1-linux-x64.tar.xz" && xz -t blender.tar.xz && break
+          done
+          tar -xf blender.tar.xz && mv blender-5.0.1-linux-x64 blender
+          echo "$(pwd)/blender" >> "$GITHUB_PATH"
+      - name: Render part
+        run: |
+          gh release download "$SOURCE" --repo "$GITHUB_REPOSITORY" -p '*.blend' -O scene.blend
+          blender -b scene.blend --python-expr "import bpy;s=bpy.context.scene;open('r.txt','w').write(f'{s.frame_start} {s.frame_end} {s.render.fps/s.render.fps_base:g}')"
+          read FS FE FPS < r.txt
+          if [ "$PART" = 0 ]; then echo $FPS > fps.txt; cat r.txt; gh release upload "$TAG" fps.txt --repo "$GITHUB_REPOSITORY"; fi
+          N=$((FE - FS + 1)); K=$(( (N + PARTS - 1) / PARTS ))
+          S=$((FS + PART * K)); E=$((S + K - 1)); [ $E -gt $FE ] && E=$FE
+          [ $S -gt $FE ] && exit 0
+          mkdir -p out
+          blender -b scene.blend -o "$PWD/out/f_####" -F PNG -s $S -e $E -a
+          zip -qj "part$(printf %02d $PART).zip" out/*.png
+          gh release upload "$TAG" part*.zip --repo "$GITHUB_REPOSITORY"
+
+  inspect:
+    needs: prep
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -fL -o b.tar.xz https://download.blender.org/release/Blender5.0/blender-5.0.1-linux-x64.tar.xz && tar -xf b.tar.xz
+          B=$PWD/blender-5.0.1-linux-x64/blender
+          gh release download "$SOURCE" --repo "$GITHUB_REPOSITORY" -p '*.blend'
+          curl -fL -o base.blend "${{ inputs.base_url }}"
+          $B -b base.blend --python scripts/rb_dump.py -- base.json
+          $B -b "$(ls *.blend | grep -v '^base.blend$')" --python scripts/rb_dump.py -- user.json
+          python3 scripts/rb_diff.py base.json user.json > diff.txt; wc -l diff.txt
+          gh release upload "$TAG" diff.txt user.json --repo "$GITHUB_REPOSITORY"
+
+  join:
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p 'fps.txt'
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p 'part*.zip'
+          mkdir f && for z in part*.zip; do unzip -q "$z" -d f; done
+          ls f | wc -l
+          FIRST=$(ls f | head -1 | sed 's/f_0*\([0-9]*\).png/\1/')
+          ffmpeg -y -framerate $(cat fps.txt) -start_number $FIRST -i f/f_%04d.png -c:v libx264 -pix_fmt yuv420p -crf 16 "$TAG.mp4"
+          (cd f && zip -q ../frames.zip *.png)
+          gh release upload "$TAG" "$TAG.mp4" frames.zip --repo "$GITHUB_REPOSITORY"
+          for z in part*.zip; do gh release delete-asset "$TAG" "$z" --repo "$GITHUB_REPOSITORY" -y; done
