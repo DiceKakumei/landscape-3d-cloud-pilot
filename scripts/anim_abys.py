@@ -460,6 +460,12 @@ def main():
         sc.frame_set(n)
         r.filepath = os.path.abspath(f"{outdir}/f{n:04d}.png")
         bpy.ops.render.render(write_still=True)
+    if frames:   # 確認用: 握っている手の寄りを2方向から
+        sc.frame_set(500); cam.animation_data_clear(); cam.data.animation_data_clear(); cam.data.lens = 85
+        for i, d in enumerate(((0.9, 0.5, 0.3), (-0.2, 1.0, -0.2))):
+            cam.location = sword.location + Vector(d).normalized() * 0.8
+            cam.rotation_euler = (sword.location - cam.location).to_track_quat("-Z", "Y").to_euler()
+            r.filepath = os.path.abspath(f"{outdir}/grip{i}.png"); bpy.ops.render.render(write_still=True)
 
 
 main()
