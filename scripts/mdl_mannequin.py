@@ -379,7 +379,7 @@ def max_pen(pts, tree):
 
 
 def contact_shots(objs, arm, outdir, samples, width, col):
-    """確認用の場面: 椅子に座る(太もも・お尻)と、頬杖(頬)。接触の変形あり/なしを撮り比べる"""
+    """確認用の場面: 椅子に座り(太もも・お尻)、右肘を右膝について頬杖(頬)。接触の変形あり/なしを撮り比べる"""
     by = {o.name: o for o in objs}; ab = lambda p: p - arm.location   # 世界→アーマチュア空間(移動だけ)
     soft_on(objs, False)
     # 座る: 太ももを前へ水平、すねを下へ。足首が元の高さに来るまで全体を下げる
@@ -394,29 +394,44 @@ def contact_shots(objs, arm, outdir, samples, width, col):
     seat.data.materials.append(L.principled("chair_wood", (0.25, 0.16, 0.09), rough=0.5)[0])
     bv = seat.modifiers.new("bevel", "BEVEL"); bv.width = 0.008; bv.segments = 3
     col.objects.link(seat)
-    # 頬杖: 右手を握り、こぶしの上に右の頬をのせる。こぶしが頬に1.5cm食い込む位置を探す
-    curl(arm, "R", 95, thumb=45); bpy.context.view_layer.update()
-    head = by["mnq_head"]; hc = head.matrix_world @ Vector((0, 0, 0.07))
-    dr = Vector((0.85, 0.45, -0.45)).normalized(); tree = bvh_world(head)
-    C, *_ = tree.ray_cast(hc + dr * 0.4, -dr)
-    v = Vector((-0.45, -0.35, 1.0)).normalized()
-    S = ab(arm.matrix_world @ arm.pose.bones["upper_arm.R"].head)
+    # 頬杖: 前かがみになり、右肘を右膝の上につき、握った右手のこぶしに右の頬をのせる
+    curl(arm, "R", 95, thumb=45)
+    knee = ab(arm.matrix_world @ arm.pose.bones["thigh.R"].tail)
+    E = knee + Vector((0.01, -0.02, 0.053 + 0.035))     # 肘の球(半径4cm)が膝の球(半径5.3cm)の上に乗る位置
     fist = [o for o in objs if o.name.endswith(".R") and o.name.startswith(HARD)]
+    head = by["mnq_head"]; hb = arm.data.bones["head"]; hp = arm.pose.bones["head"]
 
-    def place(s_):
-        Wt = ab(C) - v * s_; dv = Wt - S; dl = dv.length; u = dv / dl
-        a = (UA * UA - FA * FA + dl * dl) / (2 * dl); r = math.sqrt(max(UA * UA - a * a, 0.0)); c0 = S + u * a
-        e1 = u.orthogonal().normalized(); e2 = u.cross(e1)
-        E = max((c0 + (e1 * math.cos(t) + e2 * math.sin(t)) * r for t in [k * math.pi / 90 for k in range(180)]),
-                key=lambda e: (Wt - e).normalized().dot(v))   # 前腕がなるべく v の向き(下から頬へ)になる肘
-        aim(arm, "upper_arm.R", E - S); aim(arm, "forearm.R", Wt - E); aim(arm, "hand.R", Wt - E)
-        return max_pen(world_pts(fist), tree)
-    lo_, hi_ = 0.0, 0.3
-    for _ in range(16):
+    def lean(a_):   # 腰から前へ a_ 度倒す(腕の付け根から肘までが上腕の長さになる角度を探す)
+        arm.pose.bones["spine"].rotation_quaternion = (1, 0, 0, 0); rot(arm, "spine", (1, 0, 0), -a_)
+        bpy.context.view_layer.update(); return (ab(arm.matrix_world @ arm.pose.bones["upper_arm.R"].head) - E).length
+    lo_, hi_ = 0.0, 80.0
+    for _ in range(18):
         mid = (lo_ + hi_) / 2
-        if place(mid) > 0.015: lo_ = mid
+        if lean(mid) > UA: lo_ = mid
         else: hi_ = mid
-    pen = place(hi_); print("CHEEK pen", round(pen, 4), "s", round(hi_, 3), "SEAT top", round(top, 3))
+    lean(lo_); S = ab(arm.matrix_world @ arm.pose.bones["upper_arm.R"].head); aim(arm, "upper_arm.R", E - S)
+    # 左腕は下へ垂らす
+    for n in ("upper_arm.L", "forearm.L", "hand.L"): aim(arm, n, Vector((-0.2, 0.1, -1)))
+
+    def cheek():
+        bpy.context.view_layer.update(); tree = bvh_world(head)
+        Rm = (arm.matrix_world @ hp.matrix @ hb.matrix_local.inverted()).to_3x3()
+        hc = arm.matrix_world @ hp.matrix @ hb.matrix_local.inverted() @ Vector((0, 0.012, 1.63))
+        d = (Rm @ Vector((0.75, 0.35, -0.55))).normalized()   # 右の頬(横・前・下寄り)
+        C_, *_ = tree.ray_cast(hc + d * 0.4, -d); return C_, tree
+
+    def place(b_):   # 首を前へ b_ 度、頭を右へ12度かしげ、前腕を頬へ向ける
+        for n in ("neck", "head"): arm.pose.bones[n].rotation_quaternion = (1, 0, 0, 0)
+        rot(arm, "neck", (1, 0, 0), -b_); rot(arm, "head", (0, 1, 0), 12)
+        C_, tree = cheek(); aim(arm, "forearm.R", ab(C_) - E); aim(arm, "hand.R", ab(C_) - E)
+        return max_pen(world_pts(fist), tree), C_
+    lo_, hi_ = -30.0, 60.0
+    for _ in range(18):
+        mid = (lo_ + hi_) / 2
+        if place(mid)[0] > 0.02: hi_ = mid
+        else: lo_ = mid
+    pen, C = place(lo_)
+    print("CHEEK pen", round(pen, 4), "neck", round(lo_, 1), "SEAT top", round(top, 3))
     # 撮影
     s = L.sc(); allo = objs + [seat]; lo, hi = L.studio(allo, face=(0.6, 0.8, 0.3)); size = max(hi - lo); cen = (lo + hi) / 2
     s.render.engine = "CYCLES"; s.cycles.samples = samples; s.cycles.use_denoising = True; s.view_settings.view_transform = "Standard"
@@ -429,10 +444,12 @@ def contact_shots(objs, arm, outdir, samples, width, col):
         cz = top + 0.04; cam = L.camera("c", Vector((0, 1.5, cz)), Vector((0, 0, cz)), ortho=0.55)
         cam.data.clip_start = 1.5 - thy; L.aim_lights(Vector((0, thy, cz)), (0.2, 1, 0.3))
         L.shoot(cam, f"{outdir}/extra_thigh_cut_{tag}.png", (width // 2, width // 2)); bpy.data.objects.remove(cam)
-        # 頬の寄りと、頬の高さで水平に切った断面(上から)
-        L.aim_lights(C, (0.75, 0.6, 0.1)); cam = L.camera("c", C + Vector((0.75, 0.6, 0.1)).normalized() * 0.45, C, lens=85)
+        L.aim_lights(cen, (1, 0.1, 0.15)); cam = L.camera("c", cen + Vector((1, 0.1, 0.15)).normalized() * size * 3.2, cen, lens=85)
+        L.shoot(cam, f"{outdir}/extra_sit_side_{tag}.png", (width, width)); bpy.data.objects.remove(cam)
+        # 頬の寄りと、頬の位置で前後に切った断面(前から)
+        L.aim_lights(C, (0.8, 0.5, -0.1)); cam = L.camera("c", C + Vector((0.8, 0.5, -0.1)).normalized() * 0.45, C, lens=85)
         L.shoot(cam, f"{outdir}/extra_cheek_{tag}.png", (width // 2, width // 2)); bpy.data.objects.remove(cam)
-        cam = L.camera("c", C + Vector((0, 0, 1.0)), C, ortho=0.3); cam.data.clip_start = 1.0; L.aim_lights(C, (0.3, 0.5, 1))
+        cam = L.camera("c", C + Vector((0, 1.0, 0)), C, ortho=0.3); cam.data.clip_start = 1.0; L.aim_lights(C, (0.3, 1, 0.3))
         L.shoot(cam, f"{outdir}/extra_cheek_cut_{tag}.png", (width // 2, width // 2)); bpy.data.objects.remove(cam)
     soft_on(objs, True)
     for n in ("backdrop", "key", "fill", "rim"): bpy.data.objects.remove(s.objects[n])
