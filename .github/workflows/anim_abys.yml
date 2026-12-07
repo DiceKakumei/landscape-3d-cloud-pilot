@@ -1,0 +1,73 @@
+name: Anim abys (マネキン戦闘アニメ)
+
+# 本番:   gh workflow run anim_abys.yml -f tag=abys-anim-v1
+# 確認用: gh workflow run anim_abys.yml -f tag=abys-chk1 -f parts='[0]' -f frames=1,150,300 -f samples=8
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+      parts:
+        default: '[0,1,2,3,4,5,6,7]'
+      frames:
+        default: ''
+      samples:
+        default: '12'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --title "${{ inputs.tag }}" --notes anim_abys || true
+  render:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Blender
+        id: bcache
+        uses: actions/cache@v4
+        with:
+          path: blender
+          key: blender-5.0.1-linux-x64
+      - name: Download Blender
+        if: steps.bcache.outputs.cache-hit != 'true'
+        run: |
+          for u in https://download.blender.org/release https://mirrors.ocf.berkeley.edu/blender/release https://ftp.nluug.nl/pub/graphics/blender/release https://mirror.clarkson.edu/blender/release; do
+            curl -L -f --retry 3 -o blender.tar.xz "$u/Blender5.0/blender-5.0.1-linux-x64.tar.xz" && tar -xf blender.tar.xz && break
+            echo "failed: $u"; rm -rf blender.tar.xz blender-5.0.1-linux-x64
+          done
+          mv blender-5.0.1-linux-x64 blender
+      - name: Libs
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libegl-mesa0 libgl1-mesa-dri libgles2
+      - name: Render
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./blender/blender -b --python-exit-code 1 --python scripts/anim_abys.py -- out ${{ matrix.part }} "${{ inputs.frames }}" ${{ inputs.samples }}
+          cd out && zip -q -0 ../part${{ matrix.part }}.zip *.png && cd ..
+          gh release upload "${{ inputs.tag }}" part${{ matrix.part }}.zip $(ls out/*.blend 2>/dev/null) --clobber -R "$GITHUB_REPOSITORY"
+  video:
+    needs: render
+    if: inputs.frames == ''
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          gh release download "${{ inputs.tag }}" -p 'part*.zip' -R "$GITHUB_REPOSITORY"
+          mkdir f && for z in part*.zip; do unzip -q -o "$z" -d f; done
+          test "$(ls f/*.png | wc -l)" = 720
+          ffmpeg -y -framerate 24 -i f/f%04d.png -c:v libx264 -crf 20 -pix_fmt yuv420p abys_anim.mp4
+          gh release upload "${{ inputs.tag }}" abys_anim.mp4 --clobber -R "$GITHUB_REPOSITORY"
