@@ -74,9 +74,9 @@ for s in "LR":
 
 def build():
     global MATS
-    skin, b = L.principled("mannequin_white", (0.80, 0.79, 0.76), rough=0.42, coat=0.3, coat_rough=0.25)
+    skin, b = L.principled("mannequin_white", (0.60, 0.59, 0.56), rough=0.42, coat=0.3, coat_rough=0.25)
     L.add_bump(skin, b, 900, 0.04)
-    jnt, b2 = L.principled("mannequin_joint", (0.50, 0.50, 0.52), rough=0.35, coat=0.5, coat_rough=0.15)
+    jnt, b2 = L.principled("mannequin_joint", (0.32, 0.32, 0.34), rough=0.35, coat=0.5, coat_rough=0.15)
     L.add_bump(jnt, b2, 900, 0.03)
     MATS = [skin, jnt]
     J = joints(); parts = []  # (obj, bone)
@@ -101,7 +101,7 @@ def build():
         # 手: ミトン形(手のひらは体の側を向く)+親指
         d = g("tip") - g("wr")
         parts.append((part(f"mnq_hand.{s}", [(0.018, 0.0), (0.03, 0.02), (0.043, 0.065), (0.044, 0.115), (0.034, 0.16), (0.012, HD - 0.002)],
-                           g("wr"), d, g("wr"), sx=0.48), f"hand.{s}"))
+                           g("wr"), d, g("wr"), sx=0.6), f"hand.{s}"))
         t0 = g("wr") + d.normalized() * 0.035 + Vector((0, 0.03, 0))
         parts.append((part(f"mnq_thumb.{s}", [(0.009, 0.0), (0.014, 0.01), (0.013, 0.04), (0.007, 0.062)], t0, d.normalized() * 0.7 + Vector((0, 0.6, 0)), g("wr")), f"hand.{s}"))
         # 足: かかと→つま先の回転体、裏は平ら
