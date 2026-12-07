@@ -72,11 +72,43 @@ for s in "LR":
               (f"shin.{s}", f"kn.{s}", f"an.{s}", f"thigh.{s}"), (f"foot.{s}", f"an.{s}", f"toe.{s}", f"shin.{s}")]
 
 
+BODY = (0.45, 0.45, 0.44)   # 白飛びしない明るさのグレー(トレス元として輪郭と陰影を読みやすく)
+INK = (0.03, 0.03, 0.035)
+# 向きの目印(トレス用)。部品のローカル座標(原点=支点、回転なし)で (軸, 値, 前側だけか)。線の半幅2.5mm
+MARKS = {"mnq_head": [("X", 0.0, False), ("Z", 0.073, True)],   # 正中線(前〜頭頂)・目の高さの線(前だけ)
+         "mnq_chest": [("X", 0.0, True), ("Z", 0.20, True)],    # 正中線・胸の高さの線(前だけ)
+         "mnq_pelvis": [("X", 0.0, True)]}                       # 正中線(前だけ)
+
+
+def marked(name, lines, hw=0.0025):
+    """本体と同じ材質に、ローカル座標の線を INK で描く(後ろ半分に描かない線で前後が分かる)"""
+    m, b = L.principled(name, BODY, rough=0.42, coat=0.3, coat_rough=0.25)
+    L.add_bump(m, b, 900, 0.04)
+    nt = m.node_tree; N = nt.nodes.new; K = nt.links.new
+    tc = N("ShaderNodeTexCoord"); sep = N("ShaderNodeSeparateXYZ"); K(tc.outputs["Object"], sep.inputs[0])
+    def op(o, a, b=None):
+        n = N("ShaderNodeMath"); n.operation = o
+        for i, v in enumerate((a, b)):
+            if v is None: continue
+            if isinstance(v, (int, float)): n.inputs[i].default_value = v
+            else: K(v, n.inputs[i])
+        return n.outputs[0]
+    mask = None
+    for ax, v, front in lines:
+        line = op("LESS_THAN", op("ABSOLUTE", op("SUBTRACT", sep.outputs[ax], v)), hw)
+        if front: line = op("MULTIPLY", line, op("GREATER_THAN", sep.outputs["Y"], 0.0))
+        elif ax == "X": line = op("MULTIPLY", line, op("GREATER_THAN", sep.outputs["Y"], -0.01))
+        mask = line if mask is None else op("MAXIMUM", mask, line)
+    mix = N("ShaderNodeMix"); mix.data_type = "RGBA"; mix.inputs[6].default_value = (*BODY, 1); mix.inputs[7].default_value = (*INK, 1)
+    K(mask, mix.inputs["Factor"]); K(mix.outputs[2], b.inputs["Base Color"])
+    return m
+
+
 def build():
     global MATS
-    skin, b = L.principled("mannequin_white", (0.60, 0.59, 0.56), rough=0.42, coat=0.3, coat_rough=0.25)
+    skin, b = L.principled("mannequin_white", BODY, rough=0.42, coat=0.3, coat_rough=0.25)
     L.add_bump(skin, b, 900, 0.04)
-    jnt, b2 = L.principled("mannequin_joint", (0.32, 0.32, 0.34), rough=0.35, coat=0.5, coat_rough=0.15)
+    jnt, b2 = L.principled("mannequin_joint", (0.07, 0.07, 0.08), rough=0.35, coat=0.5, coat_rough=0.15)
     L.add_bump(jnt, b2, 900, 0.03)
     MATS = [skin, jnt]
     J = joints(); parts = []  # (obj, bone)
@@ -128,6 +160,8 @@ def build():
         o.modifiers.move(len(o.modifiers) - 1, 0)
         mw = o.matrix_world.copy(); o.parent = arm; o.matrix_world = mw
     print("BONES", len(ad.bones), "PARTS", len(parts))
+    for o, _ in parts:
+        if o.name in MARKS: o.data.materials[0] = marked(o.name + "_marks", MARKS[o.name])
     return [o for o, _ in parts], arm
 
 
