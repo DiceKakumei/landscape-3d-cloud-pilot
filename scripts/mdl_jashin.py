@@ -68,25 +68,52 @@ def merge(P, m, voxel, bump=0.0, bsize=0.05, stretch=(1, 1, 1)):
 
 def abysbell():
     P = []; rnd = random.Random(1)
-    skin = mat("a_skin", "1A1420", 0.45); face = mat("a_face", "332B38", 0.55); horn = mat("a_horn", "2B2024", 0.45)
-    memb = mat("a_memb", "3A1418", 0.55); green = mat("a_green", "1F8F78", 0.4, glow=1.2)
+    skin = mat("a_skin", "1A1420", 0.45); face = mat("a_face", "5A5260", 0.5); mouth = mat("a_mouth", "050307", 0.9); tooth = mat("a_tooth", "C9C2B4", 0.35); horn = mat("a_horn", "2B2024", 0.45)
+    memb = mat("a_memb", "4A1620", 0.55); green = mat("a_green", "1F8F78", 0.4, glow=1.2)
     eye = mat("a_eye", "7A7CFF", 0.3, glow=14); crack = mat("a_crack", "B080FF", 0.3, glow=9); white = mat("a_white", "D8D4E2", 0.4, glow=0.25)
     bone = mat("a_bone", "BDB8CC", 0.35, glow=0.15)
     # 胴(細い腰、広い胸)・首・頭
-    tube(P, [(0, .01, .98), (0, 0, 1.12), (0, 0, 1.30), (0, -.01, 1.48), (0, .01, 1.60)], [.095, .07, .125, .17, .08], skin, squash=.62)
+    tube(P, [(0, .012, .93), (0, .01, 1.02), (0, 0, 1.15), (0, 0, 1.30), (0, -.01, 1.48), (0, .01, 1.60)], [.035, .085, .068, .122, .17, .08], skin, squash=.62)
     tube(P, [(0, .01, 1.57), (0, 0, 1.68), (0, -.02, 1.75)], [.055, .042, .045], skin)
-    ball(P, (0, -.025, 1.815), .085, face, (0.88, 1.0, 1.12))
-    ball(P, (0, -.062, 1.755), .045, face, (0.85, 0.9, 0.8))
-    for k in range(-3, 4):                                   # むき出しの歯
-        tube(P, [(k * .009, -.103, 1.757), (k * .009, -.104, 1.738)], [.004, .001], white, seg=8, n=4)
+    ball(P, (0, -.005, 1.835), .074, face, (0.92, 1.0, 1.1))                       # 頭蓋
+    tube(P, [(0, -.035, 1.80), (0, -.062, 1.762), (0, -.080, 1.722)], [.052, .040, .014], face, squash=.8)    # 上あごから下あご
+    tube(P, [(0, -.050, 1.718), (0, -.088, 1.708), (0, -.096, 1.690)], [.028, .017, .003], face, seg=8)       # とがった顎先
+    tube(P, [(0, -.084, 1.868), (0, -.100, 1.835), (0, -.108, 1.792)], [.010, .008, .006], face, seg=8)       # 鼻すじ
+    ball(P, (0, -.086, 1.745), .030, mouth, (1.25, .55, .55))                     # 開いた口の闇
+    for k in range(-3, 4):                                                        # 上下の牙
+        x = k * .0085; y = -.106 + abs(k) * .0045; ln = .020 if abs(k) == 2 else .012
+        tube(P, [(x, y, 1.762), (x * 1.02, y - .003, 1.762 - ln)], [.0042, .0006], tooth, seg=8, n=5)
+        tube(P, [(x, y + .004, 1.727), (x * 1.02, y, 1.727 + ln * .8)], [.0038, .0006], tooth, seg=8, n=5)
     for s in (-1, 1):
-        ball(P, (s * .033, -.104, 1.823), .015, eye, (1.5, .6, .65))
-        tube(P, [(s * .004, -.112, 1.838), (s * .04, -.115, 1.850), (s * .08, -.07, 1.875)], [.012, .016, .006], horn, seg=8, n=10)
-        tube(P, [(s * .045, -.02, 1.89), (s * .11, 0, 2.00), (s * .15, -.01, 2.12), (s * .10, -.04, 2.25)], [.034, .028, .018, .002], horn)
-        # こめかみの翼状の膜
-        plate(P, [(s * .07, 0, 1.84), (s * .20, .02, 1.95), (s * .31, .04, 1.96), (s * .25, .03, 1.88), (s * .29, .04, 1.82),
-                  (s * .20, .03, 1.82), (s * .22, .03, 1.75), (s * .08, .0, 1.78)], memb, .006)
-        tube(P, [(s * .07, -.005, 1.84), (s * .19, .01, 1.94), (s * .31, .03, 1.96)], [.012, .008, .002], green, seg=8)
+        ball(P, (s * .033, -.069, 1.818), .022, mouth, (1.15, .55, .8))            # 目のくぼみ
+        ball(P, (s * .032, -.084, 1.817), .0095, eye, (1.7, .6, .6))
+        tube(P, [(s * .004, -.095, 1.834), (s * .032, -.098, 1.844), (s * .062, -.072, 1.868), (s * .082, -.030, 1.885)], [.008, .013, .010, .003], face, seg=8, n=14)   # 吊り上がる眉
+        tube(P, [(s * .068, -.040, 1.822), (s * .052, -.080, 1.788), (s * .026, -.092, 1.772)], [.012, .013, .005], face, seg=8, n=12)   # 頬骨
+        tube(P, [(s * .056, -.030, 1.775), (s * .042, -.064, 1.725), (s * .010, -.088, 1.702)], [.013, .010, .006], face, seg=8, n=12)   # 下あごの縁
+        tube(P, [(s * .035, -.01, 1.895), (s * .085, .005, 1.99), (s * .130, -.005, 2.11), (s * .090, -.045, 2.23)], [.030, .024, .015, .002], horn)
+        for j, (a, b) in enumerate((((.012, -.06, 1.895), (.022, -.075, 1.95)), ((.055, -.01, 1.89), (.10, -.02, 1.93)))):   # 小さな角
+            tube(P, [(s * a[0], a[1], a[2]), (s * b[0], b[1], b[2])], [.011, .001], horn, seg=8, n=6)
+        # こめかみから生えるコウモリの翼(腕の骨+4本の指の骨+裂けた膜)
+        root = V((s * .062, .01, 1.845)); wrist = V((s * .215, .035, 1.965))
+        tube(P, [root, V((s * .13, .02, 1.935)), wrist], [.019, .014, .011], horn, seg=8, n=14)
+        tube(P, [wrist, wrist + V((s * .012, -.012, .045)), wrist + V((s * .045, -.018, .062))], [.010, .006, .001], horn, seg=8, n=10)   # 爪
+        tips = [V((s * .52, .075, 1.975)), V((s * .475, .075, 1.84)), V((s * .35, .062, 1.755)), V((s * .215, .045, 1.73))]
+        fingers = []
+        for t_ in tips:
+            mid = wrist.lerp(t_, .5) + V((0, -.004, .035))
+            fingers.append(tube(P, [wrist, mid, t_], [.0095, .006, .0007], horn, seg=8, n=13))
+        edge = fingers + [L.catmull([root, V((s * .11, .02, 1.79)), V((s * .13, .025, 1.74))], 13)]
+        start = [root] + [wrist] * 0
+        for a, b in zip(edge, edge[1:]):
+            for k in range(12):
+                t0, t1 = k / 12, (k + 1) / 12
+                sag = lambda t: a[round(t * 12)].lerp(b[round(t * 12)], .5)
+                m0, m1 = sag(t0), sag(t1)
+                pull = lambda m, t: m.lerp(wrist, .24 * t ** 3)                    # 縁は指の間でえぐれる
+                for q in ([a[k], a[k + 1], pull(m1, t1), pull(m0, t0)], [pull(m0, t0), pull(m1, t1), b[k + 1], b[k]]):
+                    if len({tuple(round(c, 5) for c in v) for v in q}) == 4: plate(P, q, memb, .003)
+        plate(P, [root, wrist, edge[-1][6]], memb, .003)
+        tube(P, [root + V((0, -.012, 0)), V((s * .13, .004, 1.945)), wrist + V((0, -.012, .004))], [.004, .004, .002], green, seg=8, n=12)
         # 肩の張り出し
         tube(P, [(s * .13, .01, 1.52), (s * .23, 0, 1.58), (s * .33, .02, 1.70)], [.065, .045, .003], skin)
         tube(P, [(s * .15, -.045, 1.54), (s * .24, -.045, 1.60), (s * .32, -.005, 1.69)], [.006, .005, .001], green, seg=8)
@@ -101,8 +128,8 @@ def abysbell():
             tube(P, [a, a + V((x * s * .8, -.035, -.08)), a + V((x * s * 1.2, -.03, -.17)), a + V((x * s * 1.3, .0, -.22))], [.013, .01, .006, .001], skin, seg=8)
         tube(P, [wr + V((-s * .03, -.01, -.02)), wr + V((-s * .08, -.05, -.08)), wr + V((-s * .08, -.05, -.15))], [.016, .01, .001], skin, seg=8)
         # 脚(膝は前、足先に爪)
-        hip = V((s * .075, .01, 1.00)); kn = V((s * .15, -.05, .55)); an = V((s * .19, .04, .09))
-        tube(P, [hip, hip.lerp(kn, .45) + V((s * .012, 0, 0)), kn], [.082, .062, .038], skin)
+        hip = V((s * .075, .01, 1.00)); top = V((s * .018, .012, 1.12)); kn = V((s * .15, -.05, .55)); an = V((s * .19, .04, .09))
+        tube(P, [top, hip, hip.lerp(kn, .45) + V((s * .012, 0, 0)), kn], [.03, .074, .058, .038], skin)
         tube(P, [kn, kn.lerp(an, .35) + V((0, .03, 0)), an], [.04, .052, .024], skin)
         ball(P, an, .032, skin)
         for t in (-1, 0, 1):
@@ -115,7 +142,7 @@ def abysbell():
             for _ in range(3):
                 o = V((rnd.uniform(-.035, .035), -.045, 0))
                 tube(P, [a0 + o * .6, a0.lerp(a1, .5) + o * 1.15, a1 + o * .4], [.007, .009, .002], skin, seg=8, n=10)
-    ball(P, (0, .008, .99), .10, skin, (1.05, .72, .95))          # 腰の継ぎ目を埋める
+    ball(P, (0, .012, 1.0), .078, skin, (1.15, .8, 1.0))           # 腰の継ぎ目を埋める
     # 胸の放射状の亀裂
     c = V((0, -.128, 1.43))
     ball(P, c, .032, crack, (1, .5, 1.4))
@@ -141,6 +168,7 @@ def abysbell():
         a, b = spine[i] + V((-.09, 0, -.12)), spine[i + 4] + V((-.12, 0, -.15))
         tube(P, [a, a.lerp(b, .5) + V((-.04, rnd.uniform(-.03, .03), -.03)), b], [.017, .008, .016], bone, seg=8, n=10)
     merge(P, bone, .008, bump=.025, bsize=.07)
+    merge(P, face, .0032)
     merge(P, skin, .0055, bump=.018, bsize=.035, stretch=(.5, .5, 3.0))
     return P
 
@@ -229,18 +257,13 @@ def vridgald():
 def main():
     outdir, samples, width = L.args(); os.makedirs(outdir, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    A = abysbell(); B = vridgald()
-    for group, prefix, other in ((A, "v_", B), (B, "extra_", A)):
-        for o in other: o.hide_render = True
-        for o in group: o.hide_render = False
+    A = abysbell()
+    head = [o for o in A if o.name.startswith("merged_a_face")]
+    for group, prefix, dist in ((A, "v_", 2.7), (head, "extra_", 9.0)):
         L.SIX = [(prefix + n, d) for n, d in (("right", (1, 0, 0)), ("left", (-1, 0, 0)), ("front", (0, 1, 0)), ("back", (0, -1, 0)))]
-        L.SIX += [(prefix + "34", (-.55, .83, .2)), (prefix + "top", (0, 0, 1))]
+        L.SIX += [(prefix + "34", (-.55, .83, .12)), (prefix + "top", (0, 0, 1))]
         bpy.context.scene.view_settings.exposure = -1.15
-        L.render_six(group, outdir, samples, width, flip=True, aspect=1.0, dist=2.7)
-    for o in A + B: o.hide_render = False
-    for o in A:                                              # 並べた大きさ比(Aは B の手前)
-        o.location = o.location + V((0, -5.0, 0))
+        L.render_six(group, outdir, samples, width, flip=True, aspect=1.0, dist=dist)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(f"{outdir}/model.blend"))
-
 
 main()
