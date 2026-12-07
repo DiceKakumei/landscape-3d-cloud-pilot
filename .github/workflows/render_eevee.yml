@@ -10,6 +10,7 @@ on:
       source_tag: {description: '.blendが添付されたReleaseのタグ名', required: true}
       tag: {description: '結果を添付するReleaseのタグ名', required: true}
       frames: {description: 'テスト用: 描くフレーム番号を空白区切りで(例 "1 60 120")。空なら全フレーム', required: false, default: ''}
+      pre: {description: '描画前に実行するPython(1行)。ファイル自体は変えない', required: false, default: ''}
       base_url: {description: '比較元の.blendのURL', required: false, default: 'https://github.com/DiceKakumei/landscape-3d-cloud-pilot/releases/download/live-rs-13/extra_int.blend'}
 
 permissions:
@@ -58,7 +59,8 @@ jobs:
           if [ -n "$FR" ]; then set -- $FR; [ $PART -ge $# ] && exit 0; shift $PART; S=$1; E=$1; fi
           [ $S -gt $FE ] && exit 0
           mkdir -p out
-          blender -b scene.blend -o "$PWD/out/f_####" -F PNG -s $S -e $E -a
+          echo '${{ inputs.pre }}' > pre.py
+          blender -b scene.blend --python pre.py -o "$PWD/out/f_####" -F PNG -s $S -e $E -a
           zip -qj "part$(printf %02d $PART).zip" out/*.png
           gh release upload "$TAG" part*.zip --repo "$GITHUB_REPOSITORY"
 
