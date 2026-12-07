@@ -120,6 +120,53 @@ def body_mat(name, lines=()):
     return m
 
 
+FB = []   # 指のボーン: (名前, 頭, 尻尾, 親, 手のひらの向き)。Z軸=手のひらの向き → ローカルX軸まわりの+回転で指が曲がる
+FINGERS = [  # 名前, 付け根の幅方向の位置, 付け根の長さ方向の位置, 開き, 3節の長さ, 太さ(半径)
+    ("index", 0.027, 0.094, 0.07, (0.040, 0.024, 0.020), 0.0085),
+    ("middle", 0.009, 0.100, 0.0, (0.045, 0.028, 0.022), 0.0088),
+    ("ring", -0.009, 0.096, -0.06, (0.042, 0.026, 0.021), 0.0083),
+    ("pinky", -0.026, 0.088, -0.13, (0.032, 0.020, 0.018), 0.0072)]
+
+
+def phalanx(L_, r, tip=False):
+    """指の1節。両端は丸く(隣の節と重ねて、曲げても隙間が出ない)"""
+    e = 0.9 if tip else 0.75
+    return [(r * 0.3, -r * 0.75), (r * 0.8, -r * 0.45), (r, 0.0), (r * 0.96, L_ * 0.5), (r * 0.92, L_), (r * 0.65, L_ + r * 0.55 * e), (r * 0.22, L_ + r * 0.85 * e)]
+
+
+def hand(s, W, d, parts):
+    d = d.normalized(); xs = 1 if s == "R" else -1
+    n = Vector((-xs, 0, 0)); n = (n - d * n.dot(d)).normalized()       # 手のひらの向き(体の側)
+    f = d.cross(n) * (1 if d.cross(n).y > 0 else -1)                     # 幅方向(前=+Y、親指の側)
+    hb = f"hand.{s}"
+    # 手のひら: 幅8.4cm・厚さ3cm、指の付け根で丸く閉じる
+    parts.append((part(f"mnq_hand.{s}", [(0.018, -0.004), (0.03, 0.014), (0.04, 0.045), (0.042, 0.08), (0.036, 0.098), (0.016, 0.108)],
+                       W, d, W, sx=0.36), hb))
+    for nm, off, at, spr, lens, r in FINGERS:
+        dr = (d + f * spr).normalized(); p = W + d * at + f * off; par = hb
+        for i, ln in enumerate(lens):
+            bn = f"f_{nm}_{i + 1}.{s}"
+            parts.append((part(f"mnq_{nm}_{i + 1}.{s}", phalanx(ln, r * (1 - 0.08 * i), i == 2), p, dr, p, sx=0.88), bn))
+            FB.append((bn, p.copy(), p + dr * ln, par, n)); par = bn; p = p + dr * ln
+    # 親指: 手首寄りの前側から、前と手のひら側へ斜めに出る(3節)
+    dr = (d * 0.72 + f * 0.6 + n * 0.3).normalized(); p = W + d * 0.028 + f * 0.022 + n * 0.006; par = hb
+    for i, (ln, r) in enumerate(((0.040, 0.0125), (0.032, 0.0108), (0.027, 0.0095))):
+        bn = f"f_thumb_{i + 1}.{s}"
+        parts.append((part(f"mnq_thumb_{i + 1}.{s}", phalanx(ln, r, i == 2), p, dr, p, sx=0.85), bn))
+        FB.append((bn, p.copy(), p + dr * ln, par, n)); par = bn; p = p + dr * ln
+        if i == 0: dr = (dr + n * 0.15).normalized()
+
+
+def curl(arm, s, deg, thumb=None):
+    """指を曲げる。deg=各節の曲げ角(数値1つ or 指ごとのdict)。thumb=親指の各節"""
+    for nm in ("index", "middle", "ring", "pinky", "thumb"):
+        a = thumb if nm == "thumb" and thumb is not None else deg
+        a = a.get(nm, 0) if isinstance(a, dict) else a
+        for i in (1, 2, 3):
+            pb = arm.pose.bones[f"f_{nm}_{i}.{s}"]; pb.rotation_mode = "QUATERNION"
+            pb.rotation_quaternion = Quaternion((1, 0, 0), math.radians(a * (0.8 if i == 1 else 1.0)))
+
+
 def build():
     global MATS
     skin = body_mat("mannequin_white")
