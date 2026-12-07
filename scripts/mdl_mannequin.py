@@ -80,12 +80,20 @@ MARKS = {"mnq_head": [("X", 0.0, False), ("Z", 0.073, True)],   # 正中線(前�
          "mnq_pelvis": [("X", 0.0, True)]}                       # 正中線(前だけ)
 
 
-def marked(name, lines, hw=0.0025):
-    """本体と同じ材質に、ローカル座標の線を INK で描く(後ろ半分に描かない線で前後が分かる)"""
+GRID = 0.03          # 格子の間隔(m)。部品のローカル座標で x・y・z とも同じ間隔=正方形のマス
+GRID_HW = 0.0015     # 格子の線の半幅(太さ3mm)
+MARK_HW = 0.005      # 目印の線の半幅(太さ10mm。v3の倍)
+GRID_INK = (0.16, 0.16, 0.17)
+
+
+def body_mat(name, lines=()):
+    """本体の材質。静止姿勢の座標(属性 rest)で、正方形の格子と、向きの目印(lines)を描く。
+    rest を使うので、ポーズを付けても線は体についていく"""
     m, b = L.principled(name, BODY, rough=0.42, coat=0.3, coat_rough=0.25)
     L.add_bump(m, b, 900, 0.04)
     nt = m.node_tree; N = nt.nodes.new; K = nt.links.new
-    tc = N("ShaderNodeTexCoord"); sep = N("ShaderNodeSeparateXYZ"); K(tc.outputs["Object"], sep.inputs[0])
+    at = N("ShaderNodeAttribute"); at.attribute_name = "rest"
+    sep = N("ShaderNodeSeparateXYZ"); K(at.outputs["Vector"], sep.inputs[0])
     def op(o, a, b=None):
         n = N("ShaderNodeMath"); n.operation = o
         for i, v in enumerate((a, b)):
@@ -93,68 +101,30 @@ def marked(name, lines, hw=0.0025):
             if isinstance(v, (int, float)): n.inputs[i].default_value = v
             else: K(v, n.inputs[i])
         return n.outputs[0]
+    def color(mask, col, base):
+        mix = N("ShaderNodeMix"); mix.data_type = "RGBA"; mix.inputs[7].default_value = (*col, 1)
+        if isinstance(base, tuple): mix.inputs[6].default_value = (*base, 1)
+        else: K(base, mix.inputs[6])
+        K(mask, mix.inputs["Factor"]); return mix.outputs[2]
+    grid = None
+    for ax in "XYZ":  # 一番近い格子面までの距離 < 半幅
+        d = op("MULTIPLY", op("ABSOLUTE", op("SUBTRACT", op("FRACT", op("ADD", op("DIVIDE", sep.outputs[ax], GRID), 0.5)), 0.5)), GRID)
+        g = op("LESS_THAN", d, GRID_HW); grid = g if grid is None else op("MAXIMUM", grid, g)
+    out = color(grid, GRID_INK, BODY)
     mask = None
     for ax, v, front in lines:
-        line = op("LESS_THAN", op("ABSOLUTE", op("SUBTRACT", sep.outputs[ax], v)), hw)
+        line = op("LESS_THAN", op("ABSOLUTE", op("SUBTRACT", sep.outputs[ax], v)), MARK_HW)
         if front: line = op("MULTIPLY", line, op("GREATER_THAN", sep.outputs["Y"], 0.0))
         elif ax == "X": line = op("MULTIPLY", line, op("GREATER_THAN", sep.outputs["Y"], -0.01))
         mask = line if mask is None else op("MAXIMUM", mask, line)
-    mix = N("ShaderNodeMix"); mix.data_type = "RGBA"; mix.inputs[6].default_value = (*BODY, 1); mix.inputs[7].default_value = (*INK, 1)
-    K(mask, mix.inputs["Factor"]); K(mix.outputs[2], b.inputs["Base Color"])
+    if mask is not None: out = color(mask, INK, out)
+    K(out, b.inputs["Base Color"])
     return m
-
-
-FB = []   # 指のボーン: (名前, 頭, 尻尾, 親, 手のひらの向き)。Z軸=手のひらの向き → ローカルX軸まわりの+回転で指が曲がる
-FINGERS = [  # 名前, 付け根の幅方向の位置, 付け根の長さ方向の位置, 開き, 3節の長さ, 太さ(半径)
-    ("index", 0.027, 0.094, 0.07, (0.040, 0.024, 0.020), 0.0085),
-    ("middle", 0.009, 0.100, 0.0, (0.045, 0.028, 0.022), 0.0088),
-    ("ring", -0.009, 0.096, -0.06, (0.042, 0.026, 0.021), 0.0083),
-    ("pinky", -0.026, 0.088, -0.13, (0.032, 0.020, 0.018), 0.0072)]
-
-
-def phalanx(L_, r, tip=False):
-    """指の1節。両端は丸く(隣の節と重ねて、曲げても隙間が出ない)"""
-    e = 0.9 if tip else 0.75
-    return [(r * 0.3, -r * 0.75), (r * 0.8, -r * 0.45), (r, 0.0), (r * 0.96, L_ * 0.5), (r * 0.92, L_), (r * 0.65, L_ + r * 0.55 * e), (r * 0.22, L_ + r * 0.85 * e)]
-
-
-def hand(s, W, d, parts):
-    d = d.normalized(); xs = 1 if s == "R" else -1
-    n = Vector((-xs, 0, 0)); n = (n - d * n.dot(d)).normalized()       # 手のひらの向き(体の側)
-    f = d.cross(n) * (1 if d.cross(n).y > 0 else -1)                     # 幅方向(前=+Y、親指の側)
-    hb = f"hand.{s}"
-    # 手のひら: 幅8.4cm・厚さ3cm、指の付け根で丸く閉じる
-    parts.append((part(f"mnq_hand.{s}", [(0.018, -0.004), (0.03, 0.014), (0.04, 0.045), (0.042, 0.08), (0.036, 0.098), (0.016, 0.108)],
-                       W, d, W, sx=0.36), hb))
-    for nm, off, at, spr, lens, r in FINGERS:
-        dr = (d + f * spr).normalized(); p = W + d * at + f * off; par = hb
-        for i, ln in enumerate(lens):
-            bn = f"f_{nm}_{i + 1}.{s}"
-            parts.append((part(f"mnq_{nm}_{i + 1}.{s}", phalanx(ln, r * (1 - 0.08 * i), i == 2), p, dr, p, sx=0.88), bn))
-            FB.append((bn, p.copy(), p + dr * ln, par, n)); par = bn; p = p + dr * ln
-    # 親指: 手首寄りの前側から、前と手のひら側へ斜めに出る(3節)
-    dr = (d * 0.72 + f * 0.6 + n * 0.3).normalized(); p = W + d * 0.028 + f * 0.022 + n * 0.006; par = hb
-    for i, (ln, r) in enumerate(((0.040, 0.0125), (0.032, 0.0108), (0.027, 0.0095))):
-        bn = f"f_thumb_{i + 1}.{s}"
-        parts.append((part(f"mnq_thumb_{i + 1}.{s}", phalanx(ln, r, i == 2), p, dr, p, sx=0.85), bn))
-        FB.append((bn, p.copy(), p + dr * ln, par, n)); par = bn; p = p + dr * ln
-        if i == 0: dr = (dr + n * 0.15).normalized()
-
-
-def curl(arm, s, deg, thumb=None):
-    """指を曲げる。deg=各節の曲げ角(数値1つ or 指ごとのdict)。thumb=親指の各節"""
-    for nm in ("index", "middle", "ring", "pinky", "thumb"):
-        a = thumb if nm == "thumb" and thumb is not None else deg
-        a = a.get(nm, 0) if isinstance(a, dict) else a
-        for i in (1, 2, 3):
-            pb = arm.pose.bones[f"f_{nm}_{i}.{s}"]; pb.rotation_mode = "QUATERNION"
-            pb.rotation_quaternion = Quaternion((1, 0, 0), math.radians(a * (0.8 if i == 1 else 1.0)))
 
 
 def build():
     global MATS
-    skin, b = L.principled("mannequin_white", BODY, rough=0.42, coat=0.3, coat_rough=0.25)
-    L.add_bump(skin, b, 900, 0.04)
+    skin = body_mat("mannequin_white")
     jnt, b2 = L.principled("mannequin_joint", (0.07, 0.07, 0.08), rough=0.35, coat=0.5, coat_rough=0.15)
     L.add_bump(jnt, b2, 900, 0.03)
     MATS = [skin, jnt]
@@ -207,7 +177,9 @@ def build():
         mw = o.matrix_world.copy(); o.parent = arm; o.matrix_world = mw
     print("BONES", len(ad.bones), "PARTS", len(parts))
     for o, _ in parts:
-        if o.name in MARKS: o.data.materials[0] = marked(o.name + "_marks", MARKS[o.name])
+        a = o.data.attributes.new("rest", "FLOAT_VECTOR", "POINT")  # 静止姿勢の座標(線をポーズに追従させる)
+        a.data.foreach_set("vector", [c for v in o.data.vertices for c in v.co])
+        if o.name in MARKS: o.data.materials[0] = body_mat(o.name + "_marks", MARKS[o.name])
     return [o for o, _ in parts], arm
 
 
@@ -221,7 +193,7 @@ def rot(arm, n, axis, deg):
 POSE = [("upper_arm.R", (1, 0, 0), 75), ("forearm.R", (1, 0, 0), 55), ("hand.R", (0, 1, 0), 20),
         ("upper_arm.L", (0, 1, 0), 50), ("forearm.L", (0, 1, 0), 35),
         ("thigh.L", (1, 0, 0), 55), ("shin.L", (1, 0, 0), -85), ("foot.L", (1, 0, 0), 25),
-        ("spine", (0, 0, 1), 15), ("neck", (1, 0, 0), -10), ("head", (0, 0, 1), -30)]
+        ("spine", (0, 0, 1), 15), ("neck", (0, 1, 0), 15), ("head", (0, 0, 1), -30)]
 
 
 def pose_shots(objs, arm, outdir, samples, width):
