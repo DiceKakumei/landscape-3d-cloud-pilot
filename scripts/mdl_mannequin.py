@@ -167,6 +167,8 @@ def curl(arm, s, deg, thumb=None):
             pb = arm.pose.bones[f"f_{nm}_{i}.{s}"]; pb.rotation_mode = "QUATERNION"
             pb.rotation_quaternion = Quaternion((1, 0, 0), math.radians(a * (0.8 if i == 1 else 1.0)))
 
+EXTRA = lambda J: []   # 追加の部品 [(obj, bone)] を返す関数(女性版の胸など)
+
 
 def build():
     global MATS
@@ -205,6 +207,8 @@ def build():
         for nm, k, r, bone in (("shoulder", "sh", 0.056, "upper_arm"), ("elbow", "el", 0.04, "forearm"), ("wrist", "wr", 0.029, "hand"),
                                ("hip", "hip", 0.074, "thigh"), ("knee", "kn", 0.053, "shin"), ("ankle", "an", 0.034, "foot")):
             parts.append((ball(f"mnq_{nm}_joint.{s}", g(k), r), f"{bone}.{s}"))
+
+    parts += EXTRA(J)
 
     # ---------- リグ ----------
     ad = bpy.data.armatures.new("mannequin_rig"); arm = bpy.data.objects.new("mannequin_rig", ad)
@@ -397,7 +401,7 @@ def contact_shots(objs, arm, outdir, samples, width, col):
     # 頬杖: 前かがみになり、右肘を右膝の上につき、握った右手のこぶしに右の頬をのせる
     curl(arm, "R", 95, thumb=45)
     knee = ab(arm.matrix_world @ arm.pose.bones["thigh.R"].tail)
-    E = knee + Vector((0.01, -0.02, 0.053 + 0.035))     # 肘の球(半径4cm)が膝の球(半径5.3cm)の上に乗る位置
+    E = knee + Vector((0.01, -0.02, 0.053 + 0.035)) * (H / 1.75)     # 肘の球(半径4cm)が膝の球(半径5.3cm)の上に乗る位置
     fist = [o for o in objs if o.name.endswith(".R") and o.name.startswith(HARD)]
     head = by["mnq_head"]; hb = arm.data.bones["head"]; hp = arm.pose.bones["head"]
 
@@ -416,7 +420,7 @@ def contact_shots(objs, arm, outdir, samples, width, col):
     def cheek():
         bpy.context.view_layer.update(); tree = bvh_world(head)
         Rm = (arm.matrix_world @ hp.matrix @ hb.matrix_local.inverted()).to_3x3()
-        hc = arm.matrix_world @ hp.matrix @ hb.matrix_local.inverted() @ Vector((0, 0.012, 1.63))
+        hc = arm.matrix_world @ hp.matrix @ hb.matrix_local.inverted() @ Vector((0, 0.012, 1.63 * H / 1.75))
         d = (Rm @ Vector((0.75, 0.35, -0.55))).normalized()   # 右の頬(横・前・下寄り)
         C_, *_ = tree.ray_cast(hc + d * 0.4, -d); return C_, tree
 
