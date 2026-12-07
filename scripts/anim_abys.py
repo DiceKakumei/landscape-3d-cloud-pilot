@@ -2,7 +2,7 @@
 マネキンで、公式3DCG映像のアビスベルの動きをカット順に再現する(24fps)。コマ送りで見て手で書き写したキー。
   邪 = 邪神vs邪神 https://www.youtube.com/watch?v=54u6t22xcCM (胸から剣を抜く)
   L&A = LOVE&ABYSS https://www.youtube.com/watch?v=rVncc4V_ZXI (王導竜王ボルシャック戦)
-実行: gh workflow run anim_abys.yml -f tag=abys-anim-v3
+実行: gh workflow run anim_abys.yml -f tag=abys-anim-v4
 引数: -- out <分割番号0-7> <コマ指定(空=分割ぶん全部)> <samples>
 向き: 前=+Y、右=+X。姿勢は足首と手首の位置で指定し、2関節IKでひじ・ひざを解く。
 """
@@ -61,17 +61,17 @@ SHOTS = [
          (2.2, dict(cl=85, hl=(-0.10, 0.44, -0.12))),
          (3.0, dict(cl=10, hl=(-0.42, 0.20, -0.30))),
          **{**WIDE, **OPEN, "hl": (-0.36, 0.24, -0.28), "lean": 6}),
-    shot("L&A 3:06.5 曲刀を立てて対峙", 7.0, ((4.2, 2.6, 1.15), (3.6, 3.0, 1.15), (0, 0.9, 1.15), (0, 0.8, 1.15), 45, 0),
+    shot("L&A 3:06.5 曲刀を立てて対峙", 7.0, ((6.2, 1.9, 1.2), (5.6, 2.4, 1.2), (0, 1.5, 1.15), (0, 1.5, 1.15), 40, 0),
          (2.5, dict(bend=-4, head=(2, 0))), (5.0, dict(bend=1, head=(-3, 0), hr=(0.30, 0.18, -0.42))), (7.0, dict(bend=-2, head=(0, 0))),
          **{**BLADE, "fl": (-0.20, 0.18, ANK), "fr": (0.22, -0.16, ANK), "hl": (-0.24, 0.02, -0.50)}),
     shot("L&A 3:18.0 両腕を開いて見据える", 1.8, ((0.3, 2.4, 1.25), (0.15, 2.0, 1.30), (0, 0, 1.30), (0, 0, 1.36), 50, 0),
          (1.8, dict(head=(6, 0), bend=-8, hl=(-0.46, 0.04, -0.28), hr=(0.46, 0.04, -0.28), glow=1.4)),
          **{**WIDE, **OPEN, "head": (-8, 0)}),
-    shot("L&A 3:23.6 迎え撃つ", 1.2, ((4.0, 1.6, 1.2), (3.8, 1.8, 1.2), (0, 0.9, 1.1), (0, 0.9, 1.1), 42, 0),
-         (0.5, dict(p=(0, 0.05, -0.24), lean=22, bend=10, hr=(0.30, -0.20, -0.30), hl=(-0.20, 0.40, -0.20), tw=-20, head=(10, 0))),
+    shot("L&A 3:23.6 迎え撃つ", 1.2, ((5.8, 1.2, 1.2), (5.5, 1.4, 1.2), (0, 1.4, 1.2), (0, 1.3, 1.2), 40, 0),
+         (0.5, dict(p=(0, 0.05, -0.24), lean=22, bend=10, hr=(0.24, 0.20, -0.36), sd=(0.05, 0.7, 0.72), hl=(-0.20, 0.40, -0.20), tw=-12, head=(10, 0))),
          (1.2, dict(p=(0, 0.12, -0.26), lean=24)),
-         **{**BLADE, **WIDE, "sd": (0.2, -0.4, 0.9)}),
-    shot("L&A 3:27.0 ゆっくり歩み寄る", 3.0, ((5.6, 1.4, 0.9), (5.4, 2.0, 0.9), (0, 1.0, 1.05), (0, 1.3, 1.05), 40, 0),
+         **{**BLADE, **WIDE}),
+    shot("L&A 3:27.0 ゆっくり歩み寄る", 3.0, ((6.8, 1.4, 0.9), (6.4, 2.0, 0.9), (0, 1.7, 1.1), (0, 2.0, 1.1), 40, 0),
          (0.75, dict(p=(0, 0.28, -0.04), fr=(0.16, 0.55, ANK))), (1.0, dict(fl=(-0.16, 0.10, ANK))),
          (1.5, dict(p=(0, 0.56, -0.02), fl=(-0.16, 0.50, ANK + 0.12))), (2.2, dict(p=(0, 0.85, -0.04), fl=(-0.16, 1.05, ANK), fr=(0.16, 0.55, ANK))),
          (3.0, dict(p=(0, 0.90, -0.03), fl=(-0.16, 1.05, ANK), fr=(0.16, 0.55, ANK))),
@@ -87,16 +87,16 @@ SHOTS = [
          (0.93, dict(p=(0, 3.15, -0.20), fl=(-0.12, 3.35, ANK), pl=0, fr=(0.12, 2.4, ANK + 0.35))),
          (1.16, dict(p=(0, 3.95, -0.08), fr=(0.12, 4.15, ANK + 0.30), fl=(-0.12, 3.35, ANK))),
          (1.4, dict(p=(0, 4.75, -0.20), fr=(0.12, 4.95, ANK), fl=(-0.12, 4.2, ANK + 0.35))),
-         **{**BLADE, "p": (0, 0, -0.18), "lean": 28, "bend": 10, "head": (24, 0), "hr": (0.30, -0.34, -0.26), "sd": (0.2, -0.85, 0.45),
+         **{**BLADE, "p": (0, 0, -0.18), "lean": 28, "bend": 10, "head": (24, 0), "hr": (0.32, -0.42, -0.30), "sd": (0.2, -0.85, 0.45),
             "hl": (-0.24, 0.34, -0.30), "fl": (-0.12, 0.10, ANK), "fr": (0.12, -0.40, ANK + 0.2)}),
     shot("L&A 3:37.0 跳び上がる", 2.2, ((4.8, 1.2, 0.35), (5.2, 2.6, 0.45), (0, 0.8, 1.7), (0, 2.4, 2.7), 32, 0),
          (0.35, dict(p=(0, 0.5, 0.25), fl=(-0.14, 0.7, 0.55), fr=(0.14, 0.0, ANK + 0.15), pr=45)),
          (1.1, dict(p=(0, 1.7, 1.55), fl=(-0.16, 2.0, 2.05), fr=(0.16, 1.1, 1.60), pl=30, pr=60, lean=8, bend=-12,
-                    hr=(0.30, -0.30, 0.10), sd=(0.1, -0.9, 0.4), hl=(-0.36, 0.34, 0.10), cl=5)),
-         (2.2, dict(p=(0, 3.1, 1.80), fl=(-0.16, 3.2, 2.25), fr=(0.16, 2.5, 1.85), lean=14, hr=(0.26, -0.16, 0.34), sd=(0, -0.5, 0.87))),
-         **{**BLADE, "p": (0, 0, -0.30), "lean": 30, "hr": (0.30, -0.30, -0.30), "sd": (0.2, -0.85, 0.45), "head": (20, 0),
+                    hr=(0.38, -0.42, 0.08), sd=(0.1, -0.9, 0.4), hl=(-0.36, 0.34, 0.10), cl=5)),
+         (2.2, dict(p=(0, 3.1, 1.80), fl=(-0.16, 3.2, 2.25), fr=(0.16, 2.5, 1.85), lean=14, hr=(0.34, -0.14, 0.44), sd=(0, -0.5, 0.87))),
+         **{**BLADE, "p": (0, 0, -0.30), "lean": 30, "hr": (0.34, -0.36, -0.32), "sd": (0.2, -0.85, 0.45), "head": (20, 0),
             "fl": (-0.14, 0.45, ANK), "fr": (0.14, -0.25, ANK)}),
-    shot("L&A 3:40.0 組み合って押し込む", 4.7, ((2.1, 2.4, 1.35), (1.6, 2.6, 1.40), (0, 0.25, 1.22), (0, 0.25, 1.24), 46, 0),
+    shot("L&A 3:40.0 組み合って押し込む", 4.7, ((4.0, 0.5, 1.35), (3.7, 1.2, 1.45), (0, 0.65, 1.3), (0, 0.65, 1.3), 46, 0),
          (1.2, dict(p=(0, 0.10, -0.20), lean=24, tw=10, head=(0, -8))), (2.4, dict(p=(0, 0.04, -0.18), lean=18, tw=-4, head=(6, 8))),
          (3.6, dict(p=(0, 0.13, -0.22), lean=27, tw=12, head=(-4, 0))), (4.7, dict(p=(0, 0.10, -0.20), lean=22, tw=4)),
          **{**BLADE, **WIDE, "p": (0, 0, -0.18), "lean": 18, "bend": 8, "hr": (-0.04, 0.46, -0.08), "sd": (-0.85, 0.25, 0.46),
@@ -105,8 +105,8 @@ SHOTS = [
          (0.45, dict(p=(0, 0.1, -0.34), fl=(-0.40, 0.25, ANK), fr=(0.40, -0.12, ANK), pl=0, pr=0, lean=22, hl=(-0.52, 0.16, 0.04), hr=(0.52, 0.16, 0.04))),
          (1.6, dict(p=(0, 0.2, -0.20), lean=14, hl=(-0.50, 0.24, -0.06), hr=(0.50, 0.10, -0.06), tw=25)),
          p=(0, -0.2, 0.75), fl=(-0.36, 0.0, 0.85), fr=(0.36, -0.4, 0.95), pl=35, pr=35, hl=(-0.46, 0.10, 0.26), hr=(0.46, 0.10, 0.26), cl=5, cr=5),
-    shot("L&A 3:57.4 高い蹴り上げから着地", 2.6, ((4.3, 1.5, 0.9), (4.1, 1.9, 1.0), (0, 0.3, 1.15), (0, 0.3, 1.05), 42, 0),
-         (0.4, dict(p=(0, 0.15, 0.02), lean=-26, bend=-8, fl=(-0.10, 0.70, 1.68), pl=45, hl=(-0.46, -0.20, 0.06), hr=(0.46, -0.24, -0.06))),
+    shot("L&A 3:57.4 高い蹴り上げから着地", 2.6, ((5.4, 1.2, 0.9), (5.2, 1.6, 1.0), (0, 0.8, 1.15), (0, 0.9, 1.1), 42, 0),
+         (0.4, dict(p=(0, 0.15, 0.02), lean=-26, bend=-8, fl=(-0.10, 0.70, 1.68), pl=45, hl=(-0.46, -0.20, 0.06), hr=(0.50, -0.28, -0.08))),
          (0.85, dict(p=(0, 0.15, 0.02), lean=-26, fl=(-0.10, 0.70, 1.68))),
          (1.5, dict(p=(0, 0.20, -0.30), lean=22, bend=8, fl=(-0.24, 0.55, ANK), pl=0, hl=(-0.36, 0.20, -0.36), hr=(0.36, -0.10, -0.40))),
          (2.6, dict(p=(0, 0.20, -0.08), lean=6, bend=0, head=(4, 0))),
@@ -127,12 +127,42 @@ for sh_ in SHOTS[3:]:
     k0 = sh_["keys"][0][1]
     k0.update(sw=1, hold=1)
     if k0["sd"] == BASE["sd"]: k0["sd"] = LOW
+
+# at=足元の世界の位置(x, y)。姿勢は相手自身から見た向き(前=アビスベル側)。公式3:07〜3:57の動きに合わせた相手役
+OPP_SCALE = 1.25
+OPP = dict(BASE, **WIDE, hl=(-0.34, 0.16, -0.40), hr=(0.34, 0.16, -0.40), cl=40, cr=40, lean=8, head=(2, 0), at=(0, 7.5))
+
+
+def opp(*keys, **start):
+    return [(0, {**OPP, **start})] + list(keys)
+
+
+GUARD = dict(hl=(-0.30, 0.40, -0.14), hr=(0.28, 0.42, -0.10), cl=20, cr=20)
+OPPS = {
+    5: opp((2.5, dict(bend=6, hl=(-0.30, 0.34, -0.24))), (5.0, dict(bend=-4, hl=(-0.36, 0.16, -0.40))), (7.0, dict(bend=2)), at=(0, 3.0)),
+    7: opp((0.55, dict(at=(0, 3.0), p=(0, 0, 0.55), fl=(-0.20, 0.30, 0.55), fr=(0.20, -0.30, 0.45), pl=30, pr=30)),
+           (1.2, dict(at=(0, 2.3), p=(0, 0, -0.16), fl=(-0.34, 0.20, ANK), fr=(0.34, -0.20, ANK), pl=0, pr=0, hr=(0.22, 0.50, 0.00), lean=20)),
+           at=(0, 4.0), p=(0, 0, -0.20), lean=22, hr=(0.36, 0.06, 0.32), cr=90),
+    8: opp((1.5, dict(at=(0, 3.5))), (3.0, dict(at=(0, 3.2), lean=14, hr=(0.40, 0.20, -0.30))), at=(0, 3.9)),
+    9: opp((1.4, dict(hl=(-0.48, 0.16, -0.14), hr=(0.48, 0.16, -0.14), bend=-6)), at=(0.35, 3.8)),
+    10: opp((1.4, dict(**GUARD, lean=18)), at=(-0.5, 7.0)),
+    11: opp((0.6, dict(at=(0, 5.8), p=(0, 0, 0.30), fl=(-0.20, 0.30, 0.50), fr=(0.20, -0.25, 0.30), pl=35, pr=35)),
+            (2.2, dict(at=(0, 4.3), p=(0, 0, 1.35), fl=(-0.20, 0.10, 1.60), fr=(0.20, -0.35, 1.30), lean=16, hr=(0.22, 0.52, 0.06))),
+            at=(0, 6.2), p=(0, 0, -0.25), lean=24, hr=(0.40, -0.30, 0.10), cr=90),
+    12: opp((1.2, dict(at=(0, 1.38), lean=14, tw=-10, head=(0, 8))), (2.4, dict(at=(0, 1.28), lean=26, tw=6, head=(4, -8))),
+            (3.6, dict(at=(0, 1.40), lean=12, tw=-12, head=(-2, 0))), (4.7, dict(at=(0, 1.33), lean=20, tw=-4)),
+            **GUARD, at=(0, 1.32), lean=20),
+    14: opp((0.40, dict(at=(0, 1.30), lean=-14, bend=-14, head=(26, 0), hl=(-0.46, -0.10, -0.10), hr=(0.46, -0.10, -0.10))),
+            (1.1, dict(at=(0, 2.1), p=(0, 0, -0.22), fl=(-0.30, -0.10, ANK), fr=(0.30, -0.40, ANK), lean=-6)),
+            (2.6, dict(at=(0, 2.3), p=(0, 0, -0.26), lean=28, bend=14, head=(0, 0), hr=(0.30, 0.30, -0.34))),
+            **GUARD, at=(0, 1.35)),
+}
 K = {}
 
 
-def use(sh):
+def use(keys):
     K.clear()
-    for t, kw in sh["keys"]:
+    for t, kw in keys:
         for k, v in kw.items():
             K.setdefault(k, {})[t] = tuple(v) if isinstance(v, (tuple, list)) else (v,)
 
@@ -278,11 +308,10 @@ class Rig:
             air = max(0.0, min(1.0, (v["f" + k].z - ANK - 0.03) / 0.25))
             self.put(f"foot.{s}", Qsh, q(X, -v["p" + k]).slerp(Qsh @ q(X, -min(v["p" + k], 45)), air))
             body += [(hip, knee, 0.075), (knee, ankle2, 0.05)]
-            # 腕: ひじは外・後ろ・下。手が後ろへ回るときは上へ逃がす
+            # 腕: ひじは外・後ろ・下。手を後ろへ回す姿勢は、ひじが跳ね上がらないよう腕を伸ばして指定する
             sh = chest(J[f"sh.{s}"])
             wr = sh + Qs @ v["h" + k]
-            back = max(0.0, min(1.0, -v["h" + k].normalized().y * 2))
-            el, wr2, _, pole = ik(sh, wr, M.UA, M.FA, Qs @ Vector((0.5 * sx, -0.6, -0.7 + 1.4 * back)))
+            el, wr2, _, pole = ik(sh, wr, M.UA, M.FA, Qs @ Vector((0.5 * sx, -0.8, -0.4)))
             nrm = (wr2 - sh).cross(pole)
             upper, fore = el - sh, (wr2 - el).normalized()
             Qu = self.seg(f"upper_arm.{s}", Qs, f"sh.{s}", f"el.{s}", upper, -Y, nrm.cross(upper))
@@ -314,6 +343,7 @@ class Rig:
             if hold > 0.001:
                 for name, gq in self.grip.items():
                     pb = arm.pose.bones[name]; pb.rotation_quaternion = pb.rotation_quaternion.slerp(gq, hold)
+        if sword is None: return
         n = v["sw"]
         if held and n > 0.001:
             palm, sd = held
@@ -430,6 +460,25 @@ def make_core():
     return o
 
 
+def make_foe():
+    """2体目のマネキンを赤くして、アビスベルの方を向ける"""
+    M.FB.clear()
+    objs, arm = M.build()
+    for m in {m for o in objs for m in o.data.materials}:
+        nt = m.node_tree
+        bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+        inp = bsdf.inputs["Base Color"]
+        mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"; mix.blend_type = "MULTIPLY"; mix.inputs["Factor"].default_value = 1.0
+        mix.inputs[7].default_value = (1.0, 0.16, 0.10, 1)
+        if inp.is_linked: nt.links.new(inp.links[0].from_socket, mix.inputs[6])
+        else: mix.inputs[6].default_value = inp.default_value
+        nt.links.new(mix.outputs[2], inp)
+    base = bpy.data.objects.new("foe_base", None); bpy.context.scene.collection.objects.link(base)
+    base.rotation_euler = (0, 0, math.pi); base.scale = (OPP_SCALE,) * 3
+    arm.parent = base
+    return base, arm
+
+
 def camera_at(sh, t, cam, root):
     c0, c1, t0, t1, lens, follow = sh["cam"]
     u = min(t / sh["dur"], 1.0)
@@ -455,15 +504,25 @@ def main():
     sc = bpy.context.scene
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
     rig = Rig(arm)
+    foe_base, foe_arm = make_foe()
+    foe_rig = Rig(foe_arm)
     f = 0
     for sh in SHOTS:
-        use(sh)
+        foe_keys = OPPS.get(SHOTS.index(sh)) or opp()
         print("SHOT", f + 1, sh["src"])
         sc.timeline_markers.new(sh["src"], frame=f + 1)
         for i in range(round(sh["dur"] * FPS)):
             t = i / FPS
             f += 1
+            use(sh["keys"])
             rig.pose(t, sword, core)
+            use(foe_keys)
+            at = sample("at", t)
+            foe_base.location = (at.x, at.y, 0)
+            foe_rig.pose(t, None, None)
+            foe_base.keyframe_insert("location", frame=f)
+            for pb in foe_arm.pose.bones: pb.keyframe_insert("rotation_quaternion", frame=f)
+            for pth in ("location", "rotation_euler"): foe_arm.keyframe_insert(pth, frame=f)
             camera_at(sh, t, cam, arm.location.copy())
             for pb in arm.pose.bones: pb.keyframe_insert("rotation_quaternion", frame=f)
             for o, paths in ((arm, ("location", "rotation_euler")), (sword, ("location", "rotation_quaternion", "scale")),
