@@ -9,6 +9,7 @@ on:
     inputs:
       source_tag: {description: '.blendが添付されたReleaseのタグ名', required: true}
       tag: {description: '結果を添付するReleaseのタグ名', required: true}
+      frames: {description: 'テスト用: 描くフレーム番号を空白区切りで(例 "1 60 120")。空なら全フレーム', required: false, default: ''}
       base_url: {description: '比較元の.blendのURL', required: false, default: 'https://github.com/DiceKakumei/landscape-3d-cloud-pilot/releases/download/live-rs-13/extra_int.blend'}
 
 permissions:
@@ -53,6 +54,8 @@ jobs:
           if [ "$PART" = 0 ]; then echo $FPS > fps.txt; cat r.txt; gh release upload "$TAG" fps.txt --repo "$GITHUB_REPOSITORY"; fi
           N=$((FE - FS + 1)); K=$(( (N + PARTS - 1) / PARTS ))
           S=$((FS + PART * K)); E=$((S + K - 1)); [ $E -gt $FE ] && E=$FE
+          FR="${{ inputs.frames }}"
+          if [ -n "$FR" ]; then set -- $FR; [ $PART -ge $# ] && exit 0; shift $PART; S=$1; E=$1; fi
           [ $S -gt $FE ] && exit 0
           mkdir -p out
           blender -b scene.blend -o "$PWD/out/f_####" -F PNG -s $S -e $E -a
@@ -85,6 +88,7 @@ jobs:
           mkdir f && for z in part*.zip; do unzip -q "$z" -d f; done
           ls f | wc -l
           FIRST=$(ls f | head -1 | sed 's/f_0*\([0-9]*\).png/\1/')
+          if [ -n "${{ inputs.frames }}" ]; then gh release upload "$TAG" f/*.png --repo "$GITHUB_REPOSITORY"; exit 0; fi
           ffmpeg -y -framerate $(cat fps.txt) -start_number $FIRST -i f/f_%04d.png -c:v libx264 -pix_fmt yuv420p -crf 16 "$TAG.mp4"
           (cd f && zip -q ../frames.zip *.png)
           gh release upload "$TAG" "$TAG.mp4" frames.zip --repo "$GITHUB_REPOSITORY"
