@@ -87,7 +87,7 @@ MARK_HW = 0.005      # 目印の線の半幅(太さ10mm。v3の倍)
 GRID_INK = (0.16, 0.16, 0.17)
 
 
-def body_mat(name, lines=()):
+def body_mat(name, lines=(), axes="XYZ"):
     """本体の材質。静止姿勢の座標(属性 rest)で、正方形の格子と、向きの目印(lines)を描く。
     rest を使うので、ポーズを付けても線は体についていく"""
     m, b = L.principled(name, BODY, rough=1.0, coat=0.0)   # 反射なし(形を取りやすく)
@@ -108,7 +108,7 @@ def body_mat(name, lines=()):
         else: K(base, mix.inputs[6])
         K(mask, mix.inputs["Factor"]); return mix.outputs[2]
     grid = None
-    for ax in "XYZ":  # 一番近い格子面までの距離 < 半幅
+    for ax in axes:  # 一番近い格子面までの距離 < 半幅
         d = op("MULTIPLY", op("ABSOLUTE", op("SUBTRACT", op("FRACT", op("ADD", op("DIVIDE", sep.outputs[ax], GRID), 0.5)), 0.5)), GRID)
         g = op("LESS_THAN", d, GRID_HW); grid = g if grid is None else op("MAXIMUM", grid, g)
     out = color(grid, GRID_INK, BODY)
