@@ -1,0 +1,29 @@
+name: Mixamo dump (FBX→関節JSON)
+# 入出力とも下書きRelease(kick-motion)。公開しない
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: bcache
+        with:
+          path: blender
+          key: blender-5.0.1-linux-x64
+      - if: steps.bcache.outputs.cache-hit != 'true'
+        run: |
+          curl -L -f --retry 3 -o blender.tar.xz https://download.blender.org/release/Blender5.0/blender-5.0.1-linux-x64.tar.xz
+          tar -xf blender.tar.xz && mv blender-5.0.1-linux-x64 blender
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libegl-mesa0 libgl1-mesa-dri libgles2
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download kick-motion -p pack.zip -R "$GITHUB_REPOSITORY"
+          mkdir packdir && unzip -q pack.zip -d packdir
+          ./blender/blender -b --python-exit-code 1 --python scripts/mix_dump.py -- packdir motions.json
+          gh release upload kick-motion motions.json --clobber -R "$GITHUB_REPOSITORY"
