@@ -124,9 +124,9 @@ def make_prop(kind):
         b = next(x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED")
         b.inputs["Base Color"].default_value = (*rgb, 1); b.inputs["Roughness"].default_value = .45
         return m
-    def part_(verts_op, size, z, m, **kw):
+    def part_(verts_op, scale, z, m, **kw):
         verts_op(**kw); o = bpy.context.object
-        o.scale = size; o.location = (0, 0, z); bpy.ops.object.transform_apply(location=True, rotation=False, scale=True)
+        o.scale = scale; o.location = (0, 0, z); bpy.ops.object.transform_apply(location=True, rotation=False, scale=True)
         o.data.materials.append(m); return o
     cyl, box = bpy.ops.mesh.primitive_cylinder_add, bpy.ops.mesh.primitive_cube_add
     if kind == "can":
