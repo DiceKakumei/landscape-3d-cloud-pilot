@@ -58,11 +58,13 @@ jobs:
         run: |
           gh release download kick-motion -p pack.zip -R "$GITHUB_REPOSITORY"
           mkdir fbx && unzip -q pack.zip -d fbx
+          gh release download kick-motion -p daily.zip -R "$GITHUB_REPOSITORY" && unzip -q daily.zip -d fbx
           gh release download taiso-chk1 -p daily_base.blend -R "$GITHUB_REPOSITORY"
           BG=$(python3 -c "import json;print(json.load(open('cg/${{ inputs.timeline }}.json')).get('bg') or '')")
           if [ -n "$BG" ]; then gh release download kick-motion -p "$BG" -R "$GITHUB_REPOSITORY"; fi
           CHAR=daily_base.blend ./blender/blender -b "${BG:-daily_base.blend}" --python-exit-code 1 --python scripts/cg_render.py -- cg/${{ inputs.timeline }}.json fbx out ${{ matrix.part }} "${{ inputs.frames }}" ${{ inputs.samples }}
           if [ -n "$BG" ] && [ -n "${{ inputs.frames }}" ]; then pip -q install pillow; python3 scripts/cg_compose.py cg/${{ inputs.timeline }}.json out; fi
+          [ -d out ] || exit 0
           cd out && zip -q -0 ../part${{ matrix.part }}.zip *.png && cd ..
           gh release upload "${{ inputs.tag }}" part${{ matrix.part }}.zip --clobber -R "$GITHUB_REPOSITORY"
   video:

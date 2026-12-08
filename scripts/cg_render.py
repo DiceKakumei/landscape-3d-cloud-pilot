@@ -3,10 +3,10 @@
 そのblendを開いて実行する(人物は環境変数CHARのblendから足す)。背景はカットごとに1枚(分割番号=plates)、人物は透過で毎コマ描き、cg_compose.py で重ねる。
 引数: -- <timeline.json> <FBXのフォルダ> <出力フォルダ> <分割番号(総数は環境変数PARTS)> <コマ指定(空=分割ぶん)> <samples>
 時間割: {"fps":24,"dur":秒,"set":"部屋を組むpy(任意)",
-  "actor":[{"t":開始秒,"clip":"FBX名","speed":1,"from":0,"loop":false,"at":[x,y],"yaw":度,"blend":0.3,"face":{"微笑み":1}}],
+  "actor":[{"t":開始秒,"clip":"FBX名","speed":1,"from":0,"loop":false,"at":[x,y],"yaw":度,"blend":0.3,"face":{"微笑み":1},"prop":"can.R"}],   (propは can か phone と持つ手 .L/.R。分割番号=probe は位置の数値だけ出す)
   "cuts":[{"t":開始秒,"pos":[x,y,z],"look":[x,y,z],"lens":50,"to":[x,y,z]}]}   (+Yが奥、人は yaw=0 で -Y を向く)"""
 import bpy, sys, os, json, math, random
-from mathutils import Vector, Quaternion
+from mathutils import Vector, Quaternion, Matrix
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(HERE)
 import cg_retarget as T
@@ -64,11 +64,16 @@ def solve():
             old["hips"] = Vector((0, 0, old["hips"].z))
             f = T.mix(old, f, w)
         W, hips, P = R.pose(c, f)
-        frames.append(dict(W=W, hips=hips, P=P, root=root, yaw=yaw, face=(s.get("face", {}), segs[k - 1].get("face", {}) if k else {}, w)))
+        frames.append(dict(seg=s, W=W, hips=hips, P=P, root=root, yaw=yaw, face=(s.get("face", {}), segs[k - 1].get("face", {}) if k else {}, w)))
     return frames
 
 
 FR = solve()
+if part == "probe":
+    for n in range(0, N, FPS // 2):
+        f = FR[n]; q = Quaternion((0, 0, 1), f["yaw"])
+        print("PROBE", n / FPS, f["seg"]["clip"], *(f"{k}={[round(v, 2) for v in f['root'] + q @ f['P'][k]]}" for k in ("hips", "head", "hand.L", "hand.R", "foot.L")), flush=True)
+    sys.exit(0)
 
 # 揺れ物(髪・タグ・フード・裾)。daily_lib.py の振り子と同じ式
 GRAVS = [("tag_aim", (0, -0.060, 1.385), "chest", .20, .15), ("hood_aim", (0, .056, 1.418), "chest", .14, .25),
@@ -107,6 +112,50 @@ while t < TL["dur"]:
 FACES = {n for s in TL["actor"] for n in s.get("face", {})}
 
 
+def make_prop(kind):
+    """手に持たせる小物。can=185ml缶(直径53mm・高さ104mm)、phone=147x71x8mm"""
+    def mat(name, rgb):
+        m = bpy.data.materials.new(name); m.use_nodes = True
+        b = next(x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED")
+        b.inputs["Base Color"].default_value = (*rgb, 1); b.inputs["Roughness"].default_value = .45
+        return m
+    def part_(verts_op, size, z, m, **kw):
+        verts_op(**kw); o = bpy.context.object
+        o.scale = size; o.location = (0, 0, z); bpy.ops.object.transform_apply(location=True, rotation=False, scale=True)
+        o.data.materials.append(m); return o
+    cyl, box = bpy.ops.mesh.primitive_cylinder_add, bpy.ops.mesh.primitive_cube_add
+    if kind == "can":
+        body = part_(cyl, (1, 1, 1), 0, mat("can_body", (.02, .22, .3)), vertices=32, radius=.0265, depth=.098)
+        extra = [part_(cyl, (1, 1, 1), z, mat("can_rim", (.6, .62, .65)), vertices=32, radius=.025, depth=.004) for z in (.051, -.051)]
+        extra.append(part_(cyl, (1, 1, 1), .005, mat("can_band", (.8, .75, .6)), vertices=32, radius=.0268, depth=.03))
+    else:
+        body = part_(box, (.0355, .004, .0735), 0, mat("phone_body", (.03, .035, .05)), size=2)
+        bev = body.modifiers.new("r", "BEVEL"); bev.width = .003; bev.segments = 3
+        extra = [part_(box, (.014, .001, .014), 0, mat("phone_lens", (.25, .27, .3)), size=2)]
+        extra[0].location = (-.017, -.0045, .052)
+    for o in extra: o.parent = body
+    return body
+
+
+PROPS = {p: make_prop(p.split(".")[0]) for p in {s_["prop"] for s_ in TL["actor"] if s_.get("prop")}}
+
+
+def hold(ob, kind, side):
+    pb = rig.pose.bones; M = rig.matrix_world
+    h = lambda n: M @ pb[f"{n}.{side}"].head
+    along = (h("middle1") - h("hand")).normalized()
+    across = (h("index1") - h("pinky1")).normalized()
+    palm = across.cross(along).normalized() * (-1 if side == "L" else 1)
+    if kind == "can":
+        z = (across - palm * across.dot(palm)).normalized(); x = palm
+        at = h("middle1") - along * .012 + palm * .036
+    else:
+        z = along + across; z = (z - palm * z.dot(palm)).normalized(); x = z.cross(-palm) * -1
+        at = h("middle1") - along * .015 + palm * .018
+    y = z.cross(x).normalized(); x = y.cross(z)
+    ob.matrix_world = Matrix.Translation(at) @ Matrix((x, y, z)).transposed().to_4x4()
+
+
 def show(n):
     f = FR[n]
     sc.frame_set(1)
@@ -123,6 +172,11 @@ def show(n):
     b = max([0.0] + [sm(1 - abs(n / FPS - x) / .12) for x in blinks])
     for k in BLINK:
         k.key_blocks["まばたき"].value = b
+    bpy.context.view_layer.update()
+    for key, ob in PROPS.items():
+        on = f["seg"].get("prop") == key
+        for o in [ob, *ob.children]: o.hide_render = not on
+        if on: hold(ob, *key.split("."))
 
 
 sc.render.engine = "BLENDER_EEVEE"; sc.eevee.taa_render_samples = int(samples)
