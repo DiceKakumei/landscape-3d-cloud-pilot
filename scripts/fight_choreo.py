@@ -187,12 +187,24 @@ for n in range(int(OFF * FPS)):
     arm(p, "R", sub(grip, mul(unit(palm), 0.08)), bdir, palm, at([0, 0, 0], r, f, u, 0.8, -0.3, -0.6), w)
     arm(p, "L", at(p["shL"], r, f, u, -0.28, 0.12, -0.40), f, [0, 0, -1], at([0, 0, 0], r, f, u, -0.8, -0.5, 0), w)
 
-for T, w, k in events:   # 受ける側は剣を正面に立て両手で
+# 受ける間は両手: 防御の動きの間と、相手の剣が来る前後(自分の次の攻撃が始まるまで)
+def next_attack(w, t):
+    return min([st for st, _, o in SEGS[w] if "hit" in o and st > t] + [DUR])
+receive = {"A": [], "B": []}
+for w in "AB":
+    for start, clip, o in SEGS[w]:
+        if clip.startswith("block") and clip != "block idle":
+            receive[w].append((start - 0.2, min(next_attack(w, start), start + 1.5)))
+for T, w, k in events:
     if SEGS[w][k][2]["hit"][1] != "guard": continue
     v = "B" if w == "A" else "A"
-    for n in range(max(int((T - 0.5) * FPS), 0), min(int((T + 0.5) * FPS), len(sim["A"]))):
-        q = ramp(n / FPS, T - 0.42, T + 0.45, 0.22)
-        guard_arm(sim[v][n]["p"], q); two[v][n] = max(two[v][n], q)
+    receive[v].append((T - 0.6, min(next_attack(v, T - 0.2), T + 0.7)))
+for w in "AB":
+    print("両手", w, [(round(a, 2), round(b, 2)) for a, b in sorted(receive[w])])
+    for n in range(len(sim["A"])):
+        q = max([ramp(n / FPS, a, b + 0.05, 0.16) for a, b in receive[w]] + [0.0])
+        if q > 0:
+            guard_arm(sim[w][n]["p"], q); two[w][n] = q
 
 ls, le = LAT + OFF, LAT + OFF + LOCK
 mid0 = mix(sim["A"][int(ls * FPS)]["p"]["hips"], sim["B"][int(ls * FPS)]["p"]["hips"], 0.5)

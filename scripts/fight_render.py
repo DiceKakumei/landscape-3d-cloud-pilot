@@ -248,11 +248,14 @@ def main():
     caps, grip, d, chain = solve(R, hits, SB, W, lock)
     # 受けと鍔ぜり合いは左手も柄へ(剣の向きが決まってから腕を置き直す)
     for w, rg, sc_, ob in (("A", rig, 1.0, arm), ("B", foe_rig, SB, foe_arm)):
+        gaps = []
         for i in range(total):
             if two[w][i] <= 0.01: continue
             other = data["B" if w == "A" else "A"][i]
-            pose(rg, two_hand(data[w][i], R[w][i], d[w][i], sc_, rg.J, two[w][i]), sc_, gaze=(other["head"], two[w][i]))
+            res = pose(rg, two_hand(data[w][i], R[w][i], d[w][i], sc_, rg.J, two[w][i]), sc_, gaze=(other["head"], two[w][i]))
+            if two[w][i] > 0.95: gaps.append(((res["snap"]["wrL"] - R[w][i]["grip"]).length / sc_, i))
             for pb in ob.pose.bones: pb.keyframe_insert("rotation_quaternion", frame=i + 1)
+        print(f"TWO {w}: frames={len(gaps)} worst={max(gaps)[0]:.2f}m at {max(gaps)[1]} far={[i for g, i in gaps if g > 0.2][:30]}")
     # 抜刀: 手と胸の割れ目の間に出ている分だけ見せ、最後に残りが胸の前を回って抜け出る
     seg = S.LEN / (S.NODES - 1)
     shown = np.ones((total, S.NODES), bool)
