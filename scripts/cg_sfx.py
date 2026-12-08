@@ -1,5 +1,6 @@
 """効果音を実録音(CC0)から並べる。
-使い方: python fight_sfx.py events.json SEフォルダ out.wav 秒数  → ffmpegで映像と結合"""
+表(MIX)に無い種類は (0.7, 2秒, 頭=ファイル先頭) で鳴らす。環境音(ambience)は素材があれば全体に敷く。
+使い方: python cg_sfx.py events.json SEフォルダ out.wav 秒数  → ffmpegで映像と結合"""
 import sys, os, json, wave
 import numpy as np
 
@@ -48,9 +49,9 @@ def build(events, folder, seconds):
         n = min(len(x), len(out) - a)
         if n > 0: out[a:a + n] += x[:n] * gain
 
-    for e in sorted(events, key=lambda e: e["t"]) + [dict(t=0, kind="ambience", dur=seconds)]:
+    for e in sorted(events, key=lambda e: e["t"]) + ([dict(t=0, kind="ambience", dur=seconds)] if "ambience" in bank else []):
         kind = e["kind"]
-        gain, longest, align = MIX[kind]
+        gain, longest, align = MIX.get(kind, (0.7, 2.0, "start"))
         k = used.get(kind, 0); used[kind] = k + 1
         x, onset = bank[kind][k % len(bank[kind])]
         gain *= 0.5 + 0.5 * e.get("gain", 1.0)

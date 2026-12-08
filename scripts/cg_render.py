@@ -145,6 +145,9 @@ todo = [int(x) - 1 for x in only.split(",")] if only else range(int(part), N, pa
 os.makedirs(out, exist_ok=True)
 for n in todo:
     show(n); camera(n)
+    if "CONTACT" in globals():
+        h = move.location + Quaternion((0, 0, 1), FR[n]["yaw"]) @ FR[n]["P"]["hips"]
+        CONTACT.location = (h.x, h.y, .016)
     bpy.context.view_layer.update()
     sc.render.filepath = os.path.abspath(f"{out}/f{n + 1:04d}.png")
     bpy.ops.render.render(write_still=True)
