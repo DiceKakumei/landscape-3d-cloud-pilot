@@ -78,6 +78,12 @@ if part == "probe":
             W, hips, P = R.pose(c, c.at(i * .25))
             print("PROBE", name, i * .25, "/", round(c.dur, 2), "hipz", round(P["hips"].z, 2), "xy", [round(hips.x, 2), round(hips.y, 2)],
                   *(f"{s_}={(P['middle1.' + s_] - P['head']).length:.2f}" for s_ in "LR"), flush=True)
+    # 足音の時刻: 歩きの区間で、足首が下がりきった瞬間
+    for side in "LR":
+        z = [f["P"]["foot." + side].z for f in FR]
+        low = min(z)
+        for n in range(1, N):
+            if "Walk" in FR[n]["seg"]["clip"] and z[n - 1] > low + .02 >= z[n]: print("STEP", round(n / FPS, 3), side, flush=True)
     sys.exit(0)
 
 # 揺れ物(髪・タグ・フード・裾)。daily_lib.py の振り子と同じ式
