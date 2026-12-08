@@ -1,0 +1,154 @@
+"""時間割JSONどおりに銀髪メガネ少女を動かして描く(daily_base.blend を開いて実行)。
+引数: -- <timeline.json> <FBXのフォルダ> <出力フォルダ> <分割番号(総数は環境変数PARTS)> <コマ指定(空=分割ぶん)> <samples>
+時間割: {"fps":24,"dur":秒,"set":"部屋を組むpy(任意)",
+  "actor":[{"t":開始秒,"clip":"FBX名","speed":1,"from":0,"loop":false,"at":[x,y],"yaw":度,"blend":0.3,"face":{"微笑み":1}}],
+  "cuts":[{"t":開始秒,"pos":[x,y,z],"look":[x,y,z],"lens":50,"to":[x,y,z]}]}   (+Yが奥、人は yaw=0 で -Y を向く)"""
+import bpy, sys, os, json, math, random
+from mathutils import Vector, Quaternion
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(HERE)
+import cg_retarget as T
+
+src, fbx_dir, out, part, only, samples = sys.argv[sys.argv.index("--") + 1:]
+TL = json.load(open(src, encoding="utf-8"))
+FPS, N = TL["fps"], int(round(TL["dur"] * TL["fps"]))
+sc = bpy.context.scene
+rig = bpy.data.objects["BD_rig"]
+move = bpy.data.objects.get("CHAR_move") or rig
+if rig.animation_data: rig.animation_data.action = None
+for pb in rig.pose.bones:
+    pb.location = (0, 0, 0); pb.rotation_mode = "QUATERNION"; pb.rotation_quaternion = (1, 0, 0, 0)
+    for c in pb.constraints:
+        if c.name in ("leg_ik", "leg_rot"): c.influence = 0
+move.animation_data_clear(); move.rotation_mode = "XYZ"
+R = T.Rig(rig)
+CLIPS = {s["clip"]: T.load_clip(os.path.join(fbx_dir, s["clip"] + ".fbx")) for s in TL["actor"]}
+sm = lambda x: (lambda c: c * c * (3 - 2 * c))(max(0.0, min(1.0, x)))
+
+
+def local(seg, t):
+    c = CLIPS[seg["clip"]]
+    return c, c.at(seg.get("from", 0) + (t - seg["t"]) * seg.get("speed", 1.0), seg.get("loop", False))
+
+
+def solve():
+    """全コマの (姿勢, 腰のずれ, 関節位置, 立ち位置, 向き, 表情) を時刻順に解く"""
+    segs = sorted(TL["actor"], key=lambda s: s["t"])
+    frames, base, yaw, k = [], Vector((0, 0, 0)), 0.0, -1
+    for n in range(N):
+        t = n / FPS
+        while k + 1 < len(segs) and segs[k + 1]["t"] <= t:
+            k += 1
+            s = segs[k]
+            if "at" in s: base = Vector((*s["at"], 0))
+            elif frames: base = frames[-1]["root"].copy()
+            yaw = math.radians(s.get("yaw", math.degrees(yaw)))
+        s = segs[k]
+        c, f = local(s, t)
+        start = c.at(s.get("from", 0))["hips"]
+        d = (f["hips"] - start) * (R.leg / c.leg); d.z = 0
+        f["hips"] = Vector((0, 0, f["hips"].z))
+        root = base + Quaternion((0, 0, 1), yaw) @ d
+        w = sm((t - s["t"]) / s.get("blend", 0.3))
+        if k and w < 1 and "at" not in s:
+            _, old = local(segs[k - 1], t)
+            old["hips"] = Vector((0, 0, old["hips"].z))
+            f = T.mix(old, f, w)
+        W, hips, P = R.pose(c, f)
+        frames.append(dict(W=W, hips=hips, P=P, root=root, yaw=yaw, face=(s.get("face", {}), segs[k - 1].get("face", {}) if k else {}, w)))
+    return frames
+
+
+FR = solve()
+
+# 揺れ物(髪・タグ・フード・裾)。daily_lib.py の振り子と同じ式
+GRAVS = [("tag_aim", (0, -0.060, 1.385), "chest", .20, .15), ("hood_aim", (0, .056, 1.418), "chest", .14, .25),
+         ("zip_aim", tuple(R.head.get("zip_hang", (0, 0, 1))), "hips", .045, .5), ("hem_aim", (0, 0, .97), "hips", .15, .3)]
+for b, l in (("hair_back", .15), ("hair_sideL", .12), ("hair_sideR", .12), ("hair_bangs", .06)):
+    if b in R.head: GRAVS.append((b + "_aim", tuple(R.head[b]), "head", l, .3))
+GRAVS = [g for g in GRAVS if g[0] in R.head]
+
+
+def pendulum(piv, l, zt):
+    ph, vel, out_ = [0.0, 0.0], [0.0, 0.0], []
+    cd = 2 * zt * math.sqrt(9.8 / l)
+    for k in range(len(piv)):
+        a = (piv[k + 1] - 2 * piv[k] + piv[k - 1]) * FPS * FPS if 0 < k < len(piv) - 1 else Vector((0, 0, 0))
+        out_.append(tuple(ph))
+        for _ in range(16):
+            dt = 1 / FPS / 16
+            for j in (0, 1):
+                vel[j] += (-(9.8 / l) * ph[j] - max(-15, min(15, a[j])) / l - cd * vel[j]) * dt
+                ph[j] = max(-1.0, min(1.0, ph[j] + vel[j] * dt))
+    return out_
+
+
+SWING = []
+for aim, pv, bone, l, zt in GRAVS:
+    piv = [f["root"] + Quaternion((0, 0, 1), f["yaw"]) @ (f["P"][bone] + f["W"][bone] @ (Vector(pv) - R.head[bone])) for f in FR]
+    SWING.append((aim, piv, pendulum(piv, l, zt)))
+
+head_keys = bpy.data.objects["N_head"].data.shape_keys
+BLINK = [o.data.shape_keys for o in sc.objects if o.type == "MESH" and o.data.shape_keys and "まばたき" in o.data.shape_keys.key_blocks]
+for k in BLINK + [head_keys]:
+    if k.animation_data: k.animation_data.action = None
+rnd, t, blinks = random.Random(1), 1.2, []
+while t < TL["dur"]:
+    blinks.append(t); t += 2.2 + rnd.random() * 1.8
+FACES = {n for s in TL["actor"] for n in s.get("face", {})}
+
+
+def show(n):
+    f = FR[n]
+    sc.frame_set(1)
+    move.location = f["root"]; move.rotation_euler = (0, 0, f["yaw"])
+    R.prev.clear()
+    R.apply(f["W"], f["hips"])
+    inv = Quaternion((0, 0, 1), -f["yaw"])
+    for aim, piv, ph in SWING:
+        d = Vector((*ph[n], -1.0)).normalized() * .12
+        rig.pose.bones[aim].location = R.L[aim].inverted() @ (inv @ (piv[n] + d - f["root"]) - R.head[aim])
+    new, old, w = f["face"]
+    for name in FACES:
+        head_keys.key_blocks[name].value = old.get(name, 0) + (new.get(name, 0) - old.get(name, 0)) * w
+    b = max([0.0] + [sm(1 - abs(n / FPS - x) / .12) for x in blinks])
+    for k in BLINK:
+        k.key_blocks["まばたき"].value = b
+
+
+sc.render.engine = "BLENDER_EEVEE"; sc.eevee.taa_render_samples = int(samples)
+sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"
+sc.render.resolution_x, sc.render.resolution_y = 960, 540
+ld = bpy.data.lights.new("sun", "SUN"); ld.energy = math.pi; ld.angle = 0.0; ld.use_shadow = False
+sun = bpy.data.objects.new("sun", ld); sc.collection.objects.link(sun)
+cd = bpy.data.cameras.new("cam"); cam = bpy.data.objects.new("cam", cd); sc.collection.objects.link(cam); sc.camera = cam
+if TL.get("set"):
+    exec(open(os.path.join(HERE, TL["set"]), encoding="utf-8").read())
+CUTS = sorted(TL["cuts"], key=lambda c: c["t"])
+
+
+def camera(n):
+    t = n / FPS
+    i = max(i for i, c in enumerate(CUTS) if c["t"] <= t)
+    c = CUTS[i]
+    end = CUTS[i + 1]["t"] if i + 1 < len(CUTS) else TL["dur"]
+    pos = Vector(c["pos"]).lerp(Vector(c.get("to", c["pos"])), sm((t - c["t"]) / (end - c["t"])))
+    aim = Vector(c["look"]) - pos
+    cam.location = pos; cd.lens = c.get("lens", 50)
+    cam.rotation_euler = aim.to_track_quat("-Z", "Y").to_euler()
+    d = (-aim).normalized(); side = Vector((0, 0, 1)).cross(d).normalized(); up = d.cross(side)
+    sun.rotation_euler = (-(d * .75 + side * .3 + up * .65).normalized()).to_track_quat("-Z", "Y").to_euler()
+
+
+parts = int(os.environ.get("PARTS") or 1)
+todo = [int(x) - 1 for x in only.split(",")] if only else range(int(part), N, parts)
+os.makedirs(out, exist_ok=True)
+for n in todo:
+    show(n); camera(n)
+    bpy.context.view_layer.update()
+    sc.render.filepath = os.path.abspath(f"{out}/f{n + 1:04d}.png")
+    bpy.ops.render.render(write_still=True)
+    pb = rig.pose.bones
+    # 移し替えの点検: 解いた足首の位置と、実際の骨の位置のずれ
+    miss = max((pb["foot." + s].head - FR[n]["P"]["foot." + s]).length for s in "LR")
+    print("FRAME", n + 1, "ankle_miss_mm", round(miss * 1000, 1), "foot_z", [round(pb["foot." + s].head.z, 3) for s in "LR"], flush=True)

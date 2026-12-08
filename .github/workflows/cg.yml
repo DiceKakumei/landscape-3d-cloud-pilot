@@ -1,0 +1,78 @@
+name: CG anime (時間割JSONから描く)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+      timeline:
+        description: 'cg/ の時間割JSON名(拡張子なし)'
+        required: true
+      parts:
+        default: '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]'
+      frames:
+        default: ''
+      samples:
+        default: '8'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --title "${{ inputs.tag }}" --notes cg || true
+  render:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Blender
+        id: bcache
+        uses: actions/cache@v4
+        with:
+          path: blender
+          key: blender-5.0.1-linux-x64
+      - name: Download Blender
+        if: steps.bcache.outputs.cache-hit != 'true'
+        run: |
+          for u in https://download.blender.org/release https://mirrors.ocf.berkeley.edu/blender/release https://ftp.nluug.nl/pub/graphics/blender/release https://mirror.clarkson.edu/blender/release; do
+            curl -L -f --retry 3 -o blender.tar.xz "$u/Blender5.0/blender-5.0.1-linux-x64.tar.xz" && tar -xf blender.tar.xz && break
+            echo "failed: $u"; rm -rf blender.tar.xz blender-5.0.1-linux-x64
+          done
+          mv blender-5.0.1-linux-x64 blender
+      - name: Libs
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libegl-mesa0 libgl1-mesa-dri libgles2
+      - name: Render
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PARTS: ${{ strategy.job-total }}
+        run: |
+          gh release download kick-motion -p pack.zip -R "$GITHUB_REPOSITORY"
+          mkdir fbx && unzip -q pack.zip -d fbx
+          gh release download taiso-chk1 -p daily_base.blend -R "$GITHUB_REPOSITORY"
+          ./blender/blender -b daily_base.blend --python-exit-code 1 --python scripts/cg_render.py -- cg/${{ inputs.timeline }}.json fbx out ${{ matrix.part }} "${{ inputs.frames }}" ${{ inputs.samples }}
+          cd out && zip -q -0 ../part${{ matrix.part }}.zip *.png && cd ..
+          gh release upload "${{ inputs.tag }}" part${{ matrix.part }}.zip --clobber -R "$GITHUB_REPOSITORY"
+  video:
+    needs: render
+    if: inputs.frames == ''
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          gh release download "${{ inputs.tag }}" -p 'part*.zip' -R "$GITHUB_REPOSITORY"
+          mkdir f && for z in part*.zip; do unzip -q -o "$z" -d f; done
+          test "$(ls f/*.png | wc -l)" = "$(ls f/*.png | tail -1 | tr -dc 0-9 | sed 's/^0*//')"
+          ffmpeg -y -framerate 24 -i f/f%04d.png -c:v libx264 -crf 20 -pix_fmt yuv420p anime.mp4
+          gh release upload "${{ inputs.tag }}" anime.mp4 --clobber -R "$GITHUB_REPOSITORY"

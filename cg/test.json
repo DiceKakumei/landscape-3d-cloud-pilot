@@ -1,0 +1,51 @@
+{
+ "fps": 24,
+ "dur": 6,
+ "actor": [
+  {
+   "t": 0,
+   "clip": "sword and shield idle",
+   "loop": true,
+   "at": [
+    0,
+    0
+   ],
+   "yaw": 0
+  },
+  {
+   "t": 3,
+   "clip": "sword and shield walk",
+   "loop": true
+  }
+ ],
+ "cuts": [
+  {
+   "t": 0,
+   "pos": [
+    0,
+    -4.2,
+    1.0
+   ],
+   "look": [
+    0,
+    0,
+    0.85
+   ],
+   "lens": 55
+  },
+  {
+   "t": 3,
+   "pos": [
+    -4.5,
+    -0.8,
+    1.0
+   ],
+   "look": [
+    0,
+    -0.6,
+    0.85
+   ],
+   "lens": 55
+  }
+ ]
+}
