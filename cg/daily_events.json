@@ -57,10 +57,6 @@
 "kind": "sip"
 },
 {
-"t": 20.9,
-"kind": "sigh"
-},
-{
 "t": 23.5,
 "kind": "notify"
 }
