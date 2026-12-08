@@ -10,6 +10,7 @@ from mathutils import Vector, Quaternion, Matrix
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(HERE)
 import cg_retarget as T
+import cg_hands as H
 
 src, fbx_dir, out, part, only, samples = sys.argv[sys.argv.index("--") + 1:]
 TL = json.load(open(src, encoding="utf-8"))
@@ -38,6 +39,23 @@ sm = lambda x: (lambda c: c * c * (3 - 2 * c))(max(0.0, min(1.0, x)))
 def local(seg, t):
     c = CLIPS[seg["clip"]]
     return c, c.at(seg.get("from", 0) + (t - seg["t"]) * seg.get("speed", 1.0), seg.get("loop", False))
+
+
+def mouth_point():
+    """口の位置(リグ座標): 口開きのキーで動く頂点の、いちばん手前あたり"""
+    bpy.context.view_layer.update()
+    ob = bpy.data.objects["N_head"]; kb = ob.data.shape_keys.key_blocks
+    M = rig.matrix_world.inverted() @ ob.matrix_world
+    d = [(k.co - b.co).length for k, b in zip(kb["口開き"].data, kb["Basis"].data)]
+    pts = [M @ kb["Basis"].data[i].co for i, v in enumerate(d) if v > max(d) * .3]
+    front = min(p.y for p in pts)
+    near = [p for p in pts if p.y < front + .012]
+    m = sum(near, Vector()) / len(near)
+    print("MOUTH", [round(v, 3) for v in m], "head", [round(v, 3) for v in R.head["head"]], len(near), flush=True)
+    return m
+
+
+MOUTH = mouth_point()
 
 
 def solve():
@@ -72,6 +90,7 @@ def solve():
                          "head": Quaternion((0, 0, 1), wave_(6.1, 2.0)) @ Quaternion((1, 0, 0), wave_(4.7, 1.2))})
         lift = Vector((0, 0, s.get("lift", 0)))   # 座面などに合わせて体ごと上下
         hips += lift; P = {k_: v + lift for k_, v in P.items()}
+        H.apply(R, W, P, s, t, MOUTH)
         frames.append(dict(seg=s, W=W, hips=hips, P=P, root=root, yaw=yaw, face=(s.get("face", {}), segs[k - 1].get("face", {}) if k else {}, w)))
     return frames
 
@@ -144,6 +163,9 @@ def make_prop(kind):
     if kind == "can":
         body = part_(cyl, (1, 1, 1), 0, mat("can_body", (.02, .22, .3)), vertices=32, radius=.0265, depth=.098)
         extra = [part_(cyl, (1, 1, 1), z, mat("can_rim", (.6, .62, .65)), vertices=32, radius=.025, depth=.004) for z in (.051, -.051)]
+        extra.append(part_(box, (.0045, .008, .0008), .0538, mat("can_tab", (.45, .47, .5)), size=2))
+        extra.append(part_(cyl, (1, 1.5, 1), .0534, mat("can_hole", (.01, .01, .01)), vertices=16, radius=.006, depth=.0006))
+        extra[-1].data.transform(Matrix.Translation((0, -.013, 0)))
         extra.append(part_(cyl, (1, 1, 1), .005, mat("can_band", (.8, .75, .6)), vertices=32, radius=.0268, depth=.03))
     else:
         body = part_(box, (.0355, .004, .0735), 0, mat("phone_body", (.03, .035, .05)), size=2)
