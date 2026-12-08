@@ -1,0 +1,53 @@
+name: Retarget kick (蹴りの取り込み比較)
+
+# 入力のモーションは公開しないので、下書きRelease(kick-motion)に置く
+# gh workflow run retarget_kick.yml -f tag=kick-chk1 -f frames=1,18,30 -f samples=6
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+      frames:
+        default: ''
+      samples:
+        default: '12'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --title "${{ inputs.tag }}" --notes retarget_kick || true
+  render:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {kind: mixamo, file: mixamo_kick.fbx}
+          - {kind: video, file: video_kick.json}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: bcache
+        with:
+          path: blender
+          key: blender-5.0.1-linux-x64
+      - if: steps.bcache.outputs.cache-hit != 'true'
+        run: |
+          curl -L -f --retry 3 -o blender.tar.xz https://download.blender.org/release/Blender5.0/blender-5.0.1-linux-x64.tar.xz
+          tar -xf blender.tar.xz && mv blender-5.0.1-linux-x64 blender
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libegl-mesa0 libgl1-mesa-dri libgles2
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download kick-motion -p ${{ matrix.file }} -R "$GITHUB_REPOSITORY"
+          ./blender/blender -b --python-exit-code 1 --python scripts/retarget_kick.py -- ${{ matrix.kind }} ${{ matrix.file }} out "${{ inputs.frames }}" ${{ inputs.samples }}
+          cd out && zip -q -0 ../${{ matrix.kind }}.zip *.png && cd ..
+          gh release upload "${{ inputs.tag }}" ${{ matrix.kind }}.zip --clobber -R "$GITHUB_REPOSITORY"
