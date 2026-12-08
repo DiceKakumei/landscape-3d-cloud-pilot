@@ -13,13 +13,17 @@ perp = lambda v, a: v - a * (v.dot(a) / a.length_squared)
 UPR = lambda up, r: (A.frame(up, r) @ A.frame(Z, X).transposed()).to_quaternion()
 
 
-def pose(rig, j, scale):
+def pose(rig, j, scale, gaze=None):
     J, arm = rig.J, rig.arm
     mid = lambda k: (j[k + "L"] + j[k + "R"]) / 2
     up = mid("sh") - mid("hip")
     Qp = rig.put("pelvis", Quaternion(), UPR(up, j["hipR"] - j["hipL"]))
     Qs = rig.put("spine", Qp, UPR(up, j["shR"] - j["shL"]))
     look = UPR(j["top"] - j["head"], j["shR"] - j["shL"])
+    if gaze:   # (相手の頭, 混ぜ具合): 顔を相手に向ける
+        ahead = (gaze[0] - j["head"]).normalized()
+        gup = perp(Z, ahead).normalized()
+        look = look.slerp(UPR(gup, ahead.cross(gup)), gaze[1])
     Qn = rig.put("neck", Qs, Qs.slerp(look, 0.5))
     rig.put("head", Qn, look)
     for s, sx in (("L", -1), ("R", 1)):
@@ -246,7 +250,8 @@ def main():
     for w, rg, sc_, ob in (("A", rig, 1.0, arm), ("B", foe_rig, SB, foe_arm)):
         for i in range(total):
             if two[w][i] <= 0.01: continue
-            pose(rg, two_hand(data[w][i], R[w][i], d[w][i], sc_, rg.J, two[w][i]), sc_)
+            other = data["B" if w == "A" else "A"][i]
+            pose(rg, two_hand(data[w][i], R[w][i], d[w][i], sc_, rg.J, two[w][i]), sc_, gaze=(other["head"], two[w][i]))
             for pb in ob.pose.bones: pb.keyframe_insert("rotation_quaternion", frame=i + 1)
     # 抜刀: 手と胸の割れ目の間に出ている分だけ見せ、最後に残りが胸の前を回って抜け出る
     seg = S.LEN / (S.NODES - 1)
