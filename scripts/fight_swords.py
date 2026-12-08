@@ -183,6 +183,53 @@ def ribs(nodes, tan, side, foe, own, shown):
     return out, np.minimum(soft, need)
 
 
+def unstick(chain, foe, own, start, skin=0.008):
+    """剣の芯が体に入るコマは、剣の曲がりを変えて外へ出す(隣の節と前後のコマになめらかに配る)。握り(節0)は動かさない"""
+    out = chain.copy()
+    a = np.concatenate([foe[0], own[0]], 1); b = np.concatenate([foe[1], own[1]], 1); r = np.concatenate([foe[2], own[2]]) + skin
+
+    def need():
+        d = np.zeros_like(out)
+        for f in range(start, len(out)):
+            for _ in range(3):   # いちばん深い体から順に外へ
+                p = out[f] + d[f]
+                away = p[:, None, :] - closest(p, a[f], b[f]); dist = np.linalg.norm(away, axis=-1)
+                over = r - dist
+                j = over.argmax(1); i = np.arange(NODES)
+                hit = over[i, j] > 0
+                d[f][hit] += away[i, j][hit] / np.maximum(dist[i, j][hit], 1e-6)[:, None] * over[i, j][hit][:, None]
+        d[:, 0] = 0
+        return d
+
+    def blur(d):
+        for axis in (0, 1, 0, 1):
+            pad = [(1, 1) if x == axis else (0, 0) for x in range(3)]
+            e = np.pad(d, pad, mode="edge")
+            n = d.shape[axis]
+            d = 0.25 * e.take(range(0, n), axis) + 0.5 * e.take(range(1, n + 1), axis) + 0.25 * e.take(range(2, n + 2), axis)
+        d[:start] = 0; d[:, 0] = 0
+        return d
+
+    seg = LEN / (NODES - 1)
+
+    def keep_length():   # 節の間隔を元に戻す(曲がりだけ残す)
+        for n in range(1, NODES):
+            t = out[start:, n] - out[start:, n - 1]
+            out[start:, n] = out[start:, n - 1] + t / np.maximum(np.linalg.norm(t, axis=1), 1e-9)[:, None] * seg
+
+    for _ in range(14):
+        d = need()
+        wide = blur(d)
+        size = np.linalg.norm(d, axis=-1).max(1)
+        have = np.linalg.norm(wide, axis=-1).max(1)
+        out += wide * np.clip(size / np.maximum(have, 1e-9), 1, 2.5)[:, None, None]
+        keep_length()
+    for _ in range(8):
+        out += need()
+        keep_length()
+    return out
+
+
 def contact(blades, foe, frame, span=3):
     """frame前後で刃が相手の体にいちばん近い (コマ, 点, 隙間)"""
     best = None
@@ -220,5 +267,8 @@ if __name__ == "__main__":
     s2, fold = ribs(nodes, tan, side, foe, own, shown)
     left = min(rib_depth(rib_points(nodes[f], tan[f], s2[f], fold[f]), f, foe, own).min() for f in range(F))
     assert left > -0.02, left
+    bent = unstick(np.tile(np.array([(0.12, i * LEN / (NODES - 1), 1.0) for i in range(NODES)]), (F, 1, 1)), foe, own, 0)
+    worst_core = min(clearance(bent[f][1:], (foe[0][f], foe[1][f], foe[2])).min() for f in range(F))
+    assert worst_core > -0.005, worst_core
     print("ribs ok", round(float(left), 3))
     print("ok rigid", round(float(worst), 3), "whip", round(float(deep), 3))

@@ -274,6 +274,8 @@ def main():
         t /= np.maximum(np.linalg.norm(t, axis=1), 1e-6)[:, None]
         chain[i] = np.concatenate([g[None], g + np.cumsum(t * seg, axis=0)])
         shown[i] = along < D + 0.03 + (S.LEN - D) * min(1.0, q * 1.5)
+    own_a = (caps["A"][0][:, :S.OWN], caps["A"][1][:, :S.OWN], caps["A"][2][:S.OWN])
+    chain = S.unstick(chain, caps["B"], own_a, pull1 + release)
     hits, red = report(R, hits, caps, grip, d, chain, SB, W)
     # 肋骨: 各節の向きを出してから、体にかからないひねりと畳み具合を解く
     tans = np.zeros((total, S.NODES, 3)); sides = np.zeros((total, S.NODES, 3))
@@ -288,7 +290,6 @@ def main():
             if tan.length < 1e-4: tan = Vector(R["A"][i]["dir"])
             side = perp(side, tan).normalized()   # 前の節の向きを引き継いで、肋骨がねじれないように
             tans[i][n], sides[i][n] = tan.normalized(), side
-    own_a = (caps["A"][0][:, :S.OWN], caps["A"][1][:, :S.OWN], caps["A"][2][:S.OWN])
     drawn_until = pull1 + release
     judged = shown.copy(); judged[:drawn_until] = False   # 抜刀中は胸から出てくるので数えない
     count = lambda sd, fold: [i for i in range(drawn_until, total)
