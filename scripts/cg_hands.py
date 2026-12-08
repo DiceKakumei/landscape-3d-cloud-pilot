@@ -67,9 +67,10 @@ def target(R, W, P, s, name, mouth):
         palm = Vector((1, 0, 0)); along = FWD
         return can_rest - along * grip - palm * .036, hand_rot(R, s, along, palm)
     f = W["head"] @ FWD
-    z = (-f * .8 - UP * .6).normalized()                    # 缶の底→口の向き(口へ向かって下がる)
+    level = Vector((f.x, f.y, 0)).normalized()
+    z = (-level * .9 - UP * .43).normalized()               # 缶の底→口の向き(口へ向かって25度下がる)
     n = (UP - z * z.z).normalized()
-    center = mouth + n * .02 + f * .004 - z * .054
+    center = mouth + n * .023 + f * .003 - z * .053
     palm = Vector((1, 0, 0)); palm = (palm - z * palm.dot(z)).normalized()
     along = palm.cross(z).normalized()
     return center - along * grip - palm * .036, hand_rot(R, s, along, palm)
@@ -113,7 +114,7 @@ def apply(R, W, P, seg, t, mouth_rest):
         amount = (0 if x == "mocap" else 1 - w) + (0 if y == "mocap" else w)
         if amount < 1e-3: continue
         side = 1 if s == "L" else -1
-        pole = Vector((.55 * side, .35, -.75))
+        pole = Vector((.35 * side, .2, -.9))
         arm(R, W, P, s, A[0].lerp(B[0], w), A[1].slerp(B[1], w), pole)
         cx, cy = CURL.get(x, CURL["lap"]), CURL.get(y, CURL["lap"])
         fingers(R, W, P, s, [a + (b - a) * w for a, b in zip(cx, cy)], amount)
