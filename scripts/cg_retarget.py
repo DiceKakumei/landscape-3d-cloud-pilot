@@ -113,6 +113,18 @@ class Rig:
         for n in P: P[n].z += want - low
         return W, hips, P
 
+    def adjust(self, W, P, calm, extra):
+        """calm={骨:倍率}で親に対する曲がりを弱め、extra={骨:回転}を足す(子の骨も一緒に動く)"""
+        N = {}
+        for n in self.order:
+            p = self.parent[n]
+            if p is None: N[n] = W[n]; continue
+            rel = W[p].inverted() @ W[n]
+            if n in calm: rel = Quaternion().slerp(rel, calm[n])
+            N[n] = extra.get(n, Quaternion()) @ N[p] @ rel
+            P[n] = P[p] + N[p] @ (self.head[n] - self.head[p])
+        return N, P
+
     def apply(self, W, hips, frame=None):
         pb = self.arm.pose.bones
         for n in self.order:

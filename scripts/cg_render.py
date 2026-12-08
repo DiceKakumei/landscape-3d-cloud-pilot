@@ -64,6 +64,12 @@ def solve():
             old["hips"] = Vector((0, 0, old["hips"].z))
             f = T.mix(old, f, w)
         W, hips, P = R.pose(c, f)
+        # 大げさな首や胴は弱める(calm)。静止画に見えないように呼吸とわずかな首の揺れを常に足す
+        k_ = s.get("calm", 1.0)
+        wave_ = lambda per, deg: math.radians(deg) * math.sin(2 * math.pi * t / per)
+        W, P = R.adjust(W, P, {b_: k_ for b_ in ("spine", "chest", "neck", "head")},
+                        {"chest": Quaternion((1, 0, 0), wave_(3.8, 1.3)),
+                         "head": Quaternion((0, 0, 1), wave_(6.1, 2.0)) @ Quaternion((1, 0, 0), wave_(4.7, 1.2))})
         lift = Vector((0, 0, s.get("lift", 0)))   # 座面などに合わせて体ごと上下
         hips += lift; P = {k_: v + lift for k_, v in P.items()}
         frames.append(dict(seg=s, W=W, hips=hips, P=P, root=root, yaw=yaw, face=(s.get("face", {}), segs[k - 1].get("face", {}) if k else {}, w)))
@@ -153,16 +159,18 @@ PROPS = {p: make_prop(p.split(".")[0]) for p in {s_["prop"] for s_ in TL["actor"
 
 def hold(ob, kind, side):
     pb = rig.pose.bones; M = rig.matrix_world
+    if kind == "phone":   # 両手の間に置き、画面を顔へ向ける
+        at = sum((M @ pb[f"{b_}.{s_}"].head for b_ in ("thumb2", "middle2") for s_ in "LR"), Vector()) / 4 + Vector((0, 0, .02))
+        y = (M @ pb["head"].head + Vector((0, 0, .08)) - at).normalized()
+        z = (Vector((0, 0, 1)) - y * y.z).normalized()
+        ob.matrix_world = Matrix.Translation(at) @ Matrix((y.cross(z), y, z)).transposed().to_4x4()
+        return
     h = lambda n: M @ pb[f"{n}.{side}"].head
     along = (h("middle1") - h("hand")).normalized()
     across = (h("index1") - h("pinky1")).normalized()
     palm = across.cross(along).normalized() * (-1 if side == "L" else 1)
-    if kind == "can":
-        z = (across - palm * across.dot(palm)).normalized(); x = palm
-        at = h("middle1") - along * .012 + palm * .036
-    else:
-        z = along + across; z = (z - palm * z.dot(palm)).normalized(); x = z.cross(-palm) * -1
-        at = h("middle1") - along * .015 + palm * .018
+    z = (across - palm * across.dot(palm)).normalized(); x = palm
+    at = h("middle1") - along * .012 + palm * .036
     y = z.cross(x).normalized(); x = y.cross(z)
     ob.matrix_world = Matrix.Translation(at) @ Matrix((x, y, z)).transposed().to_4x4()
 

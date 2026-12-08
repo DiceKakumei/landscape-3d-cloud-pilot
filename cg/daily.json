@@ -21,7 +21,12 @@
    "clip": "Looking Around",
    "loop": true,
    "blend": 0.5,
-   "yaw": -135
+   "yaw": -135,
+   "calm": 0.45,
+   "speed": 0.8,
+   "face": {
+    "微笑み": 0.3
+   }
   },
   {
    "t": 9,
@@ -30,29 +35,39 @@
     7.8,
     -2.45
    ],
-   "yaw": 180
+   "yaw": 180,
+   "calm": 0.7,
+   "face": {
+    "微笑み": 0.3
+   }
   },
   {
    "t": 13,
    "clip": "Sitting Drinking",
-   "from": 5.5,
+   "from": 4.8,
    "at": [
     7.8,
     -2.86
    ],
    "yaw": 0,
    "lift": 0.045,
-   "prop": "can.R"
+   "calm": 0.8,
+   "prop": "can.R",
+   "face": {
+    "微笑み": 0.3
+   }
   },
   {
    "t": 20,
    "clip": "Sitting Drinking",
-   "from": 12.5,
+   "from": 14.2,
+   "speed": 0.2,
    "at": [
     7.8,
     -2.86
    ],
    "lift": 0.045,
+   "calm": 0.5,
    "prop": "can.R",
    "face": {
     "微笑み": 1
@@ -67,8 +82,12 @@
     -1.6
    ],
    "yaw": -120,
+   "calm": 0.6,
    "prop": "phone.L",
    "face": {
+    "視線下": 0.9,
+    "左目閉じ": 0.28,
+    "右目閉じ": 0.28,
     "微笑み": 0.4
    }
   },
@@ -76,11 +95,22 @@
    "t": 27,
    "clip": "Waving",
    "loop": true,
-   "at": [
-    7.0,
-    -1.6
-   ],
+   "speed": 0.55,
+   "blend": 0.7,
    "yaw": -90,
+   "calm": 0.6,
+   "face": {
+    "微笑み": 1
+   }
+  },
+  {
+   "t": 29.4,
+   "clip": "Waving",
+   "loop": true,
+   "speed": 0.55,
+   "from": 1.32,
+   "blend": 0.5,
+   "calm": 0.6,
    "face": {
     "笑顔": 1
    }
