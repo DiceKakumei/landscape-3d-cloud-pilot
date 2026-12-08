@@ -26,7 +26,8 @@ class Clip:
     def __init__(self, fps, frames, rest):
         self.fps, self.frames, self.rest = fps, frames, rest
         self.dur = (len(frames) - 1) / fps
-        self.leg = (rest["pos"]["UpLeg"] - rest["pos"]["Leg"]).length + (rest["pos"]["Leg"] - rest["pos"]["Foot"]).length
+        p = rest["pos"]
+        self.leg = (p["LeftUpLeg"] - p["LeftLeg"]).length + (p["LeftLeg"] - p["LeftFoot"]).length
 
     def at(self, t, loop=False):
         """t秒の姿勢。q=休止からの世界回転、hips=腰のずれ(m)、ankle=足首の休止からの高さ"""
