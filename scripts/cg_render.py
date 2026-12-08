@@ -64,15 +64,20 @@ def solve():
             old["hips"] = Vector((0, 0, old["hips"].z))
             f = T.mix(old, f, w)
         W, hips, P = R.pose(c, f)
+        lift = Vector((0, 0, s.get("lift", 0)))   # 座面などに合わせて体ごと上下
+        hips += lift; P = {k_: v + lift for k_, v in P.items()}
         frames.append(dict(seg=s, W=W, hips=hips, P=P, root=root, yaw=yaw, face=(s.get("face", {}), segs[k - 1].get("face", {}) if k else {}, w)))
     return frames
 
 
 FR = solve()
 if part == "probe":
-    for n in range(0, N, FPS // 2):
-        f = FR[n]; q = Quaternion((0, 0, 1), f["yaw"])
-        print("PROBE", n / FPS, f["seg"]["clip"], *(f"{k}={[round(v, 2) for v in f['root'] + q @ f['P'][k]]}" for k in ("hips", "head", "hand.L", "hand.R", "foot.L")), flush=True)
+    # クリップごとの中身: 腰の高さと、手から頭までの距離(どの区間を使うか・どちらの手かを決める)
+    for name, c in CLIPS.items():
+        for i in range(int(c.dur / .25) + 1):
+            W, hips, P = R.pose(c, c.at(i * .25))
+            print("PROBE", name, i * .25, "/", round(c.dur, 2), "hipz", round(P["hips"].z, 2), "xy", [round(hips.x, 2), round(hips.y, 2)],
+                  *(f"{s_}={(P['middle1.' + s_] - P['head']).length:.2f}" for s_ in "LR"), flush=True)
     sys.exit(0)
 
 # 揺れ物(髪・タグ・フード・裾)。daily_lib.py の振り子と同じ式
