@@ -1,5 +1,5 @@
 """fight.json(fight_choreo.pyの出力=2人の関節位置)をマネキン2体に移して描く。
-引数: -- <fight.json> <出力フォルダ> <分割0-7> <コマ指定(空=分割ぶん)> <samples>"""
+引数: -- <fight.json> <出力フォルダ> <分割番号(総数は環境変数PARTS)> <コマ指定(空=分割ぶん)> <samples>"""
 import bpy, sys, os, json, math
 sys.path.append(os.path.dirname(__file__))
 import anim_abys as A
@@ -348,7 +348,8 @@ def main():
     sc.view_settings.view_transform = "Standard"
     r.resolution_x, r.resolution_y = 960, 540
     part = int(part)
-    for n in ([int(x) for x in frames.split(",")] if frames else range(total * part // 8 + 1, total * (part + 1) // 8 + 1)):
+    N = int(os.environ.get("PARTS", "16"))
+    for n in ([int(x) for x in frames.split(",")] if frames else range(total * part // N + 1, total * (part + 1) // N + 1)):
         sc.frame_set(n)
         effects(n - 1)
         r.filepath = os.path.abspath(f"{outdir}/f{n:04d}.png")
