@@ -1,4 +1,5 @@
 """剣が体を素通りしないように向きを解く + 鞭のような脊椎剣のしなり(numpyだけ。Blender無しで python fight_swords.py で自己点検)"""
+import math
 import numpy as np
 
 NODES, LEN = 25, 1.65   # 脊椎剣の節の数と長さ(m)
@@ -119,6 +120,69 @@ def whip(grips, dirs, foe, own, margin, sub=6, bend=7.0, stiffen=None):
     return np.array([mixed(f, max(soft[f], need[f])) for f in range(F)])
 
 
+def rib_lines(i):
+    """節iの肋骨とトゲ: [(折れ線の点(x,y,z), 太さ)]。+x=肋骨の側、+z=切っ先側。描画と当たり判定で共用"""
+    k = 1 - 0.5 * i / NODES
+    out = []
+    if 3 <= i < NODES - 1:
+        n = 0.55 + 0.45 * math.sin(math.pi * (i - 2) / (NODES - 2))
+        out.append(([(0.025, 0, 0), (0.12 * n, 0, 0), (0.22 * n, 0, 0.030), (0.27 * n, 0, 0.095), (0.28 * n, 0, 0.160)],
+                    [r * k for r in (0.018, 0.015, 0.012, 0.008, 0.001)]))
+        out.append(([(-0.025, 0, 0), (-0.065 * n, 0, 0.012), (-0.085 * n, 0, 0.055)], [r * k for r in (0.013, 0.008, 0.001)]))
+    if i == 2:
+        out.append(([(-0.02, 0, 0), (-0.11, 0, -0.01), (-0.20, 0, 0.03)], [0.020, 0.012, 0.001]))
+    return out
+
+
+RIB = np.zeros((NODES, 8, 3))   # 節ごとの判定点
+for _i in range(NODES):
+    _p = [q for line, _ in rib_lines(_i) for q in line[1:]]
+    if _p: RIB[_i] = (_p + [_p[-1]] * 8)[:8]
+FOLDS = (1.0, 0.75, 0.5, 0.3, 0.12)
+
+
+def rib_points(nodes, tan, side, fold=1.0):
+    """1コマ分の肋骨の判定点 (NODES,8,3)"""
+    y = np.cross(tan, side)
+    p = RIB * np.stack([np.broadcast_to(fold, NODES), np.ones(NODES), np.ones(NODES)], 1)[:, None, :]
+    return nodes[:, None, :] + side[:, None, :] * p[..., :1] + y[:, None, :] * p[..., 1:2] + tan[:, None, :] * p[..., 2:]
+
+
+def rib_depth(pts, f, foe, own):
+    """節ごとの肋骨の最も深いめり込み(負=体の中)"""
+    d = clearance(pts, (foe[0][f], foe[1][f], foe[2]))
+    return np.minimum(d, clearance(pts, (own[0][f], own[1][f], own[2]))).min(1)
+
+
+def ribs(nodes, tan, side, foe, own, shown):
+    """肋骨が体に入らないように、剣のひねりを全コマで選び(動的計画法)、残る節は畳む。(side, fold) を返す"""
+    F, K = len(nodes), 24
+    ang = np.linspace(-np.pi, np.pi, K, endpoint=False)
+    turned = lambda f, a: side[f] * np.cos(a) + np.cross(tan[f], side[f]) * np.sin(a)
+    cost = np.zeros((F, K))
+    for f in range(F):
+        for k, a in enumerate(ang):
+            depth = rib_depth(rib_points(nodes[f], tan[f], turned(f, a)), f, foe, own)
+            cost[f, k] = 300 * np.maximum(0, -0.01 - depth)[shown[f]].sum() + 0.4 * (a / np.pi) ** 2
+    step = np.angle(np.exp(1j * (ang[:, None] - ang[None, :])))
+    acc, back = cost[0].copy(), np.zeros((F, K), int)
+    for f in range(1, F):
+        tr = acc[:, None] + 6 * step ** 2
+        back[f] = tr.argmin(0); acc = tr[back[f], np.arange(K)] + cost[f]
+    pick = [int(acc.argmin())]
+    for f in range(F - 1, 0, -1): pick.append(int(back[f][pick[-1]]))
+    out = np.array([turned(f, ang[k]) for f, k in enumerate(pick[::-1])])
+    need = np.full((F, NODES), FOLDS[-1])
+    for f in range(F):
+        done = np.zeros(NODES, bool)
+        for s in FOLDS:
+            ok = (rib_depth(rib_points(nodes[f], tan[f], out[f], s), f, foe, own) > -0.015) & ~done
+            need[f][ok] = s; done |= ok
+    low = np.array([need[max(f - 2, 0):f + 3].min(0) for f in range(F)])
+    soft = np.array([low[max(f - 2, 0):f + 3].mean(0) for f in range(F)])
+    return out, np.minimum(soft, need)
+
+
 def contact(blades, foe, frame, span=3):
     """frame前後で刃が相手の体にいちばん近い (コマ, 点, 隙間)"""
     best = None
@@ -148,4 +212,13 @@ if __name__ == "__main__":
     deep = min(clearance(w[f][3:], (foe[0][f], foe[1][f], foe[2])).min() for f in range(F))
     assert deep > -0.06, deep
     assert np.allclose(np.linalg.norm(np.diff(w, axis=1), axis=-1), LEN / (NODES - 1))
+    # 相手のすぐ横を通る剣: 肋骨を回すか畳んで体に入れない
+    nodes = np.tile(np.array([(0.2, i * LEN / (NODES - 1), 1.0) for i in range(NODES)]), (F, 1, 1))
+    tan = np.tile((0, 1.0, 0), (F, NODES, 1)); side = np.tile((-1.0, 0, 0), (F, NODES, 1))
+    shown = np.ones((F, NODES), bool)
+    assert rib_depth(rib_points(nodes[0], tan[0], side[0]), 0, foe, own).min() < -0.03
+    s2, fold = ribs(nodes, tan, side, foe, own, shown)
+    left = min(rib_depth(rib_points(nodes[f], tan[f], s2[f], fold[f]), f, foe, own).min() for f in range(F))
+    assert left > -0.02, left
+    print("ribs ok", round(float(left), 3))
     print("ok rigid", round(float(worst), 3), "whip", round(float(deep), 3))

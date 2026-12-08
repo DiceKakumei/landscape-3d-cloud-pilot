@@ -275,22 +275,35 @@ def main():
         chain[i] = np.concatenate([g[None], g + np.cumsum(t * seg, axis=0)])
         shown[i] = along < D + 0.03 + (S.LEN - D) * min(1.0, q * 1.5)
     hits, red = report(R, hits, caps, grip, d, chain, SB, W)
+    # 肋骨: 各節の向きを出してから、体にかからないひねりと畳み具合を解く
+    tans = np.zeros((total, S.NODES, 3)); sides = np.zeros((total, S.NODES, 3))
     for i in range(total):
         pts = [Vector(p) for p in chain[i]]
         side = R["A"][i]["edge"]
-        if lock[i]:   # 鍔ぜり合い中は肋骨を相手の顔と反対(自分側の上)へ向ける
+        if lock[i]:   # 鍔ぜり合い中は肋骨を相手の顔と反対・カメラの奥へ向ける
             dv = Vector(d["A"][i])
             side = side.normalized().lerp(Vector((-1.0, -dv.z * 0.5, dv.y * 0.5)).normalized(), lock[i])
-        for n, o in enumerate(nodes):
+        for n in range(S.NODES):
             tan = pts[min(n + 1, S.NODES - 1)] - pts[max(n - 1, 0)]
             if tan.length < 1e-4: tan = Vector(R["A"][i]["dir"])
             side = perp(side, tan).normalized()   # 前の節の向きを引き継いで、肋骨がねじれないように
-            q = P.aim(tan, side)
-            o.scale = (1, 1, 1) if shown[i][n] else (0, 0, 0)
-            o.keyframe_insert("scale", frame=i + 1)
+            tans[i][n], sides[i][n] = tan.normalized(), side
+    own_a = (caps["A"][0][:, :S.OWN], caps["A"][1][:, :S.OWN], caps["A"][2][:S.OWN])
+    drawn_until = pull1 + release
+    judged = shown.copy(); judged[:drawn_until] = False   # 抜刀中は胸から出てくるので数えない
+    count = lambda sd, fold: [i for i in range(drawn_until, total)
+                              if S.rib_depth(S.rib_points(chain[i], tans[i], sd[i], fold[i]), i, caps["B"], own_a)[judged[i]].min() < -0.02]
+    raw = count(sides, np.ones((total, S.NODES)))
+    sides, fold = S.ribs(chain, tans, sides, caps["B"], own_a, judged)
+    left = count(sides, fold)
+    print(f"RIB: frames deeper than 2cm before={len(raw)} after={len(left)} {left[:30]} folded_node_frames={int((fold[judged] < 0.7).sum())}")
+    for i in range(total):
+        for n, o in enumerate(nodes):
+            q = P.aim(Vector(tans[i][n]), Vector(sides[i][n]))
             if i: q.make_compatible(o.rotation_quaternion)
-            o.location, o.rotation_quaternion = pts[n], q
-            for p in ("location", "rotation_quaternion"): o.keyframe_insert(p, frame=i + 1)
+            o.location, o.rotation_quaternion = Vector(chain[i][n]), q
+            o.scale = (float(fold[i][n]), 1, 1) if shown[i][n] else (0, 0, 0)
+            for p in ("location", "rotation_quaternion", "scale"): o.keyframe_insert(p, frame=i + 1)
         foe_sword.location = Vector(grip["B"][i])
         q = P.aim(Vector(d["B"][i]), R["B"][i]["edge"])
         if i: q.make_compatible(foe_sword.rotation_quaternion)
