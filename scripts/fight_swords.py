@@ -38,8 +38,8 @@ def _table():
 TABLE = _table()
 
 
-def solve_dirs(grips, dirs, foe, own, length, margin, reach=None):
-    """体にめり込まない剣の向きを全コマまとめて選ぶ(動的計画法なので急に跳ばない)。margin: コマごとの許す隙間、reach: 当てるコマはTrue"""
+def solve_dirs(grips, dirs, foe, own, length, margin, reach=None, to=None):
+    """体にめり込まない剣の向きを全コマまとめて選ぶ(動的計画法なので急に跳ばない)。margin: コマごとの許す隙間、reach: 当てるコマはTrue、to: 当てる先のカプセル(省略=相手の体)"""
     F, K = len(dirs), len(TABLE)
     s = np.linspace(0.12, length, 14)
     cost, delta, cand = np.zeros((F, K)), np.zeros((F, K, 3)), np.zeros((F, K, 3))
@@ -54,7 +54,8 @@ def solve_dirs(grips, dirs, foe, own, length, margin, reach=None):
         cand[f], delta[f] = d, d - z
         cost[f] = 400 * pen + (delta[f] ** 2).sum(1)
         if reach is not None and reach[f]:   # 当たる瞬間は刃を相手に届かせる
-            cost[f] += 150 * np.maximum(0, clearance(pts, (foe[0][f], foe[1][f], foe[2])).min(1))
+            a, b, r = to or foe
+            cost[f] += 150 * np.maximum(0, clearance(pts, (a[f], b[f], r)).min(1))
     acc, back = cost[0].copy(), np.zeros((F, K), int)
     for f in range(1, F):
         tr = acc[:, None] + 12 * ((delta[f - 1][:, None, :] - delta[f][None, :, :]) ** 2).sum(-1)
@@ -64,7 +65,7 @@ def solve_dirs(grips, dirs, foe, own, length, margin, reach=None):
     return cand[np.arange(F), pick[::-1]]
 
 
-def whip(grips, dirs, foe, own, margin, sub=6, bend=7.0):
+def whip(grips, dirs, foe, own, margin, sub=6, bend=7.0, stiffen=None):
     """節の列(F,NODES,3)。根元は手の向きに従い、先ほど遅れてしなる。体と床には入らない"""
     F, seg = len(dirs), LEN / (NODES - 1)
     s = np.arange(NODES)[:, None] * seg
@@ -112,6 +113,9 @@ def whip(grips, dirs, foe, own, margin, sub=6, bend=7.0):
             if clearance(mixed(f, need[f])[3:], caps).min() > min(margin[f], 0) - 0.02: break
     peak = np.array([need[max(f - 2, 0):f + 3].max() for f in range(F)])
     soft = np.array([peak[max(f - 2, 0):f + 3].mean() for f in range(F)])
+    if stiffen is not None:   # 打ち合う瞬間は鞭が伸びきる
+        hard = np.convolve(stiffen.astype(float), np.ones(5) / 3, "same").clip(0, 1)
+        soft = np.maximum(soft, np.where(stiffen, 1.0, hard))
     return np.array([mixed(f, max(soft[f], need[f])) for f in range(F)])
 
 

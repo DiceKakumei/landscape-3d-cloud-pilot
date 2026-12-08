@@ -48,8 +48,8 @@ def spine_sword():
             tube(bm, [V(0, sy * 0.025 * k, 0), V(-0.01, sy * 0.062 * k, 0.015)], [0.011 * k, 0.004 * k], 6)
         if 3 <= i < S.NODES - 1:
             n = 0.55 + 0.45 * math.sin(math.pi * (i - 2) / (S.NODES - 2))
-            tube(bm, [V(0.025, 0, 0), V(0.09 * n, 0, 0.000), V(0.16 * n, 0, 0.025), V(0.20 * n, 0, 0.075), V(0.21 * n, 0, 0.125)],
-                 [r * k for r in (0.014, 0.011, 0.009, 0.006, 0.001)])   # 切っ先へ反る肋骨
+            tube(bm, [V(0.025, 0, 0), V(0.12 * n, 0, 0.000), V(0.22 * n, 0, 0.030), V(0.27 * n, 0, 0.095), V(0.28 * n, 0, 0.160)],
+                 [r * k for r in (0.018, 0.015, 0.012, 0.008, 0.001)])   # 切っ先へ反る肋骨
             tube(bm, [V(-0.025, 0, 0), V(-0.065 * n, 0, 0.012), V(-0.085 * n, 0, 0.055)], [r * k for r in (0.013, 0.008, 0.001)])
         if i == 2:   # 根元の長いトゲ
             tube(bm, [V(-0.02, 0, 0), V(-0.11, 0, -0.01), V(-0.20, 0, 0.03)], [0.020, 0.012, 0.001])
@@ -135,7 +135,7 @@ def clear():
         (bpy.data.meshes if isinstance(d, bpy.types.Mesh) else bpy.data.lights).remove(d)
 
 
-def trail(inner, outer, i, color, power, length=5, thresh=0.11, force=0.0):
+def trail(inner, outer, i, color, power, length=4, thresh=0.11, force=0.0):
     """軌跡の帯。inner/outer = コマごとの点。速く振ったコマだけ出る"""
     if i < 2: return
     speed = max((outer[k] - outer[k - 1]).length for k in range(max(i - 1, 1), i + 1))
@@ -150,7 +150,7 @@ def trail(inner, outer, i, color, power, length=5, thresh=0.11, force=0.0):
     quads = []
     for n, (a, b) in enumerate(zip(ts, ts[1:])):
         f0, f1 = (n / 24) ** 2 * strong, ((n + 1) / 24) ** 2 * strong
-        quads.append(([at(inner, a), at(outer, a), at(outer, b), at(inner, b)], [0.0, f0 * 0.9, f1 * 0.9, 0.0]))
+        quads.append(([at(inner, a), at(outer, a), at(outer, b), at(inner, b)], [0.0, f0 * 0.6, f1 * 0.6, 0.0]))
     sheet(quads, color, power)
 
 
@@ -170,11 +170,11 @@ def burst(c, age, seed, color, cam, size=1.0, slash=False):
         quads.append(streak(p - v * 0.045 * fade, p, 0.007 * size, cam, 0.0, fade))
     sheet(quads, color, 7.0)
     w = (cam - c).normalized(); u = w.orthogonal().normalized(); v = w.cross(u)
-    r0, r1 = (0.06 + 0.11 * age) * size, (0.10 + 0.15 * age) * size
+    r0, r1 = (0.05 + 0.075 * age) * size, (0.07 + 0.095 * age) * size
     ring = []
     for k in range(28):
         d0, d1 = (u * math.cos(a) + v * math.sin(a) for a in (k * math.tau / 28, (k + 1) * math.tau / 28))
-        ring.append(([c + d0 * r0, c + d0 * r1, c + d1 * r1, c + d1 * r0], [0.0, fade ** 2 * 0.8, fade ** 2 * 0.8, 0.0]))
+        ring.append(([c + d0 * r0, c + d0 * r1, c + d1 * r1, c + d1 * r0], [0.0, fade ** 2 * 0.5, fade ** 2 * 0.5, 0.0]))
     sheet(ring, color, 3.0)
     if age < 5:   # 閃光の十字と、斬り跡の一本線
         k = (1 - age / 5) * size

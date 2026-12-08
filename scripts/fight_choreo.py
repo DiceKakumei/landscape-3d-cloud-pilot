@@ -76,6 +76,7 @@ def simulate(who, segs, offs):
         if k in offs:
             T = o["hit"][0]; v = max(0.0, min(1.0, (t - start) / max(T - start, 0.2)))
             root[1] += offs[k] * v * v * (3 - 2 * v)
+            root[0] += side[who].get(k, 0) * v * v * (3 - 2 * v)
         if prev and t - start < 0.22:
             w = (t - start) / 0.22
             old, _ = pose(who, prev, t)
@@ -88,6 +89,7 @@ def blade(p, s, d):   # 握りからd(m)の点
     return add(p["midR"], mul(unit(sub(p["idxR"], p["pkyR"])), d * s))
 
 offs = dict(A={}, B={})
+side = dict(A={}, B={})   # 蹴りは横のずれも合わせる
 SEGS = dict(A=A, B=B)
 events = sorted((o["hit"][0], w, k) for w in "AB" for k, (_, _, o) in enumerate(SEGS[w]) if "hit" in o)
 run = lambda: {w: simulate(w, SEGS[w], offs[w]) for w in "AB"}
@@ -96,13 +98,14 @@ for T, w, k in events:   # 時刻順に1つずつ間合いを合わせる(前の
     for _ in range(4):
         sim = run(); me, you = sim[w][n]["p"], sim[other][n]["p"]
         if kind == "foot":
-            c = max((me["toeL"], me["toeR"]), key=lambda q: q[2]); target = you["hips"][1] - fwd * 0.12
+            c = max((me["toeL"], me["toeR"]), key=lambda q: q[2]); target = you["hips"][1] - fwd * 0.05
+            side[w][k] = side[w].get(k, 0) + (you["hips"][0] - c[0])
         else:
             c = blade(me, SCALE[w], 0.75)
             target = blade(you, SCALE[other], 0.45)[1] if kind == "guard" else you["hips"][1]
         err = (target - c[1]) * fwd
         gap = (you["hips"][1] - me["hips"][1]) * fwd
-        offs[w][k] = offs[w].get(k, 0) + fwd * min(err, gap - 0.75)   # 体は75cmより近づけない
+        offs[w][k] = offs[w].get(k, 0) + fwd * min(err, gap - (0.45 if kind == "foot" else 0.75))   # 体は75cmより近づけない
 sim = run()
 
 # 体どうしが重ならないように、近すぎるコマは前後に離す(なめらかに)

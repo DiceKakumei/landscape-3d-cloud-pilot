@@ -77,13 +77,21 @@ def solve(R, hits, SB):
         n = round(h["t"] * A.FPS); w = h["who"]
         margin[w][n - 1:n + 2] = -0.03; reach[w][n - 1:n + 2] = True
     other = dict(A="B", B="A")
-    d = {}
-    for w, length in (("B", 1.40 * SB), ("A", 1.2)):
-        d[w] = S.solve_dirs(grip[w], np.array([f["dir"] for f in R[w]]), caps[other[w]], own[w], length, margin[w], reach[w])
-    # 鞭は相手の大剣にも当たって止まる
+    d = {"B": S.solve_dirs(grip["B"], np.array([f["dir"] for f in R["B"]]), caps["A"], own["B"], 1.40 * SB, margin["B"], reach["B"])}
     red0, red1 = grip["B"] + d["B"] * 0.2, grip["B"] + d["B"] * 1.4 * SB
+    # 鍔ぜり合いの瞬間は、脊椎剣を相手の大剣に届かせる
+    to = (caps["B"][0].copy(), caps["B"][1].copy(), np.full(len(caps["B"][2]), 0.03))
+    for h in hits:
+        if h["kind"] != "guard": continue
+        n = round(h["t"] * A.FPS)
+        to[0][n - 1:n + 2], to[1][n - 1:n + 2] = red0[n - 1:n + 2, None], red1[n - 1:n + 2, None]
+        reach["A"][n - 1:n + 2] = True
+    guard = reach["A"] & (margin["A"] > 0)
+    to_all = (np.where((guard)[:, None, None], to[0], caps["B"][0]), np.where(guard[:, None, None], to[1], caps["B"][1]), np.where(True, caps["B"][2], 0))
+    d["A"] = S.solve_dirs(grip["A"], np.array([f["dir"] for f in R["A"]]), caps["B"], own["A"], 1.55, margin["A"], reach["A"], to_all)
+    # 鞭は相手の大剣にも当たって止まる
     foe = (np.concatenate([caps["B"][0], red0[:, None]], 1), np.concatenate([caps["B"][1], red1[:, None]], 1), np.append(caps["B"][2], 0.03))
-    chain = S.whip(grip["A"], d["A"], foe, own["A"], np.where(reach["A"], -0.03, 0.04))
+    chain = S.whip(grip["A"], d["A"], foe, own["A"], np.where(reach["A"], -0.03, 0.04), stiffen=reach["A"])
     return caps, grip, d, chain
 
 
@@ -196,8 +204,8 @@ def main():
         for p in ("location", "rotation_quaternion"): foe_sword.keyframe_insert(p, frame=i + 1)
 
     # 効果の材料と、効果音の時刻表
-    tipA = [Vector(c[-1]) for c in chain]; midA = [Vector(c[13]) for c in chain]
-    tipB = [Vector(p[-1]) for p in red]; midB = [Vector(p[7]) for p in red]
+    tipA = [Vector(c[-1]) for c in chain]; midA = [Vector(c[17]) for c in chain]
+    tipB = [Vector(p[-1]) for p in red]; midB = [Vector(p[9]) for p in red]
     toes = {w: {s: [f["snap"]["toe" + s] for f in R[w]] for s in "LR"} for w in "AB"}
     ankles = {w: {s: [f["snap"]["an" + s] for f in R[w]] for s in "LR"} for w in "AB"}
     kicks = []
@@ -220,8 +228,8 @@ def main():
 
     def effects(i):
         P.clear()
-        P.trail(midA, tipA, i, (0.55, 0.22, 1.0), 3.5)
-        P.trail(midB, tipB, i, (1.0, 0.30, 0.04), 3.5)
+        P.trail(midA, tipA, i, (0.55, 0.22, 1.0), 2.4)
+        P.trail(midB, tipB, i, (1.0, 0.30, 0.04), 2.4)
         for w, leg, n in kicks:
             if n - 7 <= i <= n + 3: P.trail(ankles[w][leg], toes[w][leg], i, (0.55, 0.80, 1.0), 4.0, length=7, force=1.0)
         for k, h in enumerate(hits):
