@@ -294,6 +294,9 @@ def main():
     count = lambda sd, fold: [i for i in range(drawn_until, total)
                               if S.rib_depth(S.rib_points(chain[i], tans[i], sd[i], fold[i]), i, caps["B"], own_a)[judged[i]].min() < -0.02]
     raw = count(sides, np.ones((total, S.NODES)))
+    # 手元で当たりを調べて直せるように、解く前の材料を書き出す
+    np.savez_compressed("debug.npz", chain=chain, tans=tans, sides=sides, judged=judged,
+                        fa=caps["B"][0], fb=caps["B"][1], fr=caps["B"][2], oa=own_a[0], ob=own_a[1], orad=own_a[2], start=drawn_until)
     sides, fold = S.ribs(chain, tans, sides, caps["B"], own_a, judged)
     left = count(sides, fold)
     print(f"RIB: frames deeper than 2cm before={len(raw)} after={len(left)} {left[:30]} folded_node_frames={int((fold[judged] < 0.7).sum())}")
