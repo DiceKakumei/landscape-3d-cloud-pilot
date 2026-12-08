@@ -116,9 +116,9 @@ def solve(R, hits, SB, W, lock):
     for i in range(len(grip["A"])):
         q = lock[i]
         if q <= 0: continue
-        meet = (grip["A"][i] + grip["B"][i]) / 2 + (0, 0, 0.42)
+        meet = (grip["A"][i] + grip["B"][i]) / 2 + (0, 0, 0.55)
         for w in "AB":
-            goal = meet - grip[w][i]; goal /= np.linalg.norm(goal)
+            goal = meet + ((0.035, 0, 0) if w == "A" else (-0.035, 0, 0)) - grip[w][i]; goal /= np.linalg.norm(goal)
             v = d[w][i] * (1 - q) + goal * q; d[w][i] = v / np.linalg.norm(v)
         reach["A"][i] = reach["A"][i] or q > 0.5
     red0, red1 = grip["B"] + d["B"] * 0.2, grip["B"] + d["B"] * 1.4 * SB
@@ -261,7 +261,10 @@ def main():
             while k < len(lens) and s > lens[k]: s -= lens[k]; k += 1
             vis.append(k < len(lens))
             pts.append(back[k] + (back[k + 1] - back[k]) * (s / (lens[k] or 1)) if k < len(lens) else back[-1])
-        return np.array(pts), np.array(vis)
+        pts = np.array(pts)
+        for _ in range(6):   # 手の道の折れ目をならす
+            pts[1:-1] = 0.5 * pts[1:-1] + 0.25 * (pts[:-2] + pts[2:])
+        return pts, np.array(vis)
     last = None
     for i in range(min(pull1 + 14, total)):
         if i < pull0:
@@ -270,14 +273,18 @@ def main():
             chain[i], shown[i] = drawn(i); last = chain[i].copy()
         else:   # 抜けきった形から、しなる剣の動きへ
             u = (i - pull1) / 14
-            chain[i] = last * (1 - u) + chain[i] * u
+            t = np.diff(last, axis=0) * (1 - u) + np.diff(chain[i], axis=0) * u   # 節の向きで混ぜる(縮まないように)
+            t *= seg / np.maximum(np.linalg.norm(t, axis=1), 1e-6)[:, None]
+            chain[i] = np.concatenate([grip["A"][i][None], grip["A"][i] + np.cumsum(t, axis=0)])
     hits, red = report(R, hits, caps, grip, d, chain, SB, W)
     for i in range(total):
         pts = [Vector(p) for p in chain[i]]
         side = R["A"][i]["edge"]
         for n, o in enumerate(nodes):
             tan = pts[min(n + 1, S.NODES - 1)] - pts[max(n - 1, 0)]
-            q = P.aim(tan if tan.length > 1e-4 else Vector(R["A"][i]["dir"]), side)
+            if tan.length < 1e-4: tan = Vector(R["A"][i]["dir"])
+            side = perp(side, tan).normalized()   # 前の節の向きを引き継いで、肋骨がねじれないように
+            q = P.aim(tan, side)
             o.scale = (1, 1, 1) if shown[i][n] else (0, 0, 0)
             o.keyframe_insert("scale", frame=i + 1)
             if i: q.make_compatible(o.rotation_quaternion)
@@ -320,7 +327,7 @@ def main():
         if i > pull1 + 6 and not lock[i]: P.trail(midA, tipA, i, (0.55, 0.22, 1.0), 2.4)
         if not lock[i]: P.trail(midB, tipB, i, (1.0, 0.30, 0.04), 2.4)
         if lock[i] > 0.6:   # 刃がこすれる火花
-            meet = Vector((grip["A"][i] + grip["B"][i]) / 2) + Vector((0, 0, 0.42))
+            meet = Vector((grip["A"][i] + grip["B"][i]) / 2) + Vector((0, 0, 0.55))
             for back in (0, 3, 6):
                 n = (i - back) // 3 * 3
                 P.burst(meet, i - n, 900 + n, (1.0, 0.65, 0.2), cam.location, size=0.38)

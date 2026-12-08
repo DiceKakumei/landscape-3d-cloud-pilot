@@ -200,4 +200,4 @@ def burst(c, age, seed, color, cam, size=1.0, slash=False):
             d = (u * 0.8 + v * rnd.choice((-0.6, 0.6))).normalized()
             rays += [streak(c, c + d * s * (0.5 + 0.2 * age) * size, 0.04 * k, cam, 1.0, 0.0) for s in (1, -1)]
         sheet(rays, (1.0, 0.92, 0.85), 9.0)
-    light(c + w * 0.25, color, 160 * size * fade ** 2)
+    light(c + w * 0.25, color, 160 * size * size * fade ** 2)
