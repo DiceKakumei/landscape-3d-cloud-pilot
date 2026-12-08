@@ -5,7 +5,7 @@
 時間割: {"fps":24,"dur":秒,"set":"部屋を組むpy(任意)",
   "actor":[{"t":開始秒,"clip":"FBX名","speed":1,"from":0,"loop":false,"at":[x,y],"yaw":度,"blend":0.3,"face":{"微笑み":1},"prop":"can.R"}],   (propは can か phone と持つ手 .L/.R。分割番号=probe は位置の数値だけ出す)
   "cuts":[{"t":開始秒,"pos":[x,y,z],"look":[x,y,z],"lens":50,"to":[x,y,z]}]}   (+Yが奥、人は yaw=0 で -Y を向く)"""
-import bpy, sys, os, json, math, random
+import bpy, sys, os, json, math, random, time
 from mathutils import Vector, Quaternion, Matrix
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(HERE)
@@ -217,17 +217,14 @@ def render(path):
     bpy.ops.render.render(write_still=True)
 
 
-def plates():
-    """人物を隠して、背景をカットごとに1枚(背景blendの色と線の設定のまま)"""
+def plate(i, rt):
+    """人物を隠して、カットiの背景を1枚(背景blendの色と線の設定のまま。カットごとに別ジョブ)"""
     sun.hide_render = True
-    chars = [o for o in sc.objects if o not in bg_objects and o not in (sun, cam)]
-    was = [o.hide_render for o in chars]
-    for o in chars: o.hide_render = True
-    for i, c in enumerate(CUTS):
-        camera(int(round(c["t"] * FPS)))
-        render(f"{out}/plate{i:02d}.png")
-        print("PLATE", i, flush=True)
-    for o, h in zip(chars, was): o.hide_render = h
+    for o in sc.objects:
+        if o not in bg_objects and o is not cam: o.hide_render = True
+    sc.eevee.use_raytracing = rt
+    camera(int(round(CUTS[i]["t"] * FPS)))
+    render(f"{out}/plate{i:02d}.png")
 
 
 def actor_only():
@@ -238,9 +235,29 @@ def actor_only():
         if o.type == "LIGHT": o.hide_render = True
     sun.hide_render = False
     sc.render.film_transparent = True
-    sc.render.use_compositing = False; sc.render.use_freestyle = False
-    sc.eevee.use_raytracing = False
+    sc.render.use_compositing = False
+    sc.eevee.use_raytracing = False; sc.eevee.use_shadows = False
     sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"; sc.view_settings.exposure = 0.0
+    # 抜きは形だけでいいので材質を1つにまとめる(背景の材質の組み立てが重い)
+    flat = bpy.data.materials.new("flat")
+    boxes = []
+    for o in bg_objects:
+        if o.type in ("MESH", "CURVE", "FONT"):
+            for slot in o.material_slots: slot.material = flat
+        if o.type in ("MESH", "CURVE", "FONT") or o.instance_collection:
+            pts = [o.matrix_world @ Vector(c) for c in o.bound_box]
+            lo = Vector(map(min, zip(*pts))); hi = Vector(map(max, zip(*pts)))
+            boxes.append((o, lo, hi, bool(o.instance_collection), o.hide_render))
+    return boxes
+
+
+def cull(boxes, hips):
+    """カメラと人物の間に入りうる物だけ残す(床より下は人物を隠さない)"""
+    pts = [cam.location, hips + Vector((0, 0, .9)), hips - Vector((0, 0, .9))]
+    lo = Vector(map(min, zip(*pts))) - Vector((.8, .8, 0)); hi = Vector(map(max, zip(*pts))) + Vector((.8, .8, 0))
+    for o, a, b, inst, was in boxes:
+        near = inst or (b.z > .03 and all(a[i] <= hi[i] and b[i] >= lo[i] for i in range(3)))
+        o.hide_render = was or not near
 
 
 def contact_shadow():
@@ -261,19 +278,28 @@ def contact_shadow():
 
 if BG:
     CONTACT = contact_shadow()
+    kinds = {}
+    for o in bg_objects: kinds[o.type] = kinds.get(o.type, 0) + 1
+    print("BGSET", sc.render.engine, "freestyle", sc.render.use_freestyle, "raytracing", sc.eevee.use_raytracing, "compositing", sc.render.use_compositing, kinds, flush=True)
+    sc.render.use_freestyle = False   # 輪郭線はコンポジタで引いている。Freestyleが入っていると非常に遅い
 os.makedirs(out, exist_ok=True)
 parts = int(os.environ.get("PARTS") or 1)
-if BG and (part == "plates" or only):
-    plates()
-if part != "plates":
-    if BG: actor_only()
+T0 = time.time()
+if part.startswith("plate"):
+    plate(int(part[5:].rstrip("rt")), part.endswith("rt"))
+    print("PLATE", part, round(time.time() - T0), "s", flush=True)
+else:
+    boxes = actor_only() if BG else None
     todo = [int(x) - 1 for x in only.split(",")] if only else range(int(part), N, parts)
     for n in todo:
+        T0 = time.time()
         show(n); camera(n)
-        if "CONTACT" in globals():
+        if BG:
             h = move.location + Quaternion((0, 0, 1), FR[n]["yaw"]) @ FR[n]["P"]["hips"]
             CONTACT.location = (h.x, h.y, .016)
+            cull(boxes, h)
         render(f"{out}/{'g' if BG else 'f'}{n + 1:04d}.png")
+        print("TIME", n + 1, round(time.time() - T0, 1), "s", flush=True)
         pb = rig.pose.bones
         # 移し替えの点検: 解いた足首の位置と、実際の骨の位置のずれ
         miss = max((pb["foot." + s].head - FR[n]["P"]["foot." + s]).length for s in "LR")
