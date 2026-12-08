@@ -1,4 +1,6 @@
-"""時間割JSONどおりに銀髪メガネ少女を動かして描く(daily_base.blend を開いて実行)。
+"""時間割JSONどおりに銀髪メガネ少女を動かして描く。
+背景がコード組み(set)なら daily_base.blend を開いて実行。アセット庫の背景を使うときは時間割に "bg":"blend名" を書き、
+そのblendを開いて実行する(人物は環境変数CHARのblendから足す)。背景はカットごとに1枚(分割番号=plates)、人物は透過で毎コマ描き、cg_compose.py で重ねる。
 引数: -- <timeline.json> <FBXのフォルダ> <出力フォルダ> <分割番号(総数は環境変数PARTS)> <コマ指定(空=分割ぶん)> <samples>
 時間割: {"fps":24,"dur":秒,"set":"部屋を組むpy(任意)",
   "actor":[{"t":開始秒,"clip":"FBX名","speed":1,"from":0,"loop":false,"at":[x,y],"yaw":度,"blend":0.3,"face":{"微笑み":1}}],
@@ -13,6 +15,13 @@ src, fbx_dir, out, part, only, samples = sys.argv[sys.argv.index("--") + 1:]
 TL = json.load(open(src, encoding="utf-8"))
 FPS, N = TL["fps"], int(round(TL["dur"] * TL["fps"]))
 sc = bpy.context.scene
+BG = TL.get("bg")
+if BG:
+    bg_objects = list(sc.objects)
+    bg_colls = list(bpy.context.view_layer.layer_collection.children)
+    with bpy.data.libraries.load(os.path.abspath(os.environ["CHAR"])) as (have, take):
+        take.collections = ["CHAR_Girl"]
+    sc.collection.children.link(take.collections[0])
 rig = bpy.data.objects["BD_rig"]
 move = bpy.data.objects.get("CHAR_move") or rig
 if rig.animation_data: rig.animation_data.action = None
@@ -117,11 +126,12 @@ def show(n):
 
 
 sc.render.engine = "BLENDER_EEVEE"; sc.eevee.taa_render_samples = int(samples)
-sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"
+if not BG:
+    sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"
 sc.render.resolution_x, sc.render.resolution_y = 960, 540
 ld = bpy.data.lights.new("sun", "SUN"); ld.energy = math.pi; ld.angle = 0.0; ld.use_shadow = False
 sun = bpy.data.objects.new("sun", ld); sc.collection.objects.link(sun)
-cd = bpy.data.cameras.new("cam"); cam = bpy.data.objects.new("cam", cd); sc.collection.objects.link(cam); sc.camera = cam
+cd = bpy.data.cameras.new("cam"); cd.clip_end = 2000; cam = bpy.data.objects.new("cam", cd); sc.collection.objects.link(cam); sc.camera = cam
 if TL.get("set"):
     exec(open(os.path.join(HERE, TL["set"]), encoding="utf-8").read())
 CUTS = sorted(TL["cuts"], key=lambda c: c["t"])
@@ -140,18 +150,72 @@ def camera(n):
     sun.rotation_euler = (-(d * .75 + side * .3 + up * .65).normalized()).to_track_quat("-Z", "Y").to_euler()
 
 
-parts = int(os.environ.get("PARTS") or 1)
-todo = [int(x) - 1 for x in only.split(",")] if only else range(int(part), N, parts)
-os.makedirs(out, exist_ok=True)
-for n in todo:
-    show(n); camera(n)
-    if "CONTACT" in globals():
-        h = move.location + Quaternion((0, 0, 1), FR[n]["yaw"]) @ FR[n]["P"]["hips"]
-        CONTACT.location = (h.x, h.y, .016)
+
+
+def render(path):
     bpy.context.view_layer.update()
-    sc.render.filepath = os.path.abspath(f"{out}/f{n + 1:04d}.png")
+    sc.render.filepath = os.path.abspath(path)
     bpy.ops.render.render(write_still=True)
-    pb = rig.pose.bones
-    # 移し替えの点検: 解いた足首の位置と、実際の骨の位置のずれ
-    miss = max((pb["foot." + s].head - FR[n]["P"]["foot." + s]).length for s in "LR")
-    print("FRAME", n + 1, "ankle_miss_mm", round(miss * 1000, 1), "foot_z", [round(pb["foot." + s].head.z, 3) for s in "LR"], flush=True)
+
+
+def plates():
+    """人物を隠して、背景をカットごとに1枚(背景blendの色と線の設定のまま)"""
+    sun.hide_render = True
+    chars = [o for o in sc.objects if o not in bg_objects and o not in (sun, cam)]
+    was = [o.hide_render for o in chars]
+    for o in chars: o.hide_render = True
+    for i, c in enumerate(CUTS):
+        camera(int(round(c["t"] * FPS)))
+        render(f"{out}/plate{i:02d}.png")
+        print("PLATE", i, flush=True)
+    for o, h in zip(chars, was): o.hide_render = h
+
+
+def actor_only():
+    """背景は抜き(手前の物はそのまま人物を隠す)、背景の光は切って、人物の見た目を保つ"""
+    for lc in bg_colls: lc.holdout = True
+    for o in bg_objects:
+        if o.name in sc.collection.objects: o.is_holdout = True
+        if o.type == "LIGHT": o.hide_render = True
+    sun.hide_render = False
+    sc.render.film_transparent = True
+    sc.render.use_compositing = False; sc.render.use_freestyle = False
+    sc.eevee.use_raytracing = False
+    sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"; sc.view_settings.exposure = 0.0
+
+
+def contact_shadow():
+    m = bpy.data.materials.new("contact"); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); N, L = nt.nodes.new, nt.links.new
+    tc = N("ShaderNodeTexCoord"); ln = N("ShaderNodeVectorMath"); ln.operation = "LENGTH"; L(tc.outputs["Object"], ln.inputs[0])
+    mr = N("ShaderNodeMapRange"); mr.interpolation_type = "SMOOTHSTEP"; L(ln.outputs["Value"], mr.inputs["Value"])
+    for k, v in (("From Min", .05), ("From Max", .3), ("To Min", .55), ("To Max", 0.0)): mr.inputs[k].default_value = v
+    em = N("ShaderNodeEmission"); em.inputs["Color"].default_value = (.01, .008, .012, 1)
+    tr = N("ShaderNodeBsdfTransparent"); mx = N("ShaderNodeMixShader"); o = N("ShaderNodeOutputMaterial")
+    L(mr.outputs["Result"], mx.inputs[0]); L(tr.outputs[0], mx.inputs[1]); L(em.outputs[0], mx.inputs[2]); L(mx.outputs[0], o.inputs[0])
+    m.surface_render_method = "BLENDED"
+    me = bpy.data.meshes.new("contact")
+    me.from_pydata([(-.32, -.26, 0), (.32, -.26, 0), (.32, .26, 0), (-.32, .26, 0)], [], [(0, 1, 2, 3)])
+    me.materials.append(m)
+    ob = bpy.data.objects.new("contact", me); sc.collection.objects.link(ob)
+    return ob
+
+
+if BG:
+    CONTACT = contact_shadow()
+os.makedirs(out, exist_ok=True)
+parts = int(os.environ.get("PARTS") or 1)
+if BG and (part == "plates" or only):
+    plates()
+if part != "plates":
+    if BG: actor_only()
+    todo = [int(x) - 1 for x in only.split(",")] if only else range(int(part), N, parts)
+    for n in todo:
+        show(n); camera(n)
+        if "CONTACT" in globals():
+            h = move.location + Quaternion((0, 0, 1), FR[n]["yaw"]) @ FR[n]["P"]["hips"]
+            CONTACT.location = (h.x, h.y, .016)
+        render(f"{out}/{'g' if BG else 'f'}{n + 1:04d}.png")
+        pb = rig.pose.bones
+        # 移し替えの点検: 解いた足首の位置と、実際の骨の位置のずれ
+        miss = max((pb["foot." + s].head - FR[n]["P"]["foot." + s]).length for s in "LR")
+        print("FRAME", n + 1, "ankle_miss_mm", round(miss * 1000, 1), "foot_z", [round(pb["foot." + s].head.z, 3) for s in "LR"], flush=True)

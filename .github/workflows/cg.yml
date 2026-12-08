@@ -9,7 +9,7 @@ on:
         description: 'cg/ の時間割JSON名(拡張子なし)'
         required: true
       parts:
-        default: '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]'
+        default: '["plates",0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]'
       frames:
         default: ''
       samples:
@@ -54,12 +54,15 @@ jobs:
       - name: Render
         env:
           GH_TOKEN: ${{ github.token }}
-          PARTS: ${{ strategy.job-total }}
+          PARTS: 16
         run: |
           gh release download kick-motion -p pack.zip -R "$GITHUB_REPOSITORY"
           mkdir fbx && unzip -q pack.zip -d fbx
           gh release download taiso-chk1 -p daily_base.blend -R "$GITHUB_REPOSITORY"
-          ./blender/blender -b daily_base.blend --python-exit-code 1 --python scripts/cg_render.py -- cg/${{ inputs.timeline }}.json fbx out ${{ matrix.part }} "${{ inputs.frames }}" ${{ inputs.samples }}
+          BG=$(python3 -c "import json;print(json.load(open('cg/${{ inputs.timeline }}.json')).get('bg') or '')")
+          if [ -n "$BG" ]; then gh release download kick-motion -p "$BG" -R "$GITHUB_REPOSITORY"; fi
+          CHAR=daily_base.blend ./blender/blender -b "${BG:-daily_base.blend}" --python-exit-code 1 --python scripts/cg_render.py -- cg/${{ inputs.timeline }}.json fbx out ${{ matrix.part }} "${{ inputs.frames }}" ${{ inputs.samples }}
+          if [ -n "$BG" ] && [ -n "${{ inputs.frames }}" ]; then pip -q install pillow; python3 scripts/cg_compose.py cg/${{ inputs.timeline }}.json out; fi
           cd out && zip -q -0 ../part${{ matrix.part }}.zip *.png && cd ..
           gh release upload "${{ inputs.tag }}" part${{ matrix.part }}.zip --clobber -R "$GITHUB_REPOSITORY"
   video:
@@ -67,12 +70,14 @@ jobs:
     if: inputs.frames == ''
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
           which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           gh release download "${{ inputs.tag }}" -p 'part*.zip' -R "$GITHUB_REPOSITORY"
           mkdir f && for z in part*.zip; do unzip -q -o "$z" -d f; done
-          test "$(ls f/*.png | wc -l)" = "$(ls f/*.png | tail -1 | tr -dc 0-9 | sed 's/^0*//')"
+          if ls f/plate*.png >/dev/null 2>&1; then pip -q install pillow; python3 scripts/cg_compose.py cg/${{ inputs.timeline }}.json f; fi
+          test "$(ls f/f*.png | wc -l)" = "$(ls f/f*.png | tail -1 | sed 's/.*f0*//; s/.png//')"
           ffmpeg -y -framerate 24 -i f/f%04d.png -c:v libx264 -crf 20 -pix_fmt yuv420p anime.mp4
           gh release upload "${{ inputs.tag }}" anime.mp4 --clobber -R "$GITHUB_REPOSITORY"
