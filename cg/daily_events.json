@@ -58,6 +58,7 @@
 },
 {
 "t": 23.5,
-"kind": "notify"
+"kind": "notify",
+"gain": 2
 }
 ]
