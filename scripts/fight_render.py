@@ -248,34 +248,24 @@ def main():
             if two[w][i] <= 0.01: continue
             pose(rg, two_hand(data[w][i], R[w][i], d[w][i], sc_, rg.J, two[w][i]), sc_)
             for pb in ob.pose.bones: pb.keyframe_insert("rotation_quaternion", frame=i + 1)
-    # 抜刀: 節は手が通った道に沿って胸の割れ目から順に出てくる
+    # 抜刀: 手と胸の割れ目の間に出ている分だけ見せ、最後に残りが胸の前を回って抜け出る
     seg = S.LEN / (S.NODES - 1)
     shown = np.ones((total, S.NODES), bool)
-    def drawn(i):
-        path = [np.array(R["A"][i]["core"])] + [grip["A"][k] for k in range(pull0, i + 1)]
-        path[1:] = [grip["A"][k] + (np.array(R["A"][i]["core"]) - grip["A"][k]) * max(0.0, 1 - (k - pull0) / 8) for k in range(pull0, i + 1)]
-        pts, vis, back = [], [], path[::-1]
-        lens = [np.linalg.norm(p - q) for p, q in zip(back, back[1:])]
-        for n in range(S.NODES):
-            s, k = n * seg, 0
-            while k < len(lens) and s > lens[k]: s -= lens[k]; k += 1
-            vis.append(k < len(lens))
-            pts.append(back[k] + (back[k + 1] - back[k]) * (s / (lens[k] or 1)) if k < len(lens) else back[-1])
-        pts = np.array(pts)
-        for _ in range(6):   # 手の道の折れ目をならす
-            pts[1:-1] = 0.5 * pts[1:-1] + 0.25 * (pts[:-2] + pts[2:])
-        return pts, np.array(vis)
-    last = None
-    for i in range(min(pull1 + 14, total)):
-        if i < pull0:
-            chain[i], shown[i] = np.array(R["A"][i]["core"]), False
-        elif i <= pull1:
-            chain[i], shown[i] = drawn(i); last = chain[i].copy()
-        else:   # 抜けきった形から、しなる剣の動きへ
-            u = (i - pull1) / 14
-            t = np.diff(last, axis=0) * (1 - u) + np.diff(chain[i], axis=0) * u   # 節の向きで混ぜる(縮まないように)
-            t *= seg / np.maximum(np.linalg.norm(t, axis=1), 1e-6)[:, None]
-            chain[i] = np.concatenate([grip["A"][i][None], grip["A"][i] + np.cumsum(t, axis=0)])
+    shown[:pull0] = False
+    along = np.arange(S.NODES) * seg
+    release = 11
+    for i in range(pull0, min(pull1 + release, total)):
+        g, core_at = grip["A"][i], np.array(R["A"][i]["core"])
+        D = max(float(np.linalg.norm(core_at - g)), 1e-3)
+        u = (core_at - g) / D
+        q = 0.0 if i < pull1 else (i - pull1) / release
+        q = q * q * (3 - 2 * q)
+        t = np.diff(chain[i], axis=0) / seg
+        front = np.array(R["A"][i]["Qs"] @ Y)
+        t = u * (1 - q) ** 2 + front * 2 * q * (1 - q) + t * q ** 2
+        t /= np.maximum(np.linalg.norm(t, axis=1), 1e-6)[:, None]
+        chain[i] = np.concatenate([g[None], g + np.cumsum(t * seg, axis=0)])
+        shown[i] = along < D + 0.03 + (S.LEN - D) * min(1.0, q * 1.5)
     hits, red = report(R, hits, caps, grip, d, chain, SB, W)
     for i in range(total):
         pts = [Vector(p) for p in chain[i]]

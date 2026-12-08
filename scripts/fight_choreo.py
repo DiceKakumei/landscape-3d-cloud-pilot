@@ -161,7 +161,7 @@ def guard_arm(p, w):
 # 抜刀: (秒, 右手の握り(胸の割れ目から 右,前,上), 前傾度)
 DRAW = [(0.9, (0.05, 0.05, 0.0), 8), (1.4, (0.02, 0.05, 0.0), 18), (2.5, (0.06, 0.30, 0.0), 20), (3.0, (0.20, 0.46, 0.02), 12),
         (3.4, (0.60, 0.22, -0.04), 2), (3.75, (0.62, -0.08, 0.14), -4), (4.1, (0.50, -0.05, 0.46), -6), (5.5, (0.52, 0.10, 0.20), 0)]
-PULL = [1.4, 4.1]
+PULL = [1.4, 3.45]
 def draw_key(t):
     if t <= DRAW[0][0]: return DRAW[0]
     for a, b in zip(DRAW, DRAW[1:]):
@@ -182,6 +182,7 @@ for n in range(int(OFF * FPS)):
     before = at(chest, r, f, u, *draw_key(t - 0.2)[1]) if t > 1.55 else chest
     bdir = sub(before, grip) if math.dist(before, grip) > 0.02 else mul(f, -1)
     palm = mul(r, -1) if t < 3.1 else f
+    bdir = mix(unit(bdir), unit(at([0, 0, 0], r, f, u, 0.55, 0.35, 0.75)), smooth((t - 3.3) / 0.6))   # 抜けたら切っ先を外上へ
     palm = sub(palm, mul(unit(bdir), dot(palm, unit(bdir))))
     arm(p, "R", sub(grip, mul(unit(palm), 0.08)), bdir, palm, at([0, 0, 0], r, f, u, 0.8, -0.3, -0.6), w)
     arm(p, "L", at(p["shL"], r, f, u, -0.28, 0.12, -0.40), f, [0, 0, -1], at([0, 0, 0], r, f, u, -0.8, -0.5, 0), w)
