@@ -15,12 +15,12 @@ def atk(T, clip, th, kind="sword", speed=1.0):
     return (T - th / speed, clip, dict(hit=(T, kind), speed=speed))
 A = [(0, "idle (4)", {}), (5.0, "run", {}), atk(6.0, "attack (2)", 0.63, "guard"), (6.95, "block (2)", {}),
      atk(8.55, "slash (3)", 0.83, "guard"), (9.65, "jump (2)", {}), atk(11.2, "kick", 0.55, "foot"), (11.95, "idle (4)", {}),
-     (13.25, "impact (2)", dict(push=-1.4)), (14.2, "crouch idle", {}), (15.4, "power up", {}),
+     (13.25, "impact (2)", dict(push=-2.0, lift=0.45)), (14.2, "crouch idle", {}), (15.4, "power up", {}),
      atk(18.4, "attack (3)", 0.77), atk(19.8, "slash", 0.60), atk(21.9, "attack", 1.15), (23.2, "idle (4)", {}), (24.4, "sheath sword 1", {}), (25.7, "idle (4)", {})]
 B = [(0, "idle (4)", {}), (2.0, "power up", {}), (4.9, "run", {}), (5.75, "block", {}), atk(7.2, "slash", 0.60, "guard"),
-     (8.3, "block (2)", {}), atk(10.05, "slash (5)", 0.60), (11.2, "impact (3)", dict(push=-1.6)), (11.9, "idle (4)", {}),
+     (8.3, "block (2)", {}), atk(10.05, "slash (5)", 0.60), (11.2, "impact (3)", dict(push=-1.9, lift=0.3)), (11.9, "idle (4)", {}),
      atk(13.25, "slash (4)", 1.33), (14.9, "idle (4)", {}), (16.3, "walk", dict(speed=0.8)), (17.3, "idle (4)", {}),
-     (18.4, "impact (2)", dict(push=-0.6)), (19.8, "impact", dict(push=-0.5)), (21.9, "death", dict(push=-0.9))]
+     (18.4, "impact (2)", dict(push=-1.1, lift=0.15)), (19.8, "impact", dict(push=-1.0, lift=0.15)), (21.9, "death", dict(push=-1.8, lift=0.5))]
 
 def fill(segs):
     """単発の動きが終わって次まで間があくと固まるので、構え(idle)を挟む"""
@@ -80,7 +80,8 @@ def simulate(who, segs, offs):
             w = (t - start) / 0.22
             old, _ = pose(who, prev, t)
             rel = {j: mix(old[j], rel[j], w) for j in rel}
-        out.append(dict(root=root, seg=k, p={j: [v[0] * s + root[0], v[1] * s + root[1], v[2] * s] for j, v in rel.items()}))
+        h = o.get("lift", 0) * 4 * u * (1 - u)   # 吹っ飛ぶ高さ
+        out.append(dict(root=root, seg=k, p={j: [v[0] * s + root[0], v[1] * s + root[1], v[2] * s + h] for j, v in rel.items()}))
     return out
 
 def blade(p, s, d):   # 握りからd(m)の点
@@ -104,6 +105,14 @@ for T, w, k in events:   # 時刻順に1つずつ間合いを合わせる(前の
         offs[w][k] = offs[w].get(k, 0) + fwd * min(err, gap - 0.75)   # 体は75cmより近づけない
 sim = run()
 
+# 体どうしが重ならないように、近すぎるコマは前後に離す(なめらかに)
+need = [max(0.0, 0.7 - math.dist(sim["A"][n]["p"]["hips"][:2], sim["B"][n]["p"]["hips"][:2])) for n in range(len(sim["A"]))]
+peak = [max(need[max(n - 4, 0):n + 5]) for n in range(len(need))]
+for n in range(len(need)):
+    d = sum(peak[max(n - 4, 0):n + 5]) / len(peak[max(n - 4, 0):n + 5]) / 2
+    for w, sg in (("A", -d), ("B", d)):
+        for v in sim[w][n]["p"].values(): v[1] += sg
+
 # 点検: 当たる瞬間の剣(足)と相手の体の最短距離、2人の最小間隔
 def dist(a, b): return math.dist(a, b)
 for w, other in (("A", "B"), ("B", "A")):
@@ -119,7 +128,8 @@ for w, other in (("A", "B"), ("B", "A")):
         print(f"{w} {clip:12s} T={T:5.2f} {kind:5s} 最短{best:.2f}m 寄せ{offs[w][k]:+.2f}")
 gaps = [(sim["B"][n]["p"]["hips"][1] - sim["A"][n]["p"]["hips"][1], n / FPS) for n in range(len(sim["A"]))]
 print("最小の前後間隔 %.2f (t=%.1f)  最大 %.2f (t=%.1f)" % (min(gaps) + max(gaps)))
-json.dump({w: [f["p"] for f in sim[w]] for w in "AB"}, open("fight.json", "w"), separators=(",", ":"))
+hits = [dict(t=T, who=w, kind=SEGS[w][k][2]["hit"][1]) for T, w, k in events]
+json.dump(dict(hits=hits, **{w: [f["p"] for f in sim[w]] for w in "AB"}), open("fight.json", "w"), separators=(",", ":"))
 
 # 横から見た棒人間の一覧
 LINKS = [("hips","knL"),("knL","anL"),("anL","toeL"),("hips","knR"),("knR","anR"),("anR","toeR"),("hips","shL"),("hips","shR"),

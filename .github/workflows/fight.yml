@@ -54,6 +54,7 @@ jobs:
         run: |
           gh release download kick-motion -p fight.json -R "$GITHUB_REPOSITORY"
           ./blender/blender -b --python-exit-code 1 --python scripts/fight_render.py -- fight.json out ${{ matrix.part }} "${{ inputs.frames }}" ${{ inputs.samples }}
+          if [ "${{ matrix.part }}" = "0" ]; then gh release upload "${{ inputs.tag }}" events.json --clobber -R "$GITHUB_REPOSITORY"; fi
           cd out && zip -q -0 ../part${{ matrix.part }}.zip *.png && cd ..
           gh release upload "${{ inputs.tag }}" part${{ matrix.part }}.zip --clobber -R "$GITHUB_REPOSITORY"
   video:

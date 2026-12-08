@@ -3,6 +3,9 @@
 import bpy, sys, os, json, math
 sys.path.append(os.path.dirname(__file__))
 import anim_abys as A
+import numpy as np
+import fight_swords as S
+import fight_props as P
 from mathutils import Vector, Quaternion
 
 M, X, Y, Z = A.M, A.X, A.Y, A.Z
@@ -10,7 +13,7 @@ perp = lambda v, a: v - a * (v.dot(a) / a.length_squared)
 UPR = lambda up, r: (A.frame(up, r) @ A.frame(Z, X).transposed()).to_quaternion()
 
 
-def pose(rig, j, scale, sword):
+def pose(rig, j, scale):
     J, arm = rig.J, rig.arm
     mid = lambda k: (j[k + "L"] + j[k + "R"]) / 2
     up = mid("sh") - mid("hip")
@@ -46,13 +49,70 @@ def pose(rig, j, scale, sword):
               + [pb[n].head.z - 0.08 for n in ("pelvis", "head", "hand.L", "hand.R", "shin.L", "shin.R")])
     air = max(0.0, min([j["an" + s].z - 0.1 * scale for s in "LR"] + [j["toe" + s].z - 0.03 * scale for s in "LR"]
                        + [j[n].z - 0.12 * scale for n in ("hips", "head", "wrL", "wrR", "knL", "knR")]))
-    P = pb["pelvis"].head
-    arm.location = (j["hips"].x - P.x * scale, j["hips"].y - P.y * scale, -low * scale + air)
+    hips = pb["pelvis"].head
+    arm.location = (j["hips"].x - hips.x * scale, j["hips"].y - hips.y * scale, -low * scale + air)
     Qh, side = held
     rest_h, n = A.hand_axes(J, "R")[:2]
-    sword.location = Vector(arm.location) + (pb["hand.R"].head + Qh @ (rest_h * A.GRIP_D + n * A.GRIP_N)) * scale
-    sword.rotation_quaternion = Z.rotation_difference(Qh @ Y)
-    return Vector(arm.location) + (pb["spine"].head + Qs @ (Vector((0, 0.108, 1.32)) - J["waist"])) * scale
+    w = lambda v: Vector(arm.location) + v * scale
+    snap = dict(pelvis=w(pb["pelvis"].head), chest=w(pb["spine"].head), neck=w(pb["neck"].head), head=w(pb["head"].head), top=w(pb["head"].tail))
+    for s in "LR":
+        for key, bone in (("sh", "upper_arm"), ("el", "forearm"), ("wr", "hand"), ("hip", "thigh"), ("kn", "shin"), ("an", "foot")):
+            snap[key + s] = w(pb[f"{bone}.{s}"].head)
+        snap["toe" + s] = w(pb[f"foot.{s}"].tail)
+    grip = w(pb["hand.R"].head + Qh @ (rest_h * A.GRIP_D + n * A.GRIP_N))
+    core = w(pb["spine"].head + Qs @ (Vector((0, 0.108, 1.32)) - J["waist"]))
+    return dict(snap=snap, grip=grip, dir=(Qh @ Y).normalized(), edge=Qh @ rest_h, core=core)
+
+
+def solve(R, hits, SB):
+    """剣の向きと鞭のしなりを、相手の体を避けて解く。当たる瞬間だけは刃が届く"""
+    F = len(R["A"])
+    caps = {w: S.capsules([f["snap"] for f in R[w]], s) for w, s in (("A", 1.0), ("B", SB))}
+    own = {w: (c[0][:, :S.OWN], c[1][:, :S.OWN], c[2][:S.OWN]) for w, c in caps.items()}
+    grip = {w: np.array([f["grip"] for f in R[w]]) for w in "AB"}
+    margin = {w: np.full(F, 0.07) for w in "AB"}
+    reach = {w: np.zeros(F, bool) for w in "AB"}
+    for h in hits:
+        if h["kind"] != "sword" or (h["who"] == "B" and abs(h["t"] - 10.05) < 0.01): continue   # 10.05は跳んでかわす
+        n = round(h["t"] * A.FPS); w = h["who"]
+        margin[w][n - 1:n + 2] = -0.03; reach[w][n - 1:n + 2] = True
+    other = dict(A="B", B="A")
+    d = {}
+    for w, length in (("B", 1.40 * SB), ("A", 1.2)):
+        d[w] = S.solve_dirs(grip[w], np.array([f["dir"] for f in R[w]]), caps[other[w]], own[w], length, margin[w], reach[w])
+    # 鞭は相手の大剣にも当たって止まる
+    red0, red1 = grip["B"] + d["B"] * 0.2, grip["B"] + d["B"] * 1.4 * SB
+    foe = (np.concatenate([caps["B"][0], red0[:, None]], 1), np.concatenate([caps["B"][1], red1[:, None]], 1), np.append(caps["B"][2], 0.03))
+    chain = S.whip(grip["A"], d["A"], foe, own["A"], np.where(reach["A"], -0.03, 0.04))
+    return caps, grip, d, chain
+
+
+def report(R, hits, caps, grip, d, chain, SB):
+    """当たりの位置を決め、剣のめり込みを数える"""
+    F = len(chain)
+    red = grip["B"][:, None, :] + d["B"][:, None, :] * np.linspace(0.12, 1.40 * SB, 16)[None, :, None]
+    foot = {w: np.array([[f["snap"][k] for k in ("toeL", "toeR", "anL", "anR")] for f in R[w]]) for w in "AB"}
+    out = []
+    for h in hits:
+        n = round(h["t"] * A.FPS); w = h["who"]; v = "B" if w == "A" else "A"
+        if h["kind"] == "guard":
+            best = min((float(np.linalg.norm(chain[f][i] - red[f][j])), f, i, j) for f in range(n - 2, n + 3) for i in range(3, S.NODES) for j in range(16))
+            gap, f, i, j = best; at = (chain[f][i] + red[f][j]) / 2
+        else:
+            pts = foot[w] if h["kind"] == "foot" else (chain if w == "A" else red)
+            if h["kind"] == "foot":
+                c = S.clearance(pts[n - 3:n + 4], (caps[v][0][n][None], caps[v][1][n][None], caps[v][2]))
+                k, i = np.unravel_index(c.argmin(), c.shape); gap, at = float(c[k, i]), pts[n - 3 + k, i]
+            else:
+                _, at, gap = S.contact(pts, caps[v], n, 1)
+        dodge = w == "B" and abs(h["t"] - 10.05) < 0.01
+        print(f"HIT {w} {h['kind']:5s} t={h['t']:5.2f} gap={gap:+.2f}{' (dodge)' if dodge else ''}")
+        if not dodge: out.append(dict(h, frame=n, at=[float(x) for x in at], gap=gap))
+    for name, blade, v in (("A-spine", chain[:, 3:], "B"), ("B-sword", red, "A")):
+        deep = [(f, float(S.clearance(blade[f], (caps[v][0][f], caps[v][1][f], caps[v][2])).min())) for f in range(F)]
+        bad = [f for f, c in deep if c < -0.05]
+        print(f"PEN {name}: frames deeper than 5cm = {len(bad)} worst={min(c for _, c in deep):+.2f} {bad[:40]}")
+    return out, red
 
 
 # カメラ: (開始秒, 基準(mid/A/B), 位置始, 位置終, 注視の高さ, レンズ)。柱がx=±8にあるのでx<7.6
@@ -71,22 +131,21 @@ CAMS = [(0.0, "mid", (7.4, -1.0, 1.8), (7.4, 0.0, 1.5), 1.0, 28),
 def main():
     path, outdir, part, frames, samples = sys.argv[sys.argv.index("--") + 1:]
     os.makedirs(outdir, exist_ok=True)
-    data = {w: [{k: Vector(v) for k, v in f.items()} for f in fr] for w, fr in json.load(open(path)).items()}
+    raw = json.load(open(path)); hits = raw.pop("hits")
+    data = {w: [{k: Vector(v) for k, v in f.items()} for f in fr] for w, fr in raw.items()}
     total = len(data["A"])
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     objs, arm = M.build()
     A.stage()
-    sword, core = A.make_sword(), A.make_core()
+    core = A.make_core()
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
     rig = A.Rig(arm)
     foe_base, foe_arm = A.make_foe()
     foe_arm.parent = None; bpy.data.objects.remove(foe_base)
     foe_rig = A.Rig(foe_arm)
-    foe_sword = A.make_sword()
-    blade = A.mat("foe_blade", (0.9, 0.22, 0.04), rough=0.35, glow=0.9)
-    for o in [foe_sword] + list(foe_sword.children): o.data.materials[0] = blade
     SB = 1.18
+    nodes, foe_sword = P.spine_sword(), P.great_sword()
     foe_arm.scale = (SB,) * 3; foe_sword.scale = (SB,) * 3
 
     def anchor(kind, i):   # 前後0.4秒の平均でカメラの揺れを抑える
@@ -95,18 +154,17 @@ def main():
         p = sum((data[w][k]["hips"] for k in win for w in whos), Vector()) / (len(win) * len(whos))
         return Vector((p.x, p.y, 0))
 
+    R = dict(A=[], B=[])
     for i in range(total):
         f, t = i + 1, i / A.FPS
-        chest = pose(rig, data["A"][i], 1.0, sword)
-        pose(foe_rig, data["B"][i], SB, foe_sword)
-        core.location = chest
+        R["A"].append(pose(rig, data["A"][i], 1.0))
+        R["B"].append(pose(foe_rig, data["B"][i], SB))
+        core.location = R["A"][i]["core"]
         core.scale = (0.6 + 2.8 * max(0.0, min((t - 15.4) / 1.0, 1.0, (19.0 - t) / 1.5)),) * 3
         for o in (arm, foe_arm):
             for pb in o.pose.bones: pb.keyframe_insert("rotation_quaternion", frame=f)
             o.keyframe_insert("location", frame=f)
-        for o, paths in ((sword, ("location", "rotation_quaternion")), (foe_sword, ("location", "rotation_quaternion")),
-                         (core, ("location", "scale"))):
-            for p in paths: o.keyframe_insert(p, frame=f)
+        for p in ("location", "scale"): core.keyframe_insert(p, frame=f)
         k = max(n for n, c in enumerate(CAMS) if c[0] <= t)
         t0, kind, p0, p1, h, lens = CAMS[k]
         t1 = CAMS[k + 1][0] if k + 1 < len(CAMS) else total / A.FPS
@@ -120,6 +178,58 @@ def main():
         for p in ("location", "rotation_euler"): cam.keyframe_insert(p, frame=f)
         cam.data.keyframe_insert("lens", frame=f)
 
+    caps, grip, d, chain = solve(R, hits, SB)
+    hits, red = report(R, hits, caps, grip, d, chain, SB)
+    for i in range(total):
+        pts = [Vector(p) for p in chain[i]]
+        side = R["A"][i]["edge"]
+        for n, o in enumerate(nodes):
+            tan = pts[min(n + 1, S.NODES - 1)] - pts[max(n - 1, 0)]
+            q = P.aim(tan, side)
+            if i: q.make_compatible(o.rotation_quaternion)
+            o.location, o.rotation_quaternion = pts[n], q
+            for p in ("location", "rotation_quaternion"): o.keyframe_insert(p, frame=i + 1)
+        foe_sword.location = Vector(grip["B"][i])
+        q = P.aim(Vector(d["B"][i]), R["B"][i]["edge"])
+        if i: q.make_compatible(foe_sword.rotation_quaternion)
+        foe_sword.rotation_quaternion = q
+        for p in ("location", "rotation_quaternion"): foe_sword.keyframe_insert(p, frame=i + 1)
+
+    # 効果の材料と、効果音の時刻表
+    tipA = [Vector(c[-1]) for c in chain]; midA = [Vector(c[13]) for c in chain]
+    tipB = [Vector(p[-1]) for p in red]; midB = [Vector(p[7]) for p in red]
+    toes = {w: {s: [f["snap"]["toe" + s] for f in R[w]] for s in "LR"} for w in "AB"}
+    ankles = {w: {s: [f["snap"]["an" + s] for f in R[w]] for s in "LR"} for w in "AB"}
+    kicks = []
+    for h in hits:
+        if h["kind"] != "foot": continue
+        w, n = h["who"], h["frame"]
+        leg = max("LR", key=lambda s: sum((toes[w][s][k] - toes[w][s][k - 1]).length for k in range(n - 6, n + 1)))
+        kicks.append((w, leg, n))
+
+    sfx = [dict(t=2.1, kind="roar"), dict(t=15.5, kind="aura"), dict(t=13.8, kind="thud"), dict(t=22.7, kind="thud")]
+    for tip in (tipA, tipB):
+        sp = [0.0] + [(tip[k] - tip[k - 1]).length for k in range(1, total)]
+        last = -99
+        for k in range(1, total - 1):
+            if sp[k] > 0.2 and sp[k] == max(sp[max(k - 5, 0):k + 6]) and k - last > 7:
+                sfx.append(dict(t=k / A.FPS, kind="swing", gain=min(1.0, sp[k] / 0.6))); last = k
+    sfx += [dict(t=h["frame"] / A.FPS, kind=dict(guard="clash", sword="slash", foot="kick")[h["kind"]]) for h in hits]
+    sfx += [dict(t=n / A.FPS - 0.15, kind="swing", gain=1.0) for _, _, n in kicks]
+    json.dump(sfx, open("events.json", "w"))
+
+    def effects(i):
+        P.clear()
+        P.trail(midA, tipA, i, (0.55, 0.22, 1.0), 3.5)
+        P.trail(midB, tipB, i, (1.0, 0.30, 0.04), 3.5)
+        for w, leg, n in kicks:
+            if n - 7 <= i <= n + 3: P.trail(ankles[w][leg], toes[w][leg], i, (0.55, 0.80, 1.0), 4.0, length=7, force=1.0)
+        for k, h in enumerate(hits):
+            color = (0.65, 0.35, 1.0) if h["who"] == "A" else (1.0, 0.45, 0.08)
+            if h["kind"] == "guard": color = (1.0, 0.75, 0.30)
+            P.burst(Vector(h["at"]), i - h["frame"], 100 + k, color, cam.location,
+                    size=dict(guard=0.7, sword=1.1, foot=1.5)[h["kind"]], slash=h["kind"] == "sword")
+
     sc.render.fps = A.FPS; sc.frame_start = 1; sc.frame_end = total
     print("TOTAL", total)
     r = sc.render
@@ -129,6 +239,7 @@ def main():
     part = int(part)
     for n in ([int(x) for x in frames.split(",")] if frames else range(total * part // 8 + 1, total * (part + 1) // 8 + 1)):
         sc.frame_set(n)
+        effects(n - 1)
         r.filepath = os.path.abspath(f"{outdir}/f{n:04d}.png")
         bpy.ops.render.render(write_still=True)
 
