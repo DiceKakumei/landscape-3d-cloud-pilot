@@ -22,6 +22,19 @@ B = [(0, "idle (4)", {}), (2.0, "power up", {}), (4.9, "run", {}), (5.75, "block
      atk(13.25, "slash (4)", 1.33), (14.9, "idle (4)", {}), (16.3, "walk", dict(speed=0.8)), (17.3, "idle (4)", {}),
      (18.4, "impact (2)", dict(push=-1.1, lift=0.15)), (19.8, "impact", dict(push=-1.0, lift=0.15)), (21.9, "death", dict(push=-1.8, lift=0.5))]
 
+OFF, LOCK, LAT = 5.5, 2.8, 8.7   # 冒頭の抜刀の長さ、鍔ぜり合いの長さ、それを挟む元の時刻
+def warp(segs):
+    out = [(0, "idle (4)", {})]
+    for start, clip, o in segs:
+        sh = OFF + (LOCK if (o["hit"][0] if "hit" in o else start) > LAT else 0)
+        o2 = dict(o)
+        if "hit" in o: o2["hit"] = (o["hit"][0] + sh, o["hit"][1])
+        out.append((start + sh, clip, o2))
+    out.append((LAT + OFF, "block idle", {}))
+    return sorted(out, key=lambda s: s[0])
+A, B = warp(A), warp(B)
+DUR += OFF + LOCK
+
 def fill(segs):
     """単発の動きが終わって次まで間があくと固まるので、構え(idle)を挟む"""
     out = []
@@ -108,6 +121,93 @@ for T, w, k in events:   # 時刻順に1つずつ間合いを合わせる(前の
         offs[w][k] = offs[w].get(k, 0) + fwd * min(err, gap - (0.45 if kind == "foot" else 0.75))   # 体は75cmより近づけない
 sim = run()
 
+# ---- 後から腕と上体を作り込む: 抜刀、受けの両手持ち、鍔ぜり合い ----
+UPPER = ["head", "top"] + [n + s for s in "LR" for n in ("sh", "el", "wr", "mid", "idx", "pky")]
+dot = lambda a, b: sum(x * y for x, y in zip(a, b))
+cross = lambda a, b: [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+smooth = lambda x: (lambda u: u * u * (3 - 2 * u))(max(0.0, min(1.0, x)))
+ramp = lambda t, a, b, e: smooth((t - a) / e) * smooth((b - t) / e)
+
+def basis(p):
+    r = sub(p["shR"], p["shL"]); r = unit([r[0], r[1], 0])
+    return r, cross([0, 0, 1], r), [0, 0, 1]   # 右, 前, 上
+
+def at(o, r, f, u, a, b, c):
+    return [o[i] + r[i] * a + f[i] * b + u[i] * c for i in range(3)]
+
+def lean(p, fwd, th):
+    h = p["hips"]; c, s = math.cos(th), math.sin(th) * fwd
+    for k in UPPER:
+        d = sub(p[k], h)
+        p[k] = add(h, [d[0], d[1] * c + d[2] * s, -d[1] * s + d[2] * c])
+
+def arm(p, s, wrist, blade, hand, pole, w):
+    sh = p["sh" + s]
+    a, b = math.dist(sh, p["el" + s]), math.dist(p["el" + s], p["wr" + s])
+    d = sub(wrist, sh); n = unit(d)
+    L = max(abs(a - b) + 1e-3, min(math.dist(wrist, sh), a + b - 1e-3))
+    x = (a * a - b * b + L * L) / (2 * L)
+    pp = unit(sub(pole, mul(n, dot(pole, n))))
+    el = add(sh, add(mul(n, x), mul(pp, math.sqrt(max(a * a - x * x, 0)))))
+    wr = add(sh, mul(n, L)); mid = add(wr, mul(unit(hand), 0.08)); bl = unit(blade)
+    for k, v in (("el", el), ("wr", wr), ("mid", mid), ("idx", add(mid, mul(bl, 0.035))), ("pky", sub(mid, mul(bl, 0.035)))):
+        p[k + s] = mix(p[k + s], v, w)
+
+def guard_arm(p, w):
+    """剣を体の正面で立てて構える(左手は描画側で柄に添える)"""
+    r, f, u = basis(p); m = mix(p["shL"], p["shR"], 0.5)
+    arm(p, "R", at(m, r, f, u, 0.04, 0.36, -0.22), at(u, r, f, u, 0, 0.45, 0), at([0, 0, 0], r, f, u, -0.8, 0.3, 0), at([0, 0, 0], r, f, u, 0.6, -0.2, -1), w)
+
+# 抜刀: (秒, 右手の握り(胸の割れ目から 右,前,上), 前傾度)
+DRAW = [(0.9, (0.05, 0.05, 0.0), 8), (1.4, (0.02, 0.05, 0.0), 18), (2.5, (0.06, 0.30, 0.0), 20), (3.0, (0.20, 0.46, 0.02), 12),
+        (3.4, (0.60, 0.22, -0.04), 2), (3.75, (0.62, -0.08, 0.14), -4), (4.1, (0.50, -0.05, 0.46), -6), (5.5, (0.52, 0.10, 0.20), 0)]
+PULL = [1.4, 4.1]
+def draw_key(t):
+    if t <= DRAW[0][0]: return DRAW[0]
+    for a, b in zip(DRAW, DRAW[1:]):
+        if t <= b[0]:
+            u = smooth((t - a[0]) / (b[0] - a[0]))
+            return (t, mix(a[1], b[1], u), a[2] + (b[2] - a[2]) * u)
+    return DRAW[-1]
+
+two = {w: [0.0] * len(sim["A"]) for w in "AB"}
+for n in range(int(OFF * FPS)):
+    t = n / FPS; p = sim["A"][n]["p"]
+    w = ramp(t, 0.35, 5.45, 0.55)
+    _, hand, deg = draw_key(t)
+    lean(p, 1, math.radians(deg) * w)
+    r, f, u = basis(p); m = mix(p["shL"], p["shR"], 0.5)
+    chest = at(m, r, f, u, 0, 0.13, -0.12)
+    grip = at(chest, r, f, u, *hand)
+    before = at(chest, r, f, u, *draw_key(t - 0.2)[1]) if t > 1.55 else chest
+    bdir = sub(before, grip) if math.dist(before, grip) > 0.02 else mul(f, -1)
+    palm = mul(r, -1) if t < 3.1 else f
+    palm = sub(palm, mul(unit(bdir), dot(palm, unit(bdir))))
+    arm(p, "R", sub(grip, mul(unit(palm), 0.08)), bdir, palm, at([0, 0, 0], r, f, u, 0.8, -0.3, -0.6), w)
+    arm(p, "L", at(p["shL"], r, f, u, -0.28, 0.12, -0.40), f, [0, 0, -1], at([0, 0, 0], r, f, u, -0.8, -0.5, 0), w)
+
+for T, w, k in events:   # 受ける側は剣を正面に立て両手で
+    if SEGS[w][k][2]["hit"][1] != "guard": continue
+    v = "B" if w == "A" else "A"
+    for n in range(max(int((T - 0.5) * FPS), 0), min(int((T + 0.5) * FPS), len(sim["A"]))):
+        q = ramp(n / FPS, T - 0.42, T + 0.45, 0.22)
+        guard_arm(sim[v][n]["p"], q); two[v][n] = max(two[v][n], q)
+
+ls, le = LAT + OFF, LAT + OFF + LOCK
+mid0 = mix(sim["A"][int(ls * FPS)]["p"]["hips"], sim["B"][int(ls * FPS)]["p"]["hips"], 0.5)
+for n in range(int((ls - 0.3) * FPS), int((le + 0.8) * FPS)):
+    t = n / FPS
+    q = smooth((t - ls + 0.3) / 0.35) * smooth((le + 0.8 - t) / 0.8)
+    inlock = ramp(t, ls - 0.2, le + 0.1, 0.25)
+    push = 0.17 * math.sin(math.tau * (t - ls) / 1.35) * inlock + 0.02 * math.sin(math.tau * t * 7) * inlock   # 押し合いと震え
+    for who, fwd in (("A", 1), ("B", -1)):
+        p = sim[who][n]["p"]
+        goal = [mid0[0], mid0[1] - fwd * 0.62 + push]
+        d = [goal[0] - p["hips"][0], goal[1] - p["hips"][1]]
+        for v in p.values(): v[0] += d[0] * q; v[1] += d[1] * q
+        lean(p, fwd, (0.24 + 0.5 * push * fwd) * inlock)
+        guard_arm(p, inlock); two[who][n] = max(two[who][n], inlock)
+
 # 体どうしが重ならないように、近すぎるコマは前後に離す(なめらかに)
 need = [max(0.0, 0.7 - math.dist(sim["A"][n]["p"]["hips"][:2], sim["B"][n]["p"]["hips"][:2])) for n in range(len(sim["A"]))]
 peak = [max(need[max(n - 4, 0):n + 5]) for n in range(len(need))]
@@ -132,7 +232,7 @@ for w, other in (("A", "B"), ("B", "A")):
 gaps = [(sim["B"][n]["p"]["hips"][1] - sim["A"][n]["p"]["hips"][1], n / FPS) for n in range(len(sim["A"]))]
 print("最小の前後間隔 %.2f (t=%.1f)  最大 %.2f (t=%.1f)" % (min(gaps) + max(gaps)))
 hits = [dict(t=T, who=w, kind=SEGS[w][k][2]["hit"][1]) for T, w, k in events]
-json.dump(dict(hits=hits, **{w: [f["p"] for f in sim[w]] for w in "AB"}), open("fight.json", "w"), separators=(",", ":"))
+json.dump(dict(hits=hits, two=two, marks=dict(off=OFF, lockAt=LAT, lockLen=LOCK, pull=PULL), **{w: [f["p"] for f in sim[w]] for w in "AB"}), open("fight.json", "w"), separators=(",", ":"))
 
 # 横から見た棒人間の一覧
 LINKS = [("hips","knL"),("knL","anL"),("anL","toeL"),("hips","knR"),("knR","anR"),("anR","toeR"),("hips","shL"),("hips","shR"),
@@ -149,7 +249,7 @@ def sheet(times, out):
             for a, b in LINKS: d.line([pt(p[a]), pt(p[b])], fill=col, width=3)
             d.line([pt(blade(p, SCALE[w], 0)), pt(blade(p, SCALE[w], 1.4))], fill=(0, 120, 255) if w == "A" else (255, 150, 0), width=2)
     S.save(out)
-sheet([1.0, 3.0, 5.3, 6.0, 7.2, 8.55, 10.05, 10.4, 11.2, 11.6, 13.25, 13.8, 16.0, 18.4, 19.8, 20.8, 21.9, 22.4, 23.5, 26.0], "fight.png")
+sheet([0.5, 1.2, 2.2, 3.0, 3.5, 4.2, 5.4, 11.5, 12.7, 14.05, 15.0, 16.2, 16.9, 19.5, 21.5, 26.7, 28.1, 30.2, 33.0, 35.0], "fight.png")
 import sys
 if "dbg" in sys.argv:
     for w in "AB":

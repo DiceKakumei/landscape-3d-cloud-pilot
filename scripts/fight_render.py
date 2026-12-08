@@ -61,10 +61,33 @@ def pose(rig, j, scale):
         snap["toe" + s] = w(pb[f"foot.{s}"].tail)
     grip = w(pb["hand.R"].head + Qh @ (rest_h * A.GRIP_D + n * A.GRIP_N))
     core = w(pb["spine"].head + Qs @ (Vector((0, 0.108, 1.32)) - J["waist"]))
-    return dict(snap=snap, grip=grip, dir=(Qh @ Y).normalized(), edge=Qh @ rest_h, core=core)
+    return dict(snap=snap, grip=grip, dir=(Qh @ Y).normalized(), edge=Qh @ rest_h, core=core, Qs=Qs.copy())
 
 
-def solve(R, hits, SB):
+def two_hand(j, f, d, scale, J, q):
+    """左手を、解いた剣の柄に添える関節に差し替える(qは混ぜ具合)"""
+    S0 = f["snap"]["shL"]
+    d = Vector(d).normalized()
+    G = f["grip"] - d * 0.09 * scale
+    hd = perp(G - S0, d).normalized()
+    W = G - hd * 0.08 * scale
+    a, b = (J["el.L"] - J["sh.L"]).length * scale, (J["wr.L"] - J["el.L"]).length * scale
+    v = W - S0; n = v.normalized()
+    L = max(abs(a - b) + 1e-3, min(v.length, a + b - 1e-3))
+    x = (a * a - b * b + L * L) / (2 * L)
+    pole = perp(Vector((0, 0, -1)) + (f["snap"]["shL"] - f["snap"]["shR"]) * 1.5, n).normalized()
+    E = S0 + n * x + pole * math.sqrt(max(a * a - x * x, 0))
+    j = dict(j)
+    upper = (j["elL"] - j["shL"]).normalized().lerp((E - S0).normalized(), q).normalized() * a
+    fore = (j["wrL"] - j["elL"]).normalized().lerp((S0 + n * L - E).normalized(), q).normalized() * b
+    hand = (j["midL"] - j["wrL"]).normalized().lerp(hd, q).normalized() * 0.08
+    thumb = (j["idxL"] - j["pkyL"]).normalized().lerp(d, q).normalized() * 0.04
+    j["elL"] = j["shL"] + upper; j["wrL"] = j["elL"] + fore; j["midL"] = j["wrL"] + hand
+    j["idxL"] = j["midL"] + thumb; j["pkyL"] = j["midL"] - thumb
+    return j
+
+
+def solve(R, hits, SB, W, lock):
     """剣の向きと鞭のしなりを、相手の体を避けて解く。当たる瞬間だけは刃が届く"""
     F = len(R["A"])
     caps = {w: S.capsules([f["snap"] for f in R[w]], s) for w, s in (("A", 1.0), ("B", SB))}
@@ -73,7 +96,7 @@ def solve(R, hits, SB):
     margin = {w: np.full(F, 0.07) for w in "AB"}
     reach = {w: np.zeros(F, bool) for w in "AB"}
     for h in hits:
-        if h["kind"] != "sword" or (h["who"] == "B" and abs(h["t"] - 10.05) < 0.01): continue   # 10.05は跳んでかわす
+        if h["kind"] != "sword" or (h["who"] == "B" and abs(h["t"] - W(10.05)) < 0.01): continue   # この一撃は跳んでかわす
         n = round(h["t"] * A.FPS); w = h["who"]
         margin[w][n - 1:n + 2] = -0.03; reach[w][n - 1:n + 2] = True
     other = dict(A="B", B="A")
@@ -89,13 +112,23 @@ def solve(R, hits, SB):
     guard = reach["A"] & (margin["A"] > 0)
     to_all = (np.where((guard)[:, None, None], to[0], caps["B"][0]), np.where(guard[:, None, None], to[1], caps["B"][1]), np.where(True, caps["B"][2], 0))
     d["A"] = S.solve_dirs(grip["A"], np.array([f["dir"] for f in R["A"]]), caps["B"], own["A"], 1.55, margin["A"], reach["A"], to_all)
+    # 鍔ぜり合い: 2本が胸の上で交差するように向きを固定する
+    for i in range(len(grip["A"])):
+        q = lock[i]
+        if q <= 0: continue
+        meet = (grip["A"][i] + grip["B"][i]) / 2 + (0, 0, 0.42)
+        for w in "AB":
+            goal = meet - grip[w][i]; goal /= np.linalg.norm(goal)
+            v = d[w][i] * (1 - q) + goal * q; d[w][i] = v / np.linalg.norm(v)
+        reach["A"][i] = reach["A"][i] or q > 0.5
+    red0, red1 = grip["B"] + d["B"] * 0.2, grip["B"] + d["B"] * 1.4 * SB
     # 鞭は相手の大剣にも当たって止まる
     foe = (np.concatenate([caps["B"][0], red0[:, None]], 1), np.concatenate([caps["B"][1], red1[:, None]], 1), np.append(caps["B"][2], 0.03))
     chain = S.whip(grip["A"], d["A"], foe, own["A"], np.where(reach["A"], -0.03, 0.04), stiffen=reach["A"])
     return caps, grip, d, chain
 
 
-def report(R, hits, caps, grip, d, chain, SB):
+def report(R, hits, caps, grip, d, chain, SB, W):
     """当たりの位置を決め、剣のめり込みを数える"""
     F = len(chain)
     red = grip["B"][:, None, :] + d["B"][:, None, :] * np.linspace(0.12, 1.40 * SB, 16)[None, :, None]
@@ -113,7 +146,7 @@ def report(R, hits, caps, grip, d, chain, SB):
                 k, i = np.unravel_index(c.argmin(), c.shape); gap, at = float(c[k, i]), pts[n - 3 + k, i]
             else:
                 _, at, gap = S.contact(pts, caps[v], n, 1)
-        dodge = w == "B" and abs(h["t"] - 10.05) < 0.01
+        dodge = w == "B" and abs(h["t"] - W(10.05)) < 0.01
         print(f"HIT {w} {h['kind']:5s} t={h['t']:5.2f} gap={gap:+.2f}{' (dodge)' if dodge else ''}")
         if not dodge: out.append(dict(h, frame=n, at=[float(x) for x in at], gap=gap))
     for name, blade, v in (("A-spine", chain[:, 3:], "B"), ("B-sword", red, "A")):
@@ -136,10 +169,25 @@ CAMS = [(0.0, "mid", (7.4, -1.0, 1.8), (7.4, 0.0, 1.5), 1.0, 28),
         (23.2, "mid", (4.4, -3.4, 2.4), (3.0, -4.2, 1.8), 0.7, 36)]
 
 
+def cameras(W, ls, le):
+    """元の時刻のカメラをずらし、抜刀と鍔ぜり合いのカットを足す"""
+    out = [(0.0, "A", (1.0, 2.7, 1.35), (0.5, 2.2, 1.35), 1.25, 45),
+           (2.4, "A", (2.2, 2.4, 1.1), (3.4, 1.4, 0.8), 1.15, 34)]
+    out += [(W(c[0]) if c[0] else 5.5,) + c[1:] for c in CAMS]
+    out += [(ls, "mid", (3.3, -0.9, 1.5), (3.0, 0.7, 1.45), 1.3, 45),
+            (ls + 1.4, "mid", (2.7, 1.4, 0.7), (2.5, 0.0, 0.9), 1.35, 40),
+            (le, "mid", (5.8, -1.6, 1.4), (6.0, -1.0, 1.4), 1.1, 38)]
+    return sorted(out, key=lambda c: c[0])
+
+
 def main():
     path, outdir, part, frames, samples = sys.argv[sys.argv.index("--") + 1:]
     os.makedirs(outdir, exist_ok=True)
-    raw = json.load(open(path)); hits = raw.pop("hits")
+    raw = json.load(open(path)); hits, two, marks = raw.pop("hits"), raw.pop("two"), raw.pop("marks")
+    W = lambda t: t + marks["off"] + (marks["lockLen"] if t > marks["lockAt"] else 0)
+    ls = marks["lockAt"] + marks["off"]; le = ls + marks["lockLen"]
+    cams = cameras(W, ls, le)
+    pull0, pull1 = (round(x * A.FPS) for x in marks["pull"])
     data = {w: [{k: Vector(v) for k, v in f.items()} for f in fr] for w, fr in raw.items()}
     total = len(data["A"])
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -153,7 +201,7 @@ def main():
     foe_arm.parent = None; bpy.data.objects.remove(foe_base)
     foe_rig = A.Rig(foe_arm)
     SB = 1.18
-    nodes, foe_sword = P.spine_sword(), P.great_sword()
+    nodes, foe_sword, crack = P.spine_sword(), P.great_sword(), P.chest_crack()
     foe_arm.scale = (SB,) * 3; foe_sword.scale = (SB,) * 3
 
     def anchor(kind, i):   # 前後0.4秒の平均でカメラの揺れを抑える
@@ -168,14 +216,20 @@ def main():
         R["A"].append(pose(rig, data["A"][i], 1.0))
         R["B"].append(pose(foe_rig, data["B"][i], SB))
         core.location = R["A"][i]["core"]
-        core.scale = (0.6 + 2.8 * max(0.0, min((t - 15.4) / 1.0, 1.0, (19.0 - t) / 1.5)),) * 3
+        surge = max(0.0, min((t - W(15.4)) / 1.0, 1.0, (W(19.0) - t) / 1.5))
+        drawing = max(0.0, min((t - 0.3) / 0.8, 1.0, (4.8 - t) / 0.8))
+        core.scale = (0.6 + 2.8 * surge + 1.6 * drawing,) * 3
+        opened = max(0.12, min((t - 0.2) / 0.9, 1.0)) if t < 4.3 else max(0.55, 1.0 - (t - 4.3))
+        crack.location, crack.rotation_quaternion = R["A"][i]["core"], R["A"][i]["Qs"]
+        crack.scale = (opened * (1 + 0.5 * drawing + 0.4 * surge), 1.0, 0.6 + 0.4 * opened + 0.2 * drawing)
+        for p in ("location", "rotation_quaternion", "scale"): crack.keyframe_insert(p, frame=f)
         for o in (arm, foe_arm):
             for pb in o.pose.bones: pb.keyframe_insert("rotation_quaternion", frame=f)
             o.keyframe_insert("location", frame=f)
         for p in ("location", "scale"): core.keyframe_insert(p, frame=f)
-        k = max(n for n, c in enumerate(CAMS) if c[0] <= t)
-        t0, kind, p0, p1, h, lens = CAMS[k]
-        t1 = CAMS[k + 1][0] if k + 1 < len(CAMS) else total / A.FPS
+        k = max(n for n, c in enumerate(cams) if c[0] <= t)
+        t0, kind, p0, p1, h, lens = cams[k]
+        t1 = cams[k + 1][0] if k + 1 < len(cams) else total / A.FPS
         u = (t - t0) / (t1 - t0); u = u * u * (3 - 2 * u)
         base = anchor(kind, i)
         pos = base + Vector(p0).lerp(Vector(p1), u)
@@ -186,14 +240,46 @@ def main():
         for p in ("location", "rotation_euler"): cam.keyframe_insert(p, frame=f)
         cam.data.keyframe_insert("lens", frame=f)
 
-    caps, grip, d, chain = solve(R, hits, SB)
-    hits, red = report(R, hits, caps, grip, d, chain, SB)
+    lock = [max(0.0, min((i / A.FPS - ls + 0.2) / 0.25, 1.0, (le + 0.1 - i / A.FPS) / 0.25)) for i in range(total)]
+    caps, grip, d, chain = solve(R, hits, SB, W, lock)
+    # 受けと鍔ぜり合いは左手も柄へ(剣の向きが決まってから腕を置き直す)
+    for w, rg, sc_, ob in (("A", rig, 1.0, arm), ("B", foe_rig, SB, foe_arm)):
+        for i in range(total):
+            if two[w][i] <= 0.01: continue
+            pose(rg, two_hand(data[w][i], R[w][i], d[w][i], sc_, rg.J, two[w][i]), sc_)
+            for pb in ob.pose.bones: pb.keyframe_insert("rotation_quaternion", frame=i + 1)
+    # 抜刀: 節は手が通った道に沿って胸の割れ目から順に出てくる
+    seg = S.LEN / (S.NODES - 1)
+    shown = np.ones((total, S.NODES), bool)
+    def drawn(i):
+        path = [np.array(R["A"][i]["core"])] + [grip["A"][k] for k in range(pull0, i + 1)]
+        path[1:] = [grip["A"][k] + (np.array(R["A"][i]["core"]) - grip["A"][k]) * max(0.0, 1 - (k - pull0) / 8) for k in range(pull0, i + 1)]
+        pts, vis, back = [], [], path[::-1]
+        lens = [np.linalg.norm(p - q) for p, q in zip(back, back[1:])]
+        for n in range(S.NODES):
+            s, k = n * seg, 0
+            while k < len(lens) and s > lens[k]: s -= lens[k]; k += 1
+            vis.append(k < len(lens))
+            pts.append(back[k] + (back[k + 1] - back[k]) * (s / (lens[k] or 1)) if k < len(lens) else back[-1])
+        return np.array(pts), np.array(vis)
+    last = None
+    for i in range(min(pull1 + 14, total)):
+        if i < pull0:
+            chain[i], shown[i] = np.array(R["A"][i]["core"]), False
+        elif i <= pull1:
+            chain[i], shown[i] = drawn(i); last = chain[i].copy()
+        else:   # 抜けきった形から、しなる剣の動きへ
+            u = (i - pull1) / 14
+            chain[i] = last * (1 - u) + chain[i] * u
+    hits, red = report(R, hits, caps, grip, d, chain, SB, W)
     for i in range(total):
         pts = [Vector(p) for p in chain[i]]
         side = R["A"][i]["edge"]
         for n, o in enumerate(nodes):
             tan = pts[min(n + 1, S.NODES - 1)] - pts[max(n - 1, 0)]
-            q = P.aim(tan, side)
+            q = P.aim(tan if tan.length > 1e-4 else Vector(R["A"][i]["dir"]), side)
+            o.scale = (1, 1, 1) if shown[i][n] else (0, 0, 0)
+            o.keyframe_insert("scale", frame=i + 1)
             if i: q.make_compatible(o.rotation_quaternion)
             o.location, o.rotation_quaternion = pts[n], q
             for p in ("location", "rotation_quaternion"): o.keyframe_insert(p, frame=i + 1)
@@ -215,21 +301,33 @@ def main():
         leg = max("LR", key=lambda s: sum((toes[w][s][k] - toes[w][s][k - 1]).length for k in range(n - 6, n + 1)))
         kicks.append((w, leg, n))
 
-    sfx = [dict(t=2.1, kind="roar"), dict(t=15.5, kind="aura"), dict(t=13.8, kind="thud"), dict(t=22.7, kind="thud")]
-    for tip in (tipA, tipB):
+    sfx = [dict(t=W(2.1), kind="roar"), dict(t=W(15.5), kind="aura"), dict(t=W(13.8), kind="thud"), dict(t=W(22.7), kind="thud"),
+           dict(t=0.3, kind="aura"), dict(t=1.0, kind="flesh_tear"), dict(t=1.45, kind="bone"), dict(t=2.6, kind="bone"), dict(t=3.4, kind="swing_whip"),
+           dict(t=3.8, kind="draw"), dict(t=ls, kind="grind", dur=marks["lockLen"]), dict(t=le - 0.05, kind="clash")]
+    for tip, swing in ((tipA, "swing_whip"), (tipB, "swing")):
         sp = [0.0] + [(tip[k] - tip[k - 1]).length for k in range(1, total)]
         last = -99
-        for k in range(1, total - 1):
+        for k in range(pull1 + 8, total - 1):
+            if ls - 0.1 < k / A.FPS < le: continue
             if sp[k] > 0.2 and sp[k] == max(sp[max(k - 5, 0):k + 6]) and k - last > 7:
-                sfx.append(dict(t=k / A.FPS, kind="swing", gain=min(1.0, sp[k] / 0.6))); last = k
+                sfx.append(dict(t=k / A.FPS, kind=swing, gain=min(1.0, sp[k] / 0.6))); last = k
     sfx += [dict(t=h["frame"] / A.FPS, kind=dict(guard="clash", sword="slash", foot="kick")[h["kind"]]) for h in hits]
     sfx += [dict(t=n / A.FPS - 0.15, kind="swing", gain=1.0) for _, _, n in kicks]
     json.dump(sfx, open("events.json", "w"))
 
     def effects(i):
         P.clear()
-        P.trail(midA, tipA, i, (0.55, 0.22, 1.0), 2.4)
-        P.trail(midB, tipB, i, (1.0, 0.30, 0.04), 2.4)
+        if i > pull1 + 6 and not lock[i]: P.trail(midA, tipA, i, (0.55, 0.22, 1.0), 2.4)
+        if not lock[i]: P.trail(midB, tipB, i, (1.0, 0.30, 0.04), 2.4)
+        if lock[i] > 0.6:   # 刃がこすれる火花
+            meet = Vector((grip["A"][i] + grip["B"][i]) / 2) + Vector((0, 0, 0.42))
+            for back in (0, 3, 6):
+                n = (i - back) // 3 * 3
+                P.burst(meet, i - n, 900 + n, (1.0, 0.65, 0.2), cam.location, size=0.38)
+        if pull0 <= i <= pull1:   # 胸の割れ目から噴く光の粒
+            for back in (0, 5):
+                n = (i - back) // 5 * 5
+                P.burst(R["A"][i]["core"], i - n, 700 + n, (0.55, 0.2, 1.0), cam.location, size=0.28)
         for w, leg, n in kicks:
             if n - 7 <= i <= n + 3: P.trail(ankles[w][leg], toes[w][leg], i, (0.55, 0.80, 1.0), 4.0, length=7, force=1.0)
         for k, h in enumerate(hits):

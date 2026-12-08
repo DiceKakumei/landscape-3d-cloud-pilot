@@ -86,6 +86,23 @@ def great_sword():
     return o
 
 
+def chest_crack():
+    """胸の割れ目: 紫に光るぎざぎざの裂け目。局所Y=胸の正面"""
+    glow_m = A.mat("crack", (0.55, 0.15, 1.0), glow=4.0)
+    dark = A.mat("crack_dark", (0.01, 0.0, 0.02), rough=0.9)
+    bm = bmesh.new()
+    main = [(0.004, 0.13), (-0.022, 0.09), (0.012, 0.055), (-0.016, 0.015), (0.020, -0.02), (-0.012, -0.06), (0.010, -0.095), (-0.004, -0.14)]
+    V = lambda x, z, y=0.012: Vector((x, y, z))
+    tube(bm, [V(x, z, 0.004) for x, z in main], [0.002, 0.012, 0.018, 0.022, 0.022, 0.016, 0.010, 0.002], 6, 1)
+    tube(bm, [V(x, z, 0.022) for x, z in main], [0.001, 0.004, 0.006, 0.008, 0.008, 0.006, 0.004, 0.001], 6)
+    for i, side, dz in ((1, -1, 0.035), (2, 1, 0.025), (3, -1, -0.01), (4, 1, 0.02), (5, -1, -0.04), (6, 1, -0.02)):
+        x, z = main[i]
+        tube(bm, [V(x, z), V(x + side * 0.04, z + dz * 0.3), V(x + side * 0.075, z + dz)], [0.005, 0.0035, 0.0005], 5)
+    o = mesh_obj("chest_crack", bm, glow_m, dark)
+    o.rotation_mode = "QUATERNION"
+    return o
+
+
 def aim(z, x):
     """局所Z=z、局所X≒x の回転"""
     z = z.normalized(); x = (x - z * x.dot(z)).normalized()
