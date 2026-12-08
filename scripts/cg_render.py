@@ -296,7 +296,10 @@ if part.startswith("plate"):
     print("PLATE", part, round(time.time() - T0), "s", flush=True)
 else:
     boxes = actor_only() if BG else None
-    todo = [int(x) - 1 for x in only.split(",")] if only else range(int(part), N, parts)
+    if "-" in only:   # "217-312" はその範囲を分割数で手分け(1カットだけの描き直し)
+        lo_, hi_ = map(int, only.split("-")); todo = range(lo_ - 1 + int(part), hi_, parts)
+    else:
+        todo = [int(x) - 1 for x in only.split(",")] if only else range(int(part), N, parts)
     for n in todo:
         T0 = time.time()
         show(n); camera(n)
