@@ -277,7 +277,7 @@ def main():
         side = R["A"][i]["edge"]
         if lock[i]:   # 鍔ぜり合い中は肋骨を相手の顔と反対(自分側の上)へ向ける
             dv = Vector(d["A"][i])
-            side = side.normalized().lerp(Vector((0, -dv.z, dv.y)).normalized(), lock[i])
+            side = side.normalized().lerp(Vector((-1.0, -dv.z * 0.5, dv.y * 0.5)).normalized(), lock[i])
         for n, o in enumerate(nodes):
             tan = pts[min(n + 1, S.NODES - 1)] - pts[max(n - 1, 0)]
             if tan.length < 1e-4: tan = Vector(R["A"][i]["dir"])
