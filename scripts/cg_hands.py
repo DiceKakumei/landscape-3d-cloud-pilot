@@ -70,7 +70,7 @@ def target(R, W, P, s, name, mouth):
     level = Vector((f.x, f.y, 0)).normalized()
     z = (-level * .9 - UP * .43).normalized()               # 缶の底→口の向き(口へ向かって25度下がる)
     n = (UP - z * z.z).normalized()
-    center = mouth + n * .023 + f * .003 - z * .053
+    center = mouth - UP * .029 + n * .023 + f * .003 - z * .053   # 取った口の点は唇より約3cm上(真横の描画で実測)
     palm = Vector((1, 0, 0)); palm = (palm - z * palm.dot(z)).normalized()
     along = palm.cross(z).normalized()
     return center - along * grip - palm * .036, hand_rot(R, s, along, palm)
