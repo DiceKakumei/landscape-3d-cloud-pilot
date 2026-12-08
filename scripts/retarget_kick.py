@@ -85,7 +85,7 @@ def pose(rig, j, sword, core):
         fore = (b - k).normalized()
         Qf = (A.frame(fore, perp(bend, fore)) @ A.frame(J[f"wr.{s}"] - J[f"el.{s}"], -Y).transposed()).to_quaternion()
         if s == "R":   # 右手は剣を握る(v4の蹴りと同じ持ち方)
-            sd = (Qs @ Vector((0.6, -0.72, -0.25))).normalized()
+            sd = (Qs @ Vector((0.7, -0.35, -0.62))).normalized()   # 外・後ろ下へ逃がす
             c = fore.dot(sd)
             if abs(c) > 0.64:
                 sd = fore * math.copysign(0.64, c) + perp(sd, fore).normalized() * math.sqrt(1 - 0.64 ** 2)
@@ -149,22 +149,23 @@ def main():
     foe_rig = A.Rig(foe_arm)
 
     n = round(DUR * A.FPS)
-    state, roots, foot = {}, [], None
+    state, reach = {}, []
     for f in range(1, n + 1):
         t = (f - 1) / A.FPS
         pose(rig, lerp_frame(seq, i0 + t * fps * speed), sword, core)
         place(rig, sword, core, state)
-        if foot is None and t >= tkick:
-            foot = arm.location + arm.pose.bones[f"foot.{leg}"].head
+        if tkick - 0.3 <= t <= tkick + 0.4:
+            reach.append((arm.location + arm.pose.bones[f"foot.{leg}"].head, t))
         for pb in arm.pose.bones: pb.keyframe_insert("rotation_quaternion", frame=f)
         for o, paths in ((arm, ("location",)), (sword, ("location", "rotation_quaternion")), (core, ("location", "scale"))):
             for p in paths: o.keyframe_insert(p, frame=f)
-    print("KICK_FOOT", [round(v, 2) for v in foot])
+    foot, thit = max(reach, key=lambda r: r[0].y)   # 足がいちばん前へ出たコマで当たる
+    print("KICK_FOOT", [round(v, 2) for v in foot], "thit", round(thit, 2))
     shot = A.SHOTS[14]
     A.use(A.OPPS[14])
     for f in range(1, n + 1):
         t = (f - 1) / A.FPS
-        tt = max(0.0, t - (tkick - 0.4))   # 相手は蹴りが当たる瞬間に合わせて反応する
+        tt = max(0.0, t - (thit - 0.4))   # 相手は蹴りが当たる瞬間に合わせて反応する
         at = A.sample("at", tt)
         foe_base.location = (at.x + foot.x, at.y + foot.y + 0.15 - 0.78, 0)
         foe_rig.pose(tt, None, None)
