@@ -22,6 +22,18 @@ B = [(0, "idle (4)", {}), (2.0, "power up", {}), (4.9, "run", {}), (5.75, "block
      atk(13.25, "slash (4)", 1.33), (14.9, "idle (4)", {}), (16.3, "walk", dict(speed=0.8)), (17.3, "idle (4)", {}),
      (18.4, "impact (2)", dict(push=-0.6)), (19.8, "impact", dict(push=-0.5)), (21.9, "death", dict(push=-0.9))]
 
+def fill(segs):
+    """単発の動きが終わって次まで間があくと固まるので、構え(idle)を挟む"""
+    out = []
+    for i, (start, clip, o) in enumerate(segs):
+        out.append((start, clip, o))
+        if clip in LOOP or clip.startswith("death") or i + 1 == len(segs): continue
+        end = start + (len(C[clip]["frames"]) - 1) / C[clip]["fps"] / o.get("speed", 1.0)
+        if segs[i + 1][0] - end > 0.2: out.append((end, "idle (4)", {}))
+    return out
+A, B = fill(A), fill(B)
+
+
 def rot(p, who):   # クリップの前は-Y。Aは+Yを向かせる
     return [-p[0], -p[1], p[2]] if who == "A" else list(p)
 
