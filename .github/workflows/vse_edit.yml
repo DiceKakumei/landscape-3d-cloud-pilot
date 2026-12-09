@@ -35,12 +35,16 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
           mkdir -p wd/fonts
-          gh release download "${{ inputs.tag }}" -p "*.mp4" -D wd -R "$GITHUB_REPOSITORY"
-          mv wd/*.mp4 "wd/赤い晩餐_燭台廃止_元動画速度.mp4"  # Releaseは日本語名を _._.mp4 に変える
+          gh release download "${{ inputs.tag }}" -p "candle.mp4" -p "nocandle.mp4" -D wd -R "$GITHUB_REPOSITORY"
+          mv wd/candle.mp4 "wd/赤い晩餐_マネキン無し_燭台無し_元動画速度.mp4"
+          mv wd/nocandle.mp4 "wd/赤い晩餐_燭台廃止_元動画速度.mp4"
           for f in Light Black; do curl -L -f -o wd/fonts/NotoSerifJP-$f.otf https://github.com/notofonts/noto-cjk/raw/main/Serif/SubsetOTF/JP/NotoSerifJP-$f.otf; done
-          ./blender/blender -b --factory-startup --python-exit-code 1 --python "scripts/${{ inputs.script }}" -- wd
-          ffmpeg -y -loglevel error -framerate 24 -start_number 1 -i wd/frames/f_%04d.png -c:v libx264 -crf 16 -pix_fmt yuv420p wd/edit.mp4
-          ffmpeg -y -loglevel error -start_number 1 -i wd/frames/f_%04d.png -frames:v 1 -vf "scale=480:-1,tile=4x6" wd/sheet_c3.png
-          ffmpeg -y -loglevel error -start_number 25 -i wd/frames/f_%04d.png -frames:v 1 -vf "select='not(mod(n\,5))',scale=480:-1,tile=4x6" wd/sheet_c4.png
-          cd wd && zip -q -0 ../vse_out.zip *.blend edit.mp4 sheet_c3.png sheet_c4.png frames/f_0002.png frames/f_0024.png frames/f_0030.png
+          run() {  # $1=晩餐mp4 $2=出力名
+            ./blender/blender -b --factory-startup --python-exit-code 1 --python "scripts/${{ inputs.script }}" -- wd "$1" "$2.blend" "fr_$2"
+            ffmpeg -y -loglevel error -framerate 24 -start_number 1 -i "wd/fr_$2/f_%04d.png" -c:v libx264 -crf 16 -pix_fmt yuv420p "wd/$2.mp4"
+            ffmpeg -y -loglevel error -start_number 61 -i "wd/fr_$2/f_%04d.png" -frames:v 1 -vf "scale=480:-1,tile=4x8" "wd/$2_sheet.png"
+          }
+          run "赤い晩餐_マネキン無し_燭台無し_元動画速度.mp4" candle
+          run "赤い晩餐_燭台廃止_元動画速度.mp4" nocandle
+          cd wd && zip -q -0 ../vse_out.zip *.blend candle.mp4 nocandle.mp4 *_sheet.png
           gh release upload "${{ inputs.tag }}" ../vse_out.zip --clobber -R "$GITHUB_REPOSITORY"
