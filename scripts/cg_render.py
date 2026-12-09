@@ -109,6 +109,8 @@ if part == "probe":
         low = min(z)
         for n in range(1, N):
             if "Walk" in FR[n]["seg"]["clip"] and z[n - 1] > low + .02 >= z[n]: print("STEP", round(n / FPS, 3), side, flush=True)
+    for n in range(0, N, 12):
+        f = FR[n]; print("HEAD", round(n / FPS, 1), [round(v, 2) for v in f["root"] + Quaternion((0, 0, 1), f["yaw"]) @ f["P"]["head"]], flush=True)
     sys.exit(0)
 
 # 揺れ物(髪・タグ・フード・裾)。daily_lib.py の振り子と同じ式
