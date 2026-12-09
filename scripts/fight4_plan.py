@@ -86,17 +86,6 @@ def lift(nm, t):
     return 0.0
 
 
-def pitch(nm, t, world, g):
-    """撃つ人の上体を、狙う相手の高さへ傾ける(角度, 向きの右手方向のyaw)"""
-    if g["clip"] not in SHOOT_SEGS or not g.get("aim"): return None
-    me = world[nm].root(t)[0]; tg = world[g["aim"]].root(t)[0]
-    d = tg - me
-    hz = max(Vector((d.x, d.y)).length, 0.5)
-    ang = -max(-0.6, min(0.6, math.atan2(d.z, hz)))     # 描画で向きを確かめた符号
-    y = math.atan2(-d.x, d.y)
-    return ang, y
-
-
 def setup(sc, world):
     import bmesh
     def emit(name, col, strength, shape):

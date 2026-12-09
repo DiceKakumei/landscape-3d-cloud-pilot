@@ -186,6 +186,26 @@ def place_gun(gun, arm, side="R"):
     gun.matrix_world = Matrix.Translation(palm + up * 0.03) @ Matrix((x, f, up)).transposed().to_4x4()
 
 
+def aim_fix(rig, W, P, hips, tgt):
+    """撃つ動きは体と銃の向きがずれているので、右の前腕の向きを測って相手へ合わせる(腰を軸に回し、背骨から上を上下に傾ける)"""
+    f = P["hand.R"] - P["forearm.R"]
+    d = tgt - P["hand.R"]
+    dy = math.atan2(d.y, d.x) - math.atan2(f.y, f.x)
+    dy = (dy + math.pi) % (2 * math.pi) - math.pi
+    Rz = Quaternion((0, 0, 1), dy)
+    piv = P[rig.hip].copy()
+    W = {n: Rz @ q for n, q in W.items()}
+    P = {n: piv + Rz @ (p - piv) for n, p in P.items()}
+    f = P["hand.R"] - P["forearm.R"]
+    d = tgt - P["hand.R"]
+    cur = math.atan2(f.z, Vector((f.x, f.y)).length)
+    want = math.atan2(d.z, Vector((d.x, d.y)).length)
+    ang = max(-0.7, min(0.7, want - cur))
+    k = Vector((f.y, -f.x, 0)).normalized()
+    W, P = rig.adjust(W, P, {}, {"spine": Quaternion(k, ang)})
+    return W, P
+
+
 def curl(arm, closed):
     for s in "LR":
         MQ.curl(arm, s, closed.get(s, 20), thumb=30)
@@ -289,11 +309,8 @@ def main():
             rig, arm = rigs[nm]
             fr, g = world[nm].pose(t)
             W, hips, P = rig.pose(clips[g["clip"]], fr)
-            pt = PLAN.pitch(nm, t, world, g)
-            if mode == "aim": print("PITCH", nm, round(t, 2), g["clip"], pt, [round(v, 2) for v in world[nm].root(t)[0]])
-            if pt:     # 撃ち下ろし/撃ち上げ: 背骨から上を前後に傾ける
-                ang, yaw = pt
-                W, P = rig.adjust(W, P, {}, {"spine": Quaternion(Vector((math.cos(yaw), math.sin(yaw), 0)), ang)})
+            if g["clip"] in PLAN.SHOOT_SEGS and g.get("aim"):
+                W, P = aim_fix(rig, W, P, hips, world[g["aim"]].root(t)[0] + Vector((0, 0, 1.0)))
             hips.z += PLAN.lift(nm, t) + fr["z"]
             rig.apply(W, hips)
             curl(arm, dict(L=(75 if nm == "A" else 55), R=(85 if nm == "A" else 80)))
@@ -304,7 +321,8 @@ def main():
         if mode == "aim":
             for who in "BC":
                 bp, yw = world[who].root(t)
-                rt = Vector((math.cos(yw), math.sin(yw), 0))     # 右手方向から真横に撮る
+                d = world["A"].root(t)[0] - bp; d.z = 0; d.normalize()
+                rt = Vector((d.y, -d.x, 0))     # Aへの線の右手側から真横に撮る
                 look(cam, bp + rt * 3.2 + Vector((0, 0, 1.2)), bp + Vector((0, 0, 1.2)), 40)
                 sc.render.filepath = os.path.abspath(f"{out}/a{who}{n:04d}.png"); bpy.ops.render.render(write_still=True)
             continue
