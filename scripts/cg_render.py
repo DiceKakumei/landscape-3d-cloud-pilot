@@ -196,7 +196,36 @@ def hold(ob, kind, side):
     z = (across - palm * across.dot(palm)).normalized(); x = palm
     at = h("middle1") - along * .012 + palm * .036
     y = z.cross(x).normalized(); x = y.cross(z)
+    at = at + z * GRIP_SHIFT   # 缶の下のほうを握る(飲み口が口に届くように)
     ob.matrix_world = Matrix.Translation(at) @ Matrix((x, y, z)).transposed().to_4x4()
+
+
+GRIP_SHIFT = TL.get("grip_shift", .04)
+REL = {}
+
+
+def fall_pose(dt):
+    """手を離した缶: 離した瞬間の速度で落ち、床で横に寝る"""
+    p0, v, q0 = REL["p"], REL["v"], REL["q"]
+    land = .0265
+    a, b, c = -4.9, v.z, p0.z - land
+    tl = (-b - math.sqrt(max(b * b - 4 * a * c, 0))) / (2 * a)
+    k = min(dt, tl)
+    p = p0 + v * k + Vector((0, 0, -4.9 * k * k))
+    p.x, p.y = (p0 + v * k).x, (p0 + v * k).y
+    ax = q0 @ Vector((0, 0, 1)); h = Vector((ax.x, ax.y, 0))
+    h = h.normalized() if h.length > 1e-3 else Vector((1, 0, 0))
+    q = q0.slerp(Vector((0, 0, 1)).rotation_difference(h), sm(k / tl) if tl > 0 else 1)
+    return Matrix.Translation(p) @ q.to_matrix().to_4x4()
+
+
+def make_release():
+    seg = next((s_ for s_ in TL["actor"] if "release" in s_), None)
+    if not seg: return
+    n0 = int(round(seg["release"] * FPS)); mats = []
+    for n in (n0 - 1, n0):
+        show(n); mats.append(PROPS[seg["prop"]].matrix_world.copy())
+    REL.update(p=mats[1].to_translation(), v=(mats[1].to_translation() - mats[0].to_translation()) * FPS, q=mats[1].to_quaternion(), t=seg["release"])
 
 
 def show(n):
@@ -220,8 +249,19 @@ def show(n):
         on = f["seg"].get("prop") == key
         for o in [ob, *ob.children]: o.hide_render = not on
         if on: hold(ob, *key.split("."))
+        if on and key.startswith("can"):
+            f_mouth = move.matrix_world @ (f["P"]["head"] + f["W"]["head"] @ (MOUTH - R.head["head"]))
+            top = ob.matrix_world @ Vector((0, 0, .051)); d = (f_mouth - top)
+            wgt = sm((.09 - d.length) / .05)   # 口に近い間だけ、残りの隙間を小さく寄せる(最大2.5cm)
+            if wgt > 0:
+                off = d * wgt
+                if off.length > .025: off = off.normalized() * .025
+                ob.matrix_world = Matrix.Translation(off) @ ob.matrix_world
+            if REL and n / FPS >= REL["t"]:
+                ob.matrix_world = fall_pose(n / FPS - REL["t"])
 
 
+make_release()
 sc.render.engine = "BLENDER_EEVEE"; sc.eevee.taa_render_samples = int(samples)
 if not BG:
     sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"

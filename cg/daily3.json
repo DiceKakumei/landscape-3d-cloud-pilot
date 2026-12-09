@@ -6,6 +6,7 @@
   {
    "t": 0,
    "clip": "Female Walk",
+   "prop": "can.R",
    "loop": true,
    "pitch": [
     [
@@ -25,6 +26,7 @@
   {
    "t": 5,
    "clip": "Looking Around",
+   "prop": "can.R",
    "loop": true,
    "blend": 0.5,
    "yaw": -135,
@@ -52,6 +54,7 @@
    "from": 3.0,
    "calm": 0.8,
    "prop": "can.R",
+   "release": 19.0,
    "face": {
     "微笑み": 0.3
    }
@@ -64,6 +67,7 @@
    "lift": 0.04,
    "calm": 0.8,
    "prop": "can.R",
+   "release": 19.0,
    "face": {
     "微笑み": 1
    }
