@@ -35,11 +35,21 @@ bpy.context.preferences.edit.keyframe_new_interpolation_type = "CONSTANT"
 sed = sc.sequence_editor_create()
 S = sed.strips
 
-def rng(s, a, b):  # 表示区間 [a, b)
-    for st, en in (("frame_final_start", "frame_final_end"), ("left_handle", "right_handle")):
+def rng(s, a, b):  # 表示区間 [a, b)。5.0では名前が変わったので複数を試し、効いたか確かめる
+    for st, en in (("left_handle", "right_handle"), ("frame_final_start", "frame_final_end")):
         if hasattr(s, st):
-            setattr(s, st, a); setattr(s, en, b); return
-    raise RuntimeError("no handle attr: " + str([p for p in dir(s) if "frame" in p or "handle" in p]))
+            try:
+                setattr(s, st, a); setattr(s, en, b)
+            except Exception as e:
+                print("rng fail", st, e)
+            if getattr(s, st) == a and getattr(s, en) == b:
+                return
+    if hasattr(s, "frame_offset_start"):  # 素材の頭と尻を切る
+        s.frame_offset_start = a - s.frame_start
+        s.frame_offset_end = (s.frame_start + s.frame_duration) - b
+    st = getattr(s, "left_handle", getattr(s, "frame_final_start", None))
+    if st != a:
+        raise RuntimeError("range not set %s %s attrs=%s" % (s.name, st, [p for p in dir(s) if "frame" in p or "handle" in p or "offset" in p]))
 
 def effect(name, typ, ch, a, b):
     try:
@@ -116,7 +126,7 @@ for fc in fcs:
             kp.interpolation = "LINEAR"
 
 for s in S:
-    print("STRIP", s.name, s.type, s.channel, getattr(s, "frame_final_start", None), getattr(s, "frame_final_end", None))
+    print("STRIP", s.name, s.type, s.channel, getattr(s, "left_handle", getattr(s, "frame_final_start", None)), getattr(s, "right_handle", getattr(s, "frame_final_end", None)))
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(WD, "赤い晩餐_2-13再現_編集.blend"), relative_remap=True)
 

@@ -33,6 +33,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
           mkdir -p wd/fonts
           gh release download "${{ inputs.tag }}" -p "*.mp4" -D wd -R "$GITHUB_REPOSITORY"
           for f in Light Black; do curl -L -f -o wd/fonts/NotoSerifJP-$f.otf https://github.com/notofonts/noto-cjk/raw/main/Serif/SubsetOTF/JP/NotoSerifJP-$f.otf; done
