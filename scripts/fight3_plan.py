@@ -4,7 +4,7 @@ import bpy, math
 from mathutils import Vector, Matrix, Quaternion
 
 DUR = 30.0
-B_POS, C_POS = (-2.45, 2.7), (3.5, 5.0)
+B_POS, C_POS = (-2.4, 2.55), (3.5, 5.0)
 SEGS = dict(
     A=[dict(t0=0.0, clip="fast run", loop=True, at=(0, -16), yaw=0, goto=(0, -10), dur=2.4),
        dict(t0=2.4, clip="pistol strafe (2)", blend=0.1),
@@ -21,11 +21,13 @@ SEGS = dict(
        dict(t0=14.0, clip="pistol strafe", blend=0.1),
        dict(t0=14.6, clip="pistol strafe (2)", blend=0.1),
        dict(t0=15.2, clip="pistol jump (2)", blend=0.1),
-       dict(t0=16.0, clip="fast run", loop=True, goto=("near", "C", 4.0), dur=0.9, blend=0.1),
+       dict(t0=16.0, clip="fast run", loop=True, goto=("near", "C", 3.8), dur=0.9, blend=0.1),
        dict(t0=16.9, clip="flying knee punch combo", blend=0.1),
        dict(t0=18.55, clip="punch combo", blend=0.2),
        dict(t0=20.8, clip="uppercut", blend=0.1),
-       dict(t0=22.2, clip="mma idle", blend=0.3)],
+       dict(t0=22.2, clip="mma idle", blend=0.3),
+       dict(t0=23.4, clip="pistol run", loop=True, goto=(0.5, -2.5), dur=4.0, blend=0.3),
+       dict(t0=27.4, clip="mma idle", blend=0.3)],
     B=[dict(t0=0.0, clip="mma idle", at=B_POS, yaw=-152.6),
        dict(t0=0.4, clip="shooting pistol", loop=True, blend=0.3),
        dict(t0=11.3, clip="standing react large from front", yaw=-151, blend=0.05),
@@ -92,16 +94,16 @@ def effects(sc, t, world, rigs, guns, ev):
         fl.hide_render = tr.hide_render = True
         if t >= RELEASE[s]: continue
         for ts, who in ev:
-            if who == s and 0 <= t - ts < 0.07:
+            if who == s and 0 <= t - ts < 0.16:
                 m = _muzzle(gun)
                 aim = a_pos + Vector((0.0, 0.0, 1.0))
                 d = (aim - m)
-                side = d.cross(Vector((0, 0, 1))).normalized() * 0.2
+                side = d.cross(Vector((0, 0, 1))).normalized() * 0.28
                 end = m + (d + side).normalized() * 7
-                fl.hide_render = False; fl.location = m; fl.scale = (0.25,) * 3
+                fl.hide_render = False; fl.location = m; fl.scale = (0.35,) * 3
                 mid = (m + end) / 2; ln = (end - m).length
                 tr.hide_render = False; tr.location = mid
-                tr.rotation_euler = (end - m).to_track_quat("Y", "Z").to_euler(); tr.scale = (0.012, ln, 0.012)
+                tr.rotation_euler = (end - m).to_track_quat("Y", "Z").to_euler(); tr.scale = (0.03, ln, 0.03)
 
 
 def camera(cam, t, world, look):
@@ -130,4 +132,5 @@ def camera(cam, t, world, look):
     elif t < 22.5:
         orbit((A + C) / 2, 4.5, 1.8, 250, 150, 19.6, 22.5, 32)
     else:
-        u = (t - 22.5) / 7.5; orbit(A, 3.0 + 1.5 * u, 1.6 + 1.6 * u, 130, 230, 22.5, 30.0, 34 - 6 * u)
+        u = (t - 22.5) / 7.5
+        look(cam, Vector((-4 + 8 * u, -11 + 2 * u, 5.5 - 1.5 * u)), Vector((0.5, 2.0, 0.6)), 30)

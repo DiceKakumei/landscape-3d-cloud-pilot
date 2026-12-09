@@ -144,7 +144,7 @@ def make_gun(name):
     mat = bpy.data.materials.new(f"{name}_gun"); mat.use_nodes = True
     mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.04, 0.04, 0.045, 1)
     parts = []
-    for nm, size, loc in (("slide", (0.03, 0.2, 0.034), (0, 0.06, 0.03)), ("grip", (0.032, 0.05, 0.1), (0, -0.02, -0.03))):
+    for nm, size, loc in (("slide", (0.045, 0.26, 0.05), (0, 0.08, 0.04)), ("grip", (0.045, 0.07, 0.12), (0, -0.02, -0.03))):
         bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0); bmesh.ops.scale(bm, vec=size, verts=bm.verts)
         bmesh.ops.translate(bm, vec=loc, verts=bm.verts)
         me = bpy.data.meshes.new(f"{name}_{nm}"); bm.to_mesh(me); bm.free(); me.materials.append(mat)
@@ -186,14 +186,14 @@ def stage():
         me.materials.append(m)
         o = bpy.data.objects.new(name, me); o.location = loc; sc.collection.objects.link(o); return o
     box("floor", (60, 60, 0.2), (0, 0, -0.1), (0.30, 0.31, 0.33))
-    for i, (x, y, w, d) in enumerate(((-7.5, 2.0, 3.0, 1.4), (11.0, 10.0, 3.0, 1.4), (0.0, 14.0, 3.6, 1.4))):   # 低い遮蔽物(高さ1.2m)
+    for i, (x, y, w, d) in enumerate(((-15.0, 2.0, 3.0, 1.4), (16.0, 10.0, 3.0, 1.4), (0.0, 22.0, 3.6, 1.4))):   # 低い遮蔽物(高さ1.2m)
         box(f"crate{i}", (w, d, 1.2), (x, y, 0.6), (0.50, 0.28, 0.10))
-    box("walk", (6.0, 2.0, 0.3), (12.0, -2.0, 2.55), (0.22, 0.22, 0.25))     # 高台の通路(高さ2.7m)
-    for i, (x, y) in enumerate(((9.2, -3.0), (14.8, -3.0), (9.2, -1.0), (14.8, -1.0))): box(f"post{i}", (0.25, 0.25, 2.6), (x, y, 1.3), (0.2, 0.2, 0.22))
-    for i, x in enumerate((-12, 12)): box(f"pillar{i}", (0.8, 0.8, 8), (x, 10.0, 4.0), (0.22, 0.22, 0.24))
+    box("walk", (6.0, 2.0, 0.3), (20.0, -8.0, 2.55), (0.22, 0.22, 0.25))     # 高台の通路(高さ2.7m)
+    for i, (x, y) in enumerate(((17.2, -9.0), (22.8, -9.0), (17.2, -7.0), (22.8, -7.0))): box(f"post{i}", (0.25, 0.25, 2.6), (x, y, 1.3), (0.2, 0.2, 0.22))
+    for i, x in enumerate((-18, 18)): box(f"pillar{i}", (0.8, 0.8, 8), (x, 10.0, 4.0), (0.22, 0.22, 0.24))
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
     bg = w.node_tree.nodes["Background"]; bg.inputs["Color"].default_value = (0.35, 0.40, 0.50, 1); bg.inputs["Strength"].default_value = 1.0
-    for nm, e, col, rx, rz in (("key", 3.0, (1.0, 0.95, 0.88), 50, 140), ("fill", 1.2, (0.8, 0.85, 1.0), 65, 30)):
+    for nm, e, col, rx, rz in (("key", 3.0, (1.0, 0.95, 0.88), 66, 140), ("fill", 1.2, (0.8, 0.85, 1.0), 65, 30)):
         l = bpy.data.lights.new(nm, "SUN"); l.energy = e; l.color = col; l.angle = math.radians(6)
         o = bpy.data.objects.new(nm, l); o.rotation_euler = (math.radians(rx), 0, math.radians(rz)); sc.collection.objects.link(o)
 
