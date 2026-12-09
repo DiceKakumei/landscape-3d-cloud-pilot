@@ -32,7 +32,7 @@ O = N - 32 - C3              # C3の直前のコマ(=64)。C4は最後の32コ�
 sc = bpy.context.scene
 sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 1920, 1080, 100
 sc.render.fps = 24
-sc.frame_start, sc.frame_end = 1, N
+sc.frame_start, sc.frame_end = O + 1, N   # 演出のない頭(1〜64)は使わない
 bpy.context.preferences.edit.keyframe_new_interpolation_type = "CONSTANT"
 sed = sc.sequence_editor_create()
 S = sed.strips
@@ -100,8 +100,8 @@ def tile(name, ch, kch, xs, src_frame, crop_cx, mul, kanji, kanji_from):
             k.location = (x / 1920, 0.5)
             k.keyframe_insert("location", frame=O + f)
 
-# ---- 晩餐(全120コマ。C3の間は黒で隠れる) ----
-movie("晩餐", 1, 1, N + 1, 0)
+# ---- 晩餐(65〜120コマだけ。C3の間は黒で隠れる) ----
+movie("晩餐", 1, O + 1, N + 1, O)
 # ---- C3 ----
 bg = effect("C3_黒", "COLOR", 2, O + 1, O + C3 + 1)
 bg.color = (0, 0, 0)
