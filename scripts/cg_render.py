@@ -396,6 +396,28 @@ if part.startswith("plate"):
     print("PLATE", part, round(time.time() - T0), "s", flush=True)
 else:
     boxes = actor_only() if BG else None
+    if only.startswith("h,"):   # "h,番号,番号…": 手元を6方向から寄って描く(添削用。背景なし・640x640、h<コマ>_<方向>.png)
+        for o in bg_objects: o.hide_render = True
+        CONTACT.hide_render = True
+        sc.render.resolution_x = sc.render.resolution_y = 640
+        pb = rig.pose.bones; M = rig.matrix_world
+        VIEWS = {"front": (0, -1, 0), "back": (0, 1, 0), "left": (1, 0, 0), "right": (-1, 0, 0), "top": (0, 0, 1), "bottom": (0, 0, -1)}
+        for n in [int(x) - 1 for x in only.split(",")[1:]][int(part)::parts]:
+            show(n); f = FR[n]; q = Quaternion((0, 0, 1), f["yaw"])
+            hands = [M @ pb["hand." + s_].head for s_ in "LR"]
+            on = [o for o in PROPS.values() if not o.hide_render]
+            near = [o.matrix_world.to_translation() for o in on if min((o.matrix_world.to_translation() - h_).length for h_ in hands) < .2]
+            tgt = near[0] if near else (hands[0] + hands[1]) / 2
+            dist = .6 if (not near or (hands[0] - hands[1]).length < .3 and len(on) and "phone" in next(k for k, v in PROPS.items() if v is on[0])) else .5
+            for name, v in VIEWS.items():
+                w = q @ Vector(v); cam.location = tgt + w * dist; cd.lens = 70
+                aim = tgt - cam.location
+                cam.rotation_euler = (Quaternion((0, 0, 1), f["yaw"]) @ Quaternion((1, 0, 0), 0 if name == "top" else math.pi)).to_euler() if name in ("top", "bottom") else aim.to_track_quat("-Z", "Y").to_euler()
+                d_ = (-aim).normalized(); sd = Vector((0, 0, 1)).cross(d_); sd = sd.normalized() if sd.length > 1e-3 else Vector((1, 0, 0)); up_ = d_.cross(sd)
+                sun.rotation_euler = (-(d_ * .75 + sd * .3 + up_ * .65).normalized()).to_track_quat("-Z", "Y").to_euler()
+                render(f"{out}/h{n + 1:04d}_{name}.png")
+            print("HANDS", n + 1, flush=True)
+        sys.exit(0)
     if "-" in only:   # "217-312" はその範囲を分割数で手分け(1カットだけの描き直し)
         lo_, hi_ = map(int, only.split("-")); todo = range(lo_ - 1 + int(part), hi_, parts)
     else:
