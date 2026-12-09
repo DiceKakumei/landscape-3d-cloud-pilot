@@ -115,7 +115,7 @@ def camera(cam, t, world, look):
     elif t < 4.4:
         look(cam, A + Vector((3.2, -3.0, 1.6)), A + Vector((0, 1.0, 1.0)), 32)
     elif t < 6.0:
-        look(cam, Vector((-3.5, -5.5, 0.5)) * 0.0 + A + Vector((-2.5, -3.0, 0.5)), A + Vector((0, 1.5, 0.9)), 28)
+        look(cam, A + Vector((-1.2, -3.2, 1.5)), Vector((0, 3.5, 1.0)), 30)
     elif t < 9.0:
         look(cam, B + Vector((1.2, -0.8, 1.7)), A + Vector((0, 0, 1.0)), 34)
     elif t < 10.5:
@@ -126,8 +126,8 @@ def camera(cam, t, world, look):
         look(cam, A + Vector((2.0, -3.5, 5.0)), A + Vector((0, 1.0, 0.5)), 30)
     elif t < 19.6:
         m = (A + C) / 2; d = (C - A).normalized(); n = Vector((d.y, -d.x, 0))
-        look(cam, m + n * 6.5 + Vector((0, 0, 1.6)), m + Vector((0, 0, 1.0)), 30)
+        look(cam, m + n * 6.0 + Vector((0, 0, 1.5)), m + Vector((0, 0, 1.0)), 26)
     elif t < 22.5:
         orbit((A + C) / 2, 4.5, 1.8, 250, 150, 19.6, 22.5, 32)
     else:
-        u = (t - 22.5) / 7.5; orbit(A, 4 + 4 * u, 2.0 + 5 * u, 130, 230, 22.5, 30.0, 32 - 6 * u)
+        u = (t - 22.5) / 7.5; orbit(A, 3.0 + 1.5 * u, 1.6 + 1.6 * u, 130, 230, 22.5, 30.0, 34 - 6 * u)

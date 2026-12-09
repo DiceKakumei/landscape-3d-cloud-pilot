@@ -250,6 +250,12 @@ def main():
         for nm, gun in guns.items(): place_gun(gun, rigs[nm][1])
         PLAN.camera(cam, t, world, look)
         PLAN.effects(sc, t, world, rigs, guns, ev)
+        if mode == "hands":
+            c0 = guns["B"].matrix_world.translation
+            for k, d in enumerate(((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))):
+                look(cam, c0 + Vector(d) * 0.55 + Vector((0.001, 0.001, 0)), c0, 70)
+                sc.render.filepath = os.path.abspath(f"{out}/h{n:04d}_{k}.png"); bpy.ops.render.render(write_still=True)
+            continue
         sc.render.filepath = os.path.abspath(f"{out}/f{n:04d}.png")
         bpy.ops.render.render(write_still=True)
 
