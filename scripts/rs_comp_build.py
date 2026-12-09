@@ -28,6 +28,7 @@ C3, N = 24, 120
 O = N - 32 - C3                            # 64
 C4 = O + C3 + 1                            # 89
 px = lambda x: 960 + (x - 427) * K
+TXT = 2.75                                 # 文字の大きさの補正(実測: 大きさ1 → VSEの1/2.75)
 
 bpy.context.preferences.edit.keyframe_new_interpolation_type = "CONSTANT"
 sc = bpy.data.scenes["Scene"]
@@ -102,32 +103,32 @@ c2 = node("CompositorNodeConvertColorSpace", "深紅_リニアへ", 550, 0); c2.
 L(src, c1.inputs[0]); L(c1.outputs[0], cv.inputs["Image"]); L(cv.outputs[0], c2.inputs[0])
 G = c2.outputs[0]
 
-# C3: タイル2枚を黒地に重ねる
+# C3: タイル2枚を黒地に重ねる(絵をずらし、四角のマスクで抜く)
 prev = None
 for i, (xs, mul) in enumerate(((T1, TILE1_MUL), (T2, TILE2_MUL))):
-    y = -300 - i * 260; a = 1 + next(k for k, v in enumerate(xs) if v is not None)
+    y = -300 - i * 300; a = 1 + next(k for k, v in enumerate(xs) if v is not None)
     mu = node("ShaderNodeMix", f"タイル{i+1}_明るさ", 800, y); mu.data_type = "RGBA"; mu.blend_type = "MULTIPLY"
     inp(mu, "Factor_Float").default_value = 1
-    cr = node("CompositorNodeCrop", f"タイル{i+1}_切り抜き", 1050, y)
-    cr.inputs["X"].default_value = CROP_CX[i] - TILE // 2; cr.inputs["Y"].default_value = 540 - TILE // 2
-    cr.inputs["Width"].default_value = cr.inputs["Height"].default_value = TILE; cr.inputs["Alpha Crop"].default_value = True
-    tr = node("CompositorNodeTranslate", f"タイル{i+1}_位置", 1300, y)
-    ao = node("CompositorNodeAlphaOver", f"タイル{i+1}_重ね", 1550, y)
+    tr = node("CompositorNodeTranslate", f"タイル{i+1}_絵の位置", 1050, y)
+    bm = node("CompositorNodeBoxMask", f"タイル{i+1}_形と位置", 1050, y - 150)
+    bm.inputs["Size"].default_value[0] = TILE / 1920; bm.inputs["Size"].default_value[1] = TILE / 1080
+    mx = node("ShaderNodeMix", f"タイル{i+1}_重ね", 1300, y); mx.data_type = "RGBA"
     if prev is None:
-        inp(ao, "Background").default_value = (0, 0, 0, 1)
+        inp(mx, "A_Color").default_value = (0, 0, 0, 1)
     else:
-        L(prev, inp(ao, "Background"))
-    L(G, inp(mu, "A_Color")); L(mu.outputs[2], cr.inputs["Image"]); L(cr.outputs[0], tr.inputs["Image"]); L(tr.outputs[0], inp(ao, "Foreground"))
-    fac = inp(ao, "Fac"); bc = inp(mu, "B_Color")
-    fac.default_value = 0; fac.keyframe_insert("default_value", frame=1)
-    k = text(f"漢字{i+1}", KANJI[i], F_BLACK, 6.0, M_BLACK); show(k, O + KANJI_FROM[i], C4)
+        L(prev, inp(mx, "A_Color"))
+    L(G, inp(mu, "A_Color")); L(mu.outputs[2], tr.inputs["Image"]); L(tr.outputs[0], inp(mx, "B_Color")); L(bm.outputs[0], inp(mx, "Factor_Float"))
+    vis = bm.inputs["Value"]; pos = bm.inputs["Position"]; bc = inp(mu, "B_Color")
+    vis.default_value = 0; vis.keyframe_insert("default_value", frame=1)
+    k = text(f"漢字{i+1}", KANJI[i], F_BLACK, 6.0 * TXT, M_BLACK); show(k, O + KANJI_FROM[i], C4)
     for f in range(a, C3 + 1):
         x = px(xs[f - 1])
-        fac.default_value = 1; fac.keyframe_insert("default_value", frame=O + f)
+        vis.default_value = 1; vis.keyframe_insert("default_value", frame=O + f)
+        pos.default_value[0] = x / 1920; pos.default_value[1] = 0.5; pos.keyframe_insert("default_value", frame=O + f)
         m = mul.get(f, 0.85); bc.default_value = (m, m, m, 1); bc.keyframe_insert("default_value", frame=O + f)
         tr.inputs["X"].default_value = x - CROP_CX[i]; tr.inputs["X"].keyframe_insert("default_value", frame=O + f)
         k.location = ((x - 960) / 100, 0, 0); k.keyframe_insert("location", frame=O + f)
-    prev = ao.outputs[0]
+    prev = mx.outputs[2]
 
 sw = node("ShaderNodeMix", "C3に切り替え", 1800, 0); sw.data_type = "RGBA"
 L(G, inp(sw, "A_Color")); L(prev, inp(sw, "B_Color"))
@@ -141,7 +142,7 @@ to = node("CompositorNodeAlphaOver", "文字を重ねる", 2100, 0)
 L(sw.outputs[2], inp(to, "Background")); L(rl.outputs["Image"], inp(to, "Foreground")); L(to.outputs[0], out.inputs[0])
 
 # C4: 歌詞(字間がゆっくり広がる=大きさ64→70px)
-ly = text("歌詞", LYRIC, F_LIGHT, 0.64, M_WHITE); show(ly, C4, N + 1)
+ly = text("歌詞", LYRIC, F_LIGHT, 0.64 * TXT, M_WHITE); show(ly, C4, N + 1)
 ly.scale = (1, 1, 1); ly.keyframe_insert("scale", frame=C4)
 ly.scale = (70 / 64,) * 3; ly.keyframe_insert("scale", frame=N)
 act = ly.animation_data.action
