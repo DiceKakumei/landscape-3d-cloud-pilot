@@ -152,7 +152,7 @@ for fc in fcs:
             kp.interpolation = "LINEAR"
 
 for f in bpy.data.fonts:
-    if f.filepath and not f.packed_file:
+    if f.filepath and f.filepath != "<builtin>" and not f.packed_file:
         f.pack()
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("out/rs_comp.blend"))
 
