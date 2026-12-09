@@ -177,8 +177,10 @@ def make_prop(kind):
         scr = part_(box, (.0325, .0004, .069), 0, mat("phone_screen", (.55, .75, 1.0)), size=2)   # 光る画面(顔のほうを向く面)
         scr.location = (0, .0042, 0)
         sm_ = scr.data.materials[0]; bb = next(x for x in sm_.node_tree.nodes if x.type == "BSDF_PRINCIPLED")
-        bb.inputs["Emission Color"].default_value = (.55, .75, 1.0, 1); bb.inputs["Emission Strength"].default_value = 1.5
+        bb.inputs["Emission Color"].default_value = (.35, .55, .85, 1); bb.inputs["Emission Strength"].default_value = 1.0
         extra.append(scr)
+        for (bx, bz, bw, bh, col) in ((0, .06, .03, .003, (.05, .08, .15)), (-.008, .02, .022, .016, (.9, .93, 1)), (.008, -.015, .022, .016, (.9, .93, 1)), (-.008, -.05, .022, .01, (.9, .93, 1))):
+            blk = part_(box, (bw, .0003, bh), 0, mat("phone_ui", col), size=2); blk.location = (bx, .0046, bz); extra.append(blk)
     for o in extra: o.parent = body
     return body
 
@@ -192,6 +194,7 @@ def hold(ob, kind, side):
         at = sum((M @ pb[f"{b_}.{s_}"].head for b_ in ("thumb2", "middle2") for s_ in "LR"), Vector()) / 4 + Vector((0, 0, .02))
         y = (M @ pb["head"].head + Vector((0, 0, .08)) - at).normalized()
         z = (Vector((0, 0, 1)) - y * y.z).normalized()
+        at = at + y * .015   # 背面に指が回るよう、端末を指の前(顔のほう)へ出す
         ob.matrix_world = Matrix.Translation(at) @ Matrix((y.cross(z), y, z)).transposed().to_4x4()
         return
     h = lambda n: M @ pb[f"{n}.{side}"].head
@@ -201,7 +204,7 @@ def hold(ob, kind, side):
     if kind == "phone1":
         # 片手で下げて持つスマホ(調査: リサーチ/2026-12-09_スマホの持ち方.md): 長辺が前腕に沿い、背面が手のひら・指に当たり、画面は手のひらと反対向き
         zz = along; yy = (-palm - zz * (-palm).dot(zz)).normalized(); xx = yy.cross(zz)
-        at = h("middle1") - along * .035 + palm * .010
+        at = h("middle1") - along * .07 + palm * .010
         ob.matrix_world = Matrix.Translation(at) @ Matrix((xx, yy, zz)).transposed().to_4x4()
         return
     z = (across - palm * across.dot(palm)).normalized(); x = palm

@@ -7,7 +7,7 @@ from mathutils import Vector, Quaternion, Matrix
 
 UP, FWD = Vector((0, 0, 1)), Vector((0, -1, 0))
 FINGER = ("index", "middle", "ring", "pinky")
-CURL = dict(lap=(14, 20, 14), tab=(25, 30, 20), can_lap=(32, 44, 30), can_mouth=(32, 44, 30))
+CURL = dict(lap=(14, 20, 14), tab=(25, 30, 20), can_lap=(32, 44, 30), can_mouth=(32, 44, 30), can=(40, 52, 38), phone1=(28, 40, 30), phone=(22, 30, 22))
 
 
 def keys(ks, t):
@@ -106,6 +106,13 @@ def apply(R, W, P, seg, t, mouth_rest):
         x, y, w = keys(seg["pitch"], t)
         level_head(R, W, P, x + (y - x) * w)
     mouth = P["head"] + W["head"] @ (mouth_rest - R.head["head"])
+    # 小物を持つ手は、指をその物に回す(元の動きの手は開いたまま)。時間割の hands で置き場を決めている手は除く
+    if seg.get("prop"):
+        kind, side_ = seg["prop"].split(".")
+        sides = "LR" if kind == "phone" else side_
+        for s_ in sides:
+            if s_ not in seg.get("hands", {}):
+                fingers(R, W, P, s_, CURL[kind], 1.0)
     for s, ks in seg.get("hands", {}).items():
         x, y, w = keys(ks, t)
         now = (P["hand." + s].copy(), W["hand." + s].copy())
