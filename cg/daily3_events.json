@@ -1,0 +1,64 @@
+[
+ {
+  "t": 0.12,
+  "kind": "step",
+  "gain": 0
+ },
+ {
+  "t": 0.63,
+  "kind": "step",
+  "gain": 0
+ },
+ {
+  "t": 1.28,
+  "kind": "step",
+  "gain": 0
+ },
+ {
+  "t": 1.8,
+  "kind": "step",
+  "gain": 0
+ },
+ {
+  "t": 2.45,
+  "kind": "step",
+  "gain": 0
+ },
+ {
+  "t": 2.96,
+  "kind": "step",
+  "gain": 0
+ },
+ {
+  "t": 3.62,
+  "kind": "step",
+  "gain": 0
+ },
+ {
+  "t": 4.13,
+  "kind": "step",
+  "gain": 0
+ },
+ {
+  "t": 4.8,
+  "kind": "step",
+  "gain": 0
+ },
+ {
+  "t": 10.45,
+  "kind": "creak"
+ },
+ {
+  "t": 13.4,
+  "kind": "canopen"
+ },
+ {
+  "t": 15.5,
+  "kind": "sip"
+ },
+ {
+  "t": 23.5,
+  "kind": "notify",
+  "gain": 0.3
+ }
+]
