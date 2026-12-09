@@ -290,6 +290,7 @@ def main():
             fr, g = world[nm].pose(t)
             W, hips, P = rig.pose(clips[g["clip"]], fr)
             pt = PLAN.pitch(nm, t, world, g)
+            if mode == "aim": print("PITCH", nm, round(t, 2), g["clip"], pt, [round(v, 2) for v in world[nm].root(t)[0]])
             if pt:     # 撃ち下ろし/撃ち上げ: 背骨から上を前後に傾ける
                 ang, yaw = pt
                 W, P = rig.adjust(W, P, {}, {"spine": Quaternion(Vector((math.cos(yaw), math.sin(yaw), 0)), ang)})

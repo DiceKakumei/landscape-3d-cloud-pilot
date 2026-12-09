@@ -7,7 +7,7 @@ from mathutils.bvhtree import BVHTree
 DUR = 27.0
 H = 2.4                                   # 屋上の高さ(壁登りの動きが終わる足の高さ)
 BLD = (-5.5, 3.5, 5.0, 9.5)               # 建物 x0,x1,y0,y1
-PIL = [(-1.6, -4.0), (3.0, -1.2)]         # 柱(0.9角)
+PIL = [(-1.6, -4.0), (-6.0, -1.0)]         # 柱(0.9角)
 WALL = (5.8, 6.2, -6.4, -3.4)             # Cの隠れる低い壁 x0,x1,y0,y1(高さ1.2)
 B_POS = (1.9, 6.1)
 C_POS = (7.4, -4.6)
@@ -45,8 +45,8 @@ SEGS = dict(
        dict(t0=16.0, clip="shooting pistol", speed=0.05, off=0.9, aim="A", blend=0.3),
        dict(t0=19.0, clip="shooting pistol", speed=0.05, off=0.9, aim="B", blend=0.25),
        dict(t0=20.2, clip="shooting pistol", speed=0.05, off=0.9, aim="A", blend=0.15),
-       dict(t0=21.2, clip="standing react large from front", yaw=0, blend=0.05),
-       dict(t0=22.4, clip="flying back death", yaw=0, blend=0.1)],
+       dict(t0=21.2, clip="standing react large from front", yaw=-90, blend=0.05),
+       dict(t0=22.4, clip="flying back death", yaw=-90, blend=0.1)],
 )
 SHOTS_B = [0.6 + 0.6 * i for i in range(0, 15)] + [15.75]
 SHOTS_C = [5.6 + 0.5 * i for i in range(0, 5)] + [11.6 + 0.55 * i for i in range(0, 4)]
@@ -157,7 +157,7 @@ def effects(sc, t, world, rigs, guns, ev):
                 d2 = (tgt + side + Vector((0, 0, -0.5 if s == "B" else 0.3)) - m).normalized()   # 外れ弾: 足元(B)か頭上(C)
                 loc, nrm, _, dist = BVH.ray_cast(m + d2 * 0.3, d2, 40.0)
                 end = loc if loc is not None else m + d2 * 30
-                fl.hide_render = False; fl.location = m; fl.scale = (0.2,) * 3
+                fl.hide_render = False; fl.location = m; fl.scale = (0.12,) * 3
                 mid = (m + end) / 2; ln = (end - m).length
                 tr.hide_render = False; tr.location = mid
                 tr.rotation_euler = (end - m).to_track_quat("Y", "Z").to_euler(); tr.scale = (0.02, ln, 0.02)
@@ -176,13 +176,13 @@ def camera(cam, t, world, look):
     elif t < 5.4:    # 柱の陰のA。弾が柱を削る
         look(cam, V((2.6, -7.8, 1.0)), V((-1.6, -4.6, 1.0)), 30)
     elif t < 7.9:    # Cの肩越し(東から)に、柱のAを撃つ
-        look(cam, C + V((2.8, -1.6, 1.9)), A + V((0, 0, 0.8)), 34)
+        look(cam, C + V((4.2, -2.6, 2.4)), A + V((0, 0, 0.8)), 38)
     elif t < 9.6:    # 走るAを東から追う。屋上のBが撃ち下ろす
         look(cam, A + V((7.5, -1.5, 1.6)), A * 0.75 + B * 0.25 + V((0, 0, 1.2)), 26)
     elif t < 11.5:   # 死角: 足元のAと、真上で探すB
         look(cam, V((3.2, -0.4, 0.5)), V((0.6, 4.6, 2.0)), 24)
     elif t < 14.4:   # 壁を駆け上がる(東から真横)
-        look(cam, V((2.2, lerp(2.0, 3.4, 11.5, 14.4), 1.7)), V((-3.8, lerp(3.0, 4.8, 11.5, 14.4), lerp(1.0, 2.6, 12.6, 14.2))), 28)
+        look(cam, V((2.2, lerp(2.0, 3.4, 11.5, 14.4), lerp(1.7, 3.0, 12.6, 14.4))), V((-3.8, lerp(3.0, 4.8, 11.5, 14.4), lerp(1.0, 2.6, 12.6, 14.2))), 28)
     elif t < 18.65:  # 屋上の格闘(南東、屋上の高さ)
         m = (A + B) / 2
         look(cam, m + V((3.6, -3.8, 1.2)), m + V((0, 0, 0.9)), 30)
