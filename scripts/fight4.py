@@ -41,7 +41,7 @@ class Actor:
     def resolve_seg(self, i):
         g = self.segs[i]
         c = self.clips[g["clip"]]
-        h0 = c.at(0)["hips"]
+        h0 = c.at(g.get("off", 0.0))["hips"]      # 途中から始めるクリップは、その時点の腰を基準にする
         g["h0"] = Vector((h0.x, h0.y, 0))
         at = g.get("at")
         if at is None:
