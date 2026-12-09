@@ -54,7 +54,7 @@
    "from": 3.0,
    "calm": 0.8,
    "prop": "can.R",
-   "release": 18.9,
+   "release": 18.8,
    "face": {
     "微笑み": 0.3
    }
@@ -67,7 +67,7 @@
    "lift": 0.04,
    "calm": 0.8,
    "prop": "can.R",
-   "release": 18.9,
+   "release": 18.8,
    "face": {
     "微笑み": 1
    }
@@ -80,7 +80,7 @@
    "lift": 0.04,
    "calm": 0.8,
    "prop": "can.R",
-   "release": 18.9,
+   "release": 18.8,
    "blend": 0.4,
    "face": {
     "微笑み": 1,
@@ -95,7 +95,7 @@
    "lift": 0.04,
    "calm": 0.8,
    "prop": "can.R",
-   "release": 18.9,
+   "release": 18.8,
    "blend": 0.4,
    "face": {
     "微笑み": 1,

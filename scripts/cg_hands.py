@@ -91,9 +91,10 @@ def arm(R, W, P, s, wrist, q_hand, pole):
 
 def fingers(R, W, P, s, curl, w):
     axis = Vector((0, 1 if s == "L" else -1, 0))
-    for f in FINGER:
+    for fi, f in enumerate(FINGER):
         total = 0
-        for i, deg in zip((1, 2, 3), curl):
+        k = (.85, 1.0, 1.12, 1.25)[fi]   # 人差し指から小指へ曲がりを少しずつ変える(全部同じ角度に見えない)
+        for i, deg in zip((1, 2, 3), [d_ * k for d_ in curl]):
             n = f"{f}{i}.{s}"
             if n not in R.map: continue
             total += deg
