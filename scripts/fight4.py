@@ -63,7 +63,7 @@ class Actor:
                 p = o - d * dist + Vector((-d.y, d.x, 0)) * (gt[3] if len(gt) > 3 else 0.0)
             else:
                 p = Vector((gt[0], gt[1], 0))
-            d = p - a
+            d = p - a; d.z = 0
             y = math.atan2(-d.x, d.y)
             vel = c.at(c.dur)["hips"] - c.at(0)["hips"]; vel.z = 0   # ループ動作の1周ぶんの移動
             g["speed"] = d.length / (vel.length / c.dur * g["dur"])
@@ -99,19 +99,31 @@ class Actor:
         hips = f["hips"] - g["h0"]
         Rz = Quaternion((0, 0, 1), g["y"])
         p = Rz @ hips + g["a"]
-        return Vector((p.x, p.y, 0)), g["y"]
+        return Vector((p.x, p.y, self.segz(g, t))), g["y"]
+
+    @staticmethod
+    def segz(g, t):
+        """足場の高さ。z=始め、zto=終わり、zat=開始の遅れ、zdur=かける時間、zease=fall(重力)/rise/lin"""
+        z0 = g.get("z", 0.0)
+        if "zto" not in g: return z0
+        u = min(1.0, max(0.0, (t - g["t0"] - g.get("zat", 0.0)) / g["zdur"]))
+        e = g.get("zease", "fall")
+        p = u * u if e == "fall" else (1 - (1 - u) ** 2 if e == "rise" else u)
+        return z0 + (g["zto"] - z0) * p
 
     def pose(self, t):
         k = self.seg_at(t)
         g = self.segs[k]
         fr, c = self.frame(g, t)
-        w = 1.0
+        z = self.segz(g, t)
         if k > 0:
             b = g.get("blend", 0.15)
             if t - g["t0"] < b:
                 w = (t - g["t0"]) / b; w = w * w * (3 - 2 * w)
                 fp, _ = self.frame(self.segs[k - 1], t)
                 fr = R.mix(fp, fr, w)
+                z = self.segz(self.segs[k - 1], t) * (1 - w) + z * w
+        fr = dict(fr); fr["z"] = z
         return fr, g
 
 
@@ -186,14 +198,11 @@ def stage():
         me.materials.append(m)
         o = bpy.data.objects.new(name, me); o.location = loc; sc.collection.objects.link(o); return o
     box("floor", (60, 60, 0.2), (0, 0, -0.1), (0.30, 0.31, 0.33))
-    for i, (x, y, w, d) in enumerate(((-15.0, 2.0, 3.0, 1.4), (16.0, 10.0, 3.0, 1.4), (0.0, 22.0, 3.6, 1.4))):   # 低い遮蔽物(高さ1.2m)
-        box(f"crate{i}", (w, d, 1.2), (x, y, 0.6), (0.50, 0.28, 0.10))
-    box("walk", (6.0, 2.0, 0.3), (20.0, -8.0, 2.55), (0.22, 0.22, 0.25))     # 高台の通路(高さ2.7m)
-    for i, (x, y) in enumerate(((17.2, -9.0), (22.8, -9.0), (17.2, -7.0), (22.8, -7.0))): box(f"post{i}", (0.25, 0.25, 2.6), (x, y, 1.3), (0.2, 0.2, 0.22))
-    for i, x in enumerate((-18, 18)): box(f"pillar{i}", (0.8, 0.8, 8), (x, 10.0, 4.0), (0.22, 0.22, 0.24))
+    import fight4_plan as PLAN
+    PLAN.build_set(box)
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
-    bg = w.node_tree.nodes["Background"]; bg.inputs["Color"].default_value = (0.35, 0.40, 0.50, 1); bg.inputs["Strength"].default_value = 1.0
-    for nm, e, col, rx, rz in (("key", 3.0, (1.0, 0.95, 0.88), 66, 140), ("fill", 1.2, (0.8, 0.85, 1.0), 65, 30)):
+    bg = w.node_tree.nodes["Background"]; bg.inputs["Color"].default_value = (0.35, 0.40, 0.50, 1); bg.inputs["Strength"].default_value = 0.55
+    for nm, e, col, rx, rz in (("key", 3.2, (1.0, 0.95, 0.88), 62, 150), ("fill", 0.45, (0.8, 0.85, 1.0), 65, 30)):
         l = bpy.data.lights.new(nm, "SUN"); l.energy = e; l.color = col; l.angle = math.radians(6)
         o = bpy.data.objects.new(nm, l); o.rotation_euler = (math.radians(rx), 0, math.radians(rz)); sc.collection.objects.link(o)
 
@@ -233,7 +242,7 @@ def main():
             print("CLIP", n, "秒", round(c.dur, 2), "移動(x,y,z)", [round(v, 2) for v in tr], "足の最高m", round(max(top, topR), 2), "腰高さ(始め)", round(f0["hips"].z, 2))
         return
     sys.path.append(os.path.dirname(__file__))
-    import fight3_plan as PLAN
+    import fight4_plan as PLAN
     if mode == "trace":
         world = {}
         for nm in "ABC": world[nm] = Actor(nm, PLAN.SEGS[nm], clips, world)
@@ -244,7 +253,7 @@ def main():
             t = (n - 1) / FPS
             for nm in "ABC":
                 fr, g = world[nm].pose(t)
-                p = Vector((fr["hips"].x, fr["hips"].y, fr["hips"].z))
+                p = Vector((fr["hips"].x, fr["hips"].y, fr["hips"].z + fr["z"]))
                 if nm in prev and (p - prev[nm]).length > 0.45:
                     print("JUMP", nm, "t=%.2f" % t, "frame", n, "m=%.2f" % (p - prev[nm]).length, g["clip"], [round(v, 2) for v in prev[nm]], "->", [round(v, 2) for v in p])
                 prev[nm] = p
@@ -274,7 +283,11 @@ def main():
             rig, arm = rigs[nm]
             fr, g = world[nm].pose(t)
             W, hips, P = rig.pose(clips[g["clip"]], fr)
-            hips.z += PLAN.lift(nm, t)
+            pt = PLAN.pitch(nm, t, world, g)
+            if pt:     # 撃ち下ろし/撃ち上げ: 背骨から上を前後に傾ける
+                ang, yaw = pt
+                W, P = rig.adjust(W, P, {}, {"spine": Quaternion(Vector((math.cos(yaw), math.sin(yaw), 0)), ang)})
+            hips.z += PLAN.lift(nm, t) + fr["z"]
             rig.apply(W, hips)
             curl(arm, dict(L=(75 if nm == "A" else 55), R=(85 if nm == "A" else 80)))
         bpy.context.view_layer.update()
