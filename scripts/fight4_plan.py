@@ -25,13 +25,13 @@ SEGS = dict(
        dict(t0=9.6, clip="crouched for cover against object", yaw=180, blend=0.35),
        dict(t0=11.6, clip="fast run", loop=True, goto=(-1.2, 1.7), dur=0.55, blend=0.2),
        dict(t0=12.15, clip="fast run", loop=True, goto=(-3.4, 1.9), dur=0.45, blend=0.15),
-       dict(t0=12.6, clip="sprint to wall climb to crouch idle", yaw=0, blend=0.12)      # 壁へ直進,
+       dict(t0=12.6, clip="sprint to wall climb to crouch idle", yaw=0, blend=0.12),      # 壁へ直進
        dict(t0=14.4, clip="fast run", loop=True, goto=("near", "B", 0.7, 0.0), dur=1.0, z=H, blend=0.25),
        dict(t0=15.4, clip="punch combo", aim="B", z=H, blend=0.15),
        dict(t0=16.5, clip="fast run", loop=True, goto=("near", "B", 1.25, 0.0), dur=0.35, z=H, blend=0.15),
        dict(t0=16.9, clip="mma kick", aim="B", z=H, blend=0.12),
        dict(t0=18.4, clip="fast run", loop=True, goto=(CX[0] - 0.4, 3.75), dur=0.6, z=H, blend=0.2),
-       dict(t0=19.0, clip="flying knee punch combo", off=0.5, yaw=180, z=H, zto=0.0, zat=0.0, zdur=0.5, stop=1.3, blend=0.15)      # 跳ぶ部分から始めて、落下中に膝,
+       dict(t0=19.0, clip="flying knee punch combo", off=0.5, yaw=180, z=H, zto=0.0, zat=0.0, zdur=0.5, stop=1.3, blend=0.15),      # 跳ぶ部分から始めて、落下中に膝
        dict(t0=20.4, clip="fast run", loop=True, goto=("near", "C", 0.95, 0.0), dur=0.35, blend=0.15),
        dict(t0=20.75, clip="punch combo", aim="C", blend=0.15),
        dict(t0=22.6, clip="mma idle", blend=0.3),
