@@ -8,7 +8,7 @@ DUR = 25.5
 H = 2.4                                   # 屋上の高さ(壁登りの動きが終わる足の高さ)
 BLD = (-5.5, 3.5, 5.0, 9.5)               # 建物 x0,x1,y0,y1
 PIL = [(-1.6, -4.0), (-6.0, -1.0)]         # 柱(0.9角)
-WALL = (5.8, 6.2, -6.4, -3.4)             # Cの隠れる低い壁 x0,x1,y0,y1(高さ1.2)
+WALL = (5.8, 6.2, -6.4, -3.62)            # WALL2と重ねない(天面のちらつき)             # Cの隠れる低い壁 x0,x1,y0,y1(高さ1.2)
 WALL2 = (6.0, 8.8, -3.6, -3.2)            # 北側の壁(屋上のBからもCを隠す)
 B_POS = (1.9, 6.1)
 C_POS = (7.75, -4.6)
@@ -30,8 +30,8 @@ SEGS = dict(
        dict(t0=15.4, clip="punch combo", aim="B", z=H, blend=0.15),
        dict(t0=16.5, clip="fast run", loop=True, goto=("near", "B", 1.25, 0.0), dur=0.35, z=H, blend=0.15),
        dict(t0=16.9, clip="mma kick", aim="B", z=H, blend=0.12),
-       dict(t0=18.4, clip="fast run", loop=True, goto=(CX[0] - 0.3, 4.6), dur=0.6, z=H, blend=0.2),
-       dict(t0=19.0, clip="flying knee punch combo", yaw=180, z=H, zto=0.0, zat=0.4, zdur=0.65, stop=1.05, blend=0.15),
+       dict(t0=18.4, clip="fast run", loop=True, goto=(CX[0] - 0.3, 5.1), dur=0.6, z=H, blend=0.2),
+       dict(t0=19.0, clip="flying knee punch combo", yaw=180, z=H, zto=0.0, zat=0.5, zdur=0.65, stop=1.05, blend=0.15),
        dict(t0=20.4, clip="fast run", loop=True, goto=("near", "C", 0.95, 0.0), dur=0.35, blend=0.15),
        dict(t0=20.75, clip="punch combo", aim="C", blend=0.15),
        dict(t0=22.6, clip="mma idle", blend=0.3),
@@ -54,13 +54,13 @@ SEGS = dict(
        dict(t0=15.4, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.3),
        dict(t0=17.47, clip="shooting pistol", speed=0.05, off=1.0, aim="B", blend=0.25),
        dict(t0=18.6, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.2),
-       dict(t0=19.95, clip="standing react large from front", yaw=0, blend=0.05),
+       dict(t0=20.0, clip="standing react large from front", yaw=0, blend=0.05),
        dict(t0=20.9, clip="mma idle", aim="A", blend=0.25),
        dict(t0=21.4, clip="flying back death", yaw=0, blend=0.1)],
 )
 SHOTS_B = [0.6 + 0.6 * i for i in range(0, 8)] + [8.0, 8.6, 9.2] + [14.55]
 SHOTS_C = [5.6 + 0.5 * i for i in range(0, 5)] + [11.6, 12.1, 12.6] + [18.8, 19.15]
-RELEASE = dict(B=15.85, C=19.98)                          # 銃が手から離れる時刻
+RELEASE = dict(B=15.85, C=20.03)                          # 銃が手から離れる時刻
 SHOOT_SEGS = ("shooting pistol",)
 
 
@@ -180,7 +180,7 @@ def camera(cam, t, world, look):
     V = Vector
     if t < 1.5:      # Bの肩越し(後ろ上)から、走ってくるAを見下ろす
         d = A - B; d.z = 0; d.normalize(); r = V((d.y, -d.x, 0))
-        look(cam, B - d * 1.6 + r * 0.6 + V((0, 0, 2.0)), (A + V((0, 0, 0.6))) * 0.75 + V((B.x, 5.0, H)) * 0.25, 32)
+        look(cam, B - d * 1.6 + r * 0.6 + V((0, 0, 2.0)), (A + V((0, 0, 0.6))) * 0.6 + V((B.x, 3.5, H - 0.5)) * 0.4, 32)      # 屋上の縁を画面下に入れる
     elif t < 3.0:    # 地面すれすれから見上げ: 転がるAと、屋上のB
         look(cam, A + V((4.5, -1.2, 0.25)), A + V((0, 4.0, 1.6)), 20)
     elif t < 5.4:    # 柱の陰のA。弾が柱を削る
@@ -196,7 +196,7 @@ def camera(cam, t, world, look):
     elif t < 12.2:   # Cの肩越し: 足元のAを撃つ
         look(cam, C + V((2.2, -2.6, 1.9)), (C * 0.4 + A * 0.6) + V((0, 0, 1.0)), 30)
     elif t < 14.4:   # 壁を駆け上がる(南東から追う)
-        look(cam, V((0.0, 0.0, 0.6)), A + V((0, 0, lerp(1.0, 3.2, 12.9, 14.2))), 22)      # 建物の外(y<3.5)、Cと同じ南東側
+        look(cam, V((-1.5, 1.5, 0.6)), A + V((0, 0, lerp(1.0, 3.0, 12.9, 14.2))), 30)      # 建物の外(y<3.5)、Cと同じ南東側
     elif t < 14.9:   # 屋上: Bが振り向いて撃つ、Aが突っ込む
         m = (A + B) / 2
         look(cam, m + V((0.5, -6.0, 1.4)), m + V((0, 0, 1.0)), 24)
