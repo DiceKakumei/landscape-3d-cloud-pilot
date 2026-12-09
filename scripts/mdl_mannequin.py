@@ -532,19 +532,52 @@ def mutual_shots(objs, arm, outdir, samples, width, col):
     bpy.context.view_layer.update()
 
 
-if __name__ == "__main__":
+# ---------- アウトライン(Freestyleなし。モディファイアの裏返しの殻 = インバーテッドハル) ----------
+# 各部品の最後に Solidify を付け、少し外へ厚みを出した殻を作り、法線を裏返す。殻の材質は「裏から見た面だけ黒」。
+# 手前の殻は透け、体の外にはみ出した縁(輪郭)だけが黒く見える。ポーズ・接触の変形のあとに付くので、輪郭も追従する。
+OUTLINE_W = 0.004     # 線の太さ(m)。手と指は半分
+OUTLINE_COL = (0.02, 0.02, 0.025)
+
+
+def outline_mat():
+    m = bpy.data.materials.new("mannequin_outline"); m.use_nodes = True; m.use_backface_culling = True
+    nt = m.node_tree; nt.nodes.clear(); N = nt.nodes.new; K = nt.links.new
+    out = N("ShaderNodeOutputMaterial"); em = N("ShaderNodeEmission"); em.inputs["Color"].default_value = (*OUTLINE_COL, 1)
+    tr = N("ShaderNodeBsdfTransparent"); geo = N("ShaderNodeNewGeometry"); mix = N("ShaderNodeMixShader")
+    K(geo.outputs["Backfacing"], mix.inputs[0]); K(em.outputs[0], mix.inputs[1]); K(tr.outputs[0], mix.inputs[2])   # 表向き(=殻の裏側)だけ黒
+    K(mix.outputs[0], out.inputs["Surface"])
+    return m
+
+
+def outline_setup(objs):
+    om = outline_mat()
+    for o in objs:
+        n = len(o.data.materials)
+        for _ in range(n): o.data.materials.append(om)   # 元の材質番号+n が全部アウトラインになる
+        md = o.modifiers.new("outline", "SOLIDIFY")
+        md.thickness = OUTLINE_W * (0.5 if o.name.startswith(HARD) else 1.0); md.offset = 1.0
+        md.use_flip_normals = True; md.use_rim = False; md.material_offset = n; md.use_quality_normals = True
+
+
+def main(outline=False):
     outdir, samples, width = L.args(); os.makedirs(outdir, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     objs, arm = build()
     col = soft_setup(objs)
+    if outline: outline_setup(objs)
     reports = [L.topo_report(o) for o in objs]
     for r in reports: print("TOPO", json.dumps(r, ensure_ascii=False))
     L.save(objs + [arm], outdir, reports)
     w = min(width, 1000)
     L.render_six(objs, outdir, samples, w, aspect=1.0)
     pose_shots(objs, arm, outdir, samples, w)
-    contact_shots(objs, arm, outdir, samples, w, col)
-    mutual_shots(objs, arm, outdir, samples, w, col)
+    if not outline:
+        contact_shots(objs, arm, outdir, samples, w, col)
+        mutual_shots(objs, arm, outdir, samples, w, col)
     L.render_review(objs, outdir, samples, width, [("hero", (0.62, 0.78, 0.25)), ("side", (0.95, 0.25, 0.12))])
     bad = [r for r in reports if r["FAIL"]]
     if bad: print("TOPO FAIL", [(r["name"], r["FAIL"]) for r in bad]); sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
