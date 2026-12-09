@@ -61,9 +61,30 @@ def effect(name, typ, ch, a, b):
     rng(s, a, b)
     return s
 
+# 色: 元動画の「深紅の光・黒い影」に合わせる。元/今の平均(sRGB 0-255)を測って各チャンネルのカーブにした
+#   空 元(235,32,40) 今(210,103,93) / 床 元(175,39,44) 今(162,34,31) / 影 元(30,18,19) 今(50,7,5)
+GRADE = [  # R, G, B: (今, 元) の点
+    [(0, 0), (50, 30), (162, 175), (210, 235), (255, 255)],
+    [(0, 14), (7, 18), (34, 39), (103, 32), (255, 30)],
+    [(0, 15), (5, 19), (31, 44), (93, 40), (255, 40)],
+]
+def grade(s):
+    m = s.modifiers.new(name="深紅に補正", type="CURVES")
+    cm = m.curve_mapping
+    for ci, pts in enumerate(GRADE):
+        cv = cm.curves[ci]
+        while len(cv.points) > 2:
+            cv.points.remove(cv.points[-1])
+        cv.points[0].location = (pts[0][0] / 255, pts[0][1] / 255)
+        cv.points[1].location = (pts[-1][0] / 255, pts[-1][1] / 255)
+        for x, y in pts[1:-1]:
+            cv.points.new(x / 255, y / 255)
+    cm.update()
+
 def movie(name, ch, a, b, src_frame):
     s = S.new_movie(name=name, filepath=MOVIE, channel=ch, frame_start=a - src_frame)
     rng(s, a, b)                 # 2コマ打ちはカメラが速くてガタつくので使わない
+    grade(s)
     s.blend_type = "ALPHA_OVER"
     return s
 
