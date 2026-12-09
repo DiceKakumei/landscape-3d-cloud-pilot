@@ -225,7 +225,7 @@ def make_release():
     n0 = int(round(seg["release"] * FPS)); mats = []
     for n in (n0 - 1, n0):
         show(n); mats.append(PROPS[seg["prop"]].matrix_world.copy())
-    REL.update(p=mats[1].to_translation(), v=(mats[1].to_translation() - mats[0].to_translation()) * FPS, q=mats[1].to_quaternion(), t=seg["release"])
+    REL.update(p=mats[1].to_translation(), v=(mats[1].to_translation() - mats[0].to_translation()) * FPS * Vector((.25, .25, 1)), q=mats[1].to_quaternion(), t=seg["release"])
 
 
 def show(n):
