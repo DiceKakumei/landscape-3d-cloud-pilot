@@ -11,7 +11,7 @@ PIL = [(-1.6, -4.0), (-6.0, -1.0)]         # 柱(0.9角)
 WALL = (5.8, 6.2, -6.4, -3.62)            # WALL2と重ねない(天面のちらつき)             # Cの隠れる低い壁 x0,x1,y0,y1(高さ1.2)
 WALL2 = (6.0, 8.8, -3.6, -3.2)            # 北側の壁(屋上のBからもCを隠す)
 B_POS = (1.9, 6.1)
-C_POS = (7.75, -4.6)
+C_POS = (8.3, -4.6)                       # 立ち上がりで西へ0.8m動く。腕が壁にかからない距離
 CX = (1.6, 1.6)                           # 壁から1.9m離す(飛び膝が壁沿いに落ちない)                           # Cが建物の下で構える位置
 SEGS = dict(
     A=[dict(t0=0.0, clip="fast run", loop=True, at=(0.5, -17), yaw=0, goto=(-1.9, -10.7), dur=1.5),
@@ -30,7 +30,7 @@ SEGS = dict(
        dict(t0=15.4, clip="punch combo", aim="B", z=H, blend=0.15),
        dict(t0=16.5, clip="fast run", loop=True, goto=("near", "B", 1.25, 0.0), dur=0.35, z=H, blend=0.15),
        dict(t0=16.9, clip="mma kick", aim="B", z=H, blend=0.12),
-       dict(t0=18.4, clip="fast run", loop=True, goto=(CX[0] - 0.3, 5.1), dur=0.6, z=H, blend=0.2),
+       dict(t0=18.4, clip="fast run", loop=True, goto=(CX[0] - 0.5, 5.1), dur=0.6, z=H, blend=0.2),
        dict(t0=19.0, clip="flying knee punch combo", yaw=180, z=H, zto=0.0, zat=0.5, zdur=0.65, stop=1.05, blend=0.15),
        dict(t0=20.4, clip="fast run", loop=True, goto=("near", "C", 0.95, 0.0), dur=0.35, blend=0.15),
        dict(t0=20.75, clip="punch combo", aim="C", blend=0.15),
@@ -44,7 +44,7 @@ SEGS = dict(
        dict(t0=14.2, clip="shooting pistol", speed=0.08, off=1.0, aim="A", z=H, blend=0.3),
        dict(t0=15.8, clip="standing react large from front", yaw=90, z=H, blend=0.08),
        dict(t0=17.0, clip="mma idle", yaw=90, z=H, blend=0.2),
-       dict(t0=17.47, clip="flying back death", yaw=90, z=H, zto=0.0, zat=0.2, zdur=0.6, blend=0.1)],
+       dict(t0=17.47, clip="flying back death", yaw=90, z=H, zto=0.0, zat=0.2, zdur=0.75, blend=0.1)],
     C=[dict(t0=0.0, clip="crouched for cover against object", at=C_POS, yaw=90),
        dict(t0=4.2, clip="crouch cover to standing ready", yaw=90, blend=0.3),
        dict(t0=5.4, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.3),
@@ -54,12 +54,12 @@ SEGS = dict(
        dict(t0=15.4, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.3),
        dict(t0=17.47, clip="shooting pistol", speed=0.05, off=1.0, aim="B", blend=0.25),
        dict(t0=18.6, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.2),
-       dict(t0=20.0, clip="standing react large from front", yaw=0, blend=0.05),
+       dict(t0=20.0, clip="standing react large from front", aim="A", blend=0.05),
        dict(t0=20.9, clip="mma idle", aim="A", blend=0.25),
-       dict(t0=21.4, clip="flying back death", yaw=0, blend=0.1)],
+       dict(t0=21.4, clip="flying back death", yaw=0, stop=0.55, blend=0.1)],
 )
 SHOTS_B = [0.6 + 0.6 * i for i in range(0, 8)] + [8.0, 8.6, 9.2] + [14.55]
-SHOTS_C = [5.6 + 0.5 * i for i in range(0, 5)] + [11.6, 12.1, 12.6] + [18.8, 19.15]
+SHOTS_C = [5.6 + 0.5 * i for i in range(0, 5)] + [11.6, 12.1] + [18.8, 19.15]
 RELEASE = dict(B=15.85, C=20.03)                          # 銃が手から離れる時刻
 SHOOT_SEGS = ("shooting pistol",)
 
@@ -155,13 +155,15 @@ def effects(sc, t, world, rigs, guns, ev):
         for ts, who, i in ev:
             if who == s and 0 <= t - ts < 0.16:
                 m = _muzzle(gun)
-                tgt = a_pos + Vector((0, 0, 1.0))
+                tgt = a_pos + Vector((((i % 3) - 1) * 0.35, 0, 1.0 + (i % 2) * 0.4))
                 d = tgt - m; d.z = 0; d.normalize()
-                side = Vector((d.y, -d.x, 0)) * 0.55
+                cov = BVH.ray_cast(m, (tgt - m).normalized(), (tgt - m).length - 0.4)      # Aが物陰なら、狙った弾は遮蔽物に当たる
+                side = Vector((d.y, -d.x, 0)) * 0.8
                 if side.dot(sc.camera.location - a_pos) > 0: side = -side      # 外れ弾はカメラと反対側を通す(画面でAを横切らない)
                 miss = tgt + side + d * 1.6                      # 外れ弾はAの横から後ろへ抜ける(Aの手前を横切らない)
                 if s == "B": miss.z = a_pos.z                    # 撃ち下ろしはAの後ろの足場に当たる
-                else: miss.z = a_pos.z + 2.3                     # 地上からの外れ弾はAの頭の上を抜ける
+                else: miss.z = a_pos.z + 1.9                     # 地上からの外れ弾はAの頭の上を抜ける
+                if cov[0] is not None: miss = tgt
                 d2 = (miss - m).normalized()
                 loc, nrm, _, dist = BVH.ray_cast(m + d2 * 0.3, d2, 40.0)
                 end = loc if loc is not None else m + d2 * 30
@@ -190,13 +192,13 @@ def camera(cam, t, world, look):
     elif t < 9.6:    # 走るAを東から追う。屋上のBが撃ち下ろす
         look(cam, A + V((7.5, -1.5, 1.6)), A * 0.75 + B * 0.25 + V((0, 0, 1.2)), 26)
     elif t < 10.6:   # Bの目: 縁から見下ろしても、真下のAは見えない
-        look(cam, V((B.x, B.y + 0.3, H + 1.65)), V((B.x - 2.5, 0.5, 0.0)), 20)      # Bの頭の位置(B本体は隠す)
+        look(cam, V((B.x, B.y + 0.3, H + 1.65)), V((B.x - 2.5, -1.5, 0.0)), 20)      # Bの頭の位置(B本体は隠す)
     elif t < 11.6:   # 足元から見上げ: 壁に張り付くAの真上でBが探す
-        look(cam, V((2.4, 1.4, 0.35)), V((0.5, 5.0, 2.5)), 22)
+        look(cam, V((2.4, 1.4, 0.35)), V((0.5, 5.0, 2.1)), 22)
     elif t < 12.2:   # Cの肩越し: 足元のAを撃つ
-        look(cam, C + V((2.2, -2.6, 1.9)), (C * 0.4 + A * 0.6) + V((0, 0, 1.0)), 30)
-    elif t < 14.4:   # 壁を駆け上がる(南東から追う)
-        look(cam, V((-1.5, 1.5, 0.6)), A + V((0, 0, lerp(1.0, 3.0, 12.9, 14.2))), 30)      # 建物の外(y<3.5)、Cと同じ南東側
+        look(cam, C + V((2.7, -2.2, 1.9)), (C * 0.4 + A * 0.6) + V((0, 0, 1.0)), 30)
+    elif t < 14.0:   # 壁を駆け上がる(南東から追う)
+        look(cam, V((-3.5, -2.5, 1.2)), A + V((0, 0, lerp(1.0, 2.8, 12.9, 14.0))), 28)      # 壁の真横の引き      # 建物の外(y<3.5)、Cと同じ南東側
     elif t < 14.9:   # 屋上: Bが振り向いて撃つ、Aが突っ込む
         m = (A + B) / 2
         look(cam, m + V((0.5, -6.0, 1.4)), m + V((0, 0, 1.0)), 24)
@@ -206,9 +208,9 @@ def camera(cam, t, world, look):
         m = (A + B) / 2
         look(cam, m + V((0.5, -4.6, 1.1)), m + V((0, 0, 0.9)), 30)      # 南から: AとBを左右に並べる
     elif t < 19.0:   # Bが屋上から落ちる。下でCが見る
-        look(cam, V((8.5, -1.0, 1.4)), V((2.6, 4.6, 1.6)), 26)
+        look(cam, V((6.5, 1.0, 1.6)), V((3.5, 5.0, 1.4)), 26)
     elif t < 20.5:   # 屋上から飛び膝(東から真横、高さが分かる引き)
-        look(cam, V((6.0, 2.6, 1.5)), V((1.5, 2.6, lerp(3.0, 1.1, 19.2, 20.0))), 26)      # 真横・低め: 膝と胸の接点を見せる
+        look(cam, V((8.0, 2.8, 1.8)), V((1.3, 2.8, lerp(3.4, 1.2, 19.2, 20.1))), 24)      # 真横・低め: 膝と胸の接点を見せる
     elif t < 23.0:   # 決着(東から真横: AとCを左右に並べる)
         m = (A + C) / 2
         look(cam, m + V((4.6, 0.0, 1.3)), m + V((0, 0, 0.9)), 30)
