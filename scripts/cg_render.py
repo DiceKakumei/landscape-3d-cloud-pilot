@@ -102,7 +102,7 @@ if part == "probe":
         for i in range(int(c.dur / .25) + 1):
             W, hips, P = R.pose(c, c.at(i * .25))
             print("PROBE", name, i * .25, "/", round(c.dur, 2), "hipz", round(P["hips"].z, 2), "xy", [round(hips.x, 2), round(hips.y, 2)],
-                  *(f"{s_}={(P['middle1.' + s_] - P['head']).length:.2f}" for s_ in "LR"), flush=True)
+                  *(f"{s_}={(P['middle1.' + s_] - P['head']).length:.2f}" for s_ in "LR"), "relR", [round(v,2) for v in (P['middle1.R']-P['head'])], "relL", [round(v,2) for v in (P['middle1.L']-P['head'])], flush=True)
     # 足音の時刻: 歩きの区間で、足首が下がりきった瞬間
     for side in "LR":
         z = [f["P"]["foot." + side].z for f in FR]
