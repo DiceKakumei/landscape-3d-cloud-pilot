@@ -38,28 +38,40 @@ class Actor:
         self.anchor = []   # 各segの(anchor, yaw)
         self.rest = None
 
-    def resolve(self):
-        for i, g in enumerate(self.segs):
-            c = self.clips[g["clip"]]
-            h0 = c.at(0)["hips"]
-            g["h0"] = Vector((h0.x, h0.y, 0))
-            at = g.get("at")
-            if at is None:
-                a, y = self.root(g["t0"] , upto=i)      # 前のsegの終端から続ける
-            elif at[0] == "rel":
-                _, who, tr, dx, dy = at
-                o, yo = self.world[who].root(tr)
-                Rz = Quaternion((0, 0, 1), yo)
-                a = o + Rz @ Vector((dx, dy, 0)); y = g.get("yaw", yo + math.pi)
+    def resolve_seg(self, i):
+        g = self.segs[i]
+        c = self.clips[g["clip"]]
+        h0 = c.at(0)["hips"]
+        g["h0"] = Vector((h0.x, h0.y, 0))
+        at = g.get("at")
+        if at is None:
+            a, y = self.root(g["t0"], upto=i)      # 前のsegの終端から続ける
+        elif at[0] == "rel":
+            _, who, tr, dx, dy = at
+            o, yo = self.world[who].root(tr)
+            a = o + Quaternion((0, 0, 1), yo) @ Vector((dx, dy, 0)); y = yo + math.pi
+        else:
+            a = Vector((at[0], at[1], 0)); y = 0.0
+        if g.get("yaw") is not None: y = math.radians(g["yaw"])
+        gt = g.get("goto")
+        if gt is not None:      # 目標へ向かう。durで割った速さに、動きの速さを合わせる
+            if gt[0] == "near":
+                _, who, dist = gt
+                o, _ = self.world[who].root(g["t0"] + g["dur"])
+                d = (o - a); d.z = 0
+                p = o - d.normalized() * dist
             else:
-                a = Vector((at[0], at[1], 0)); y = math.radians(g.get("yaw", 0))
-            if g.get("yaw") is not None and at is None: y = math.radians(g["yaw"])
-            g["a"], g["y"] = a, y
+                p = Vector((gt[0], gt[1], 0))
+            d = p - a
+            y = math.atan2(-d.x, d.y)
+            vel = c.at(c.dur)["hips"] - c.at(0)["hips"]; vel.z = 0   # ループ動作の1周ぶんの移動
+            g["speed"] = d.length / (vel.length / c.dur * g["dur"])
+        g["a"], g["y"] = a, y
 
     def seg_at(self, t, upto=None):
         k = 0
         for i, g in enumerate(self.segs if upto is None else self.segs[:upto]):
-            if g["t0"] <= t: k = i
+            if g["t0"] <= t and "a" in g: k = i
         return k
 
     def local(self, g, t):
@@ -212,8 +224,8 @@ def main():
         if nm != "A": guns[nm] = make_gun(nm)
     for nm in "ABC":
         world[nm] = Actor(nm, PLAN.SEGS[nm], clips, world)
-    for nm in "ABC":
-        world[nm].resolve()
+    order = sorted(((g["t0"], nm, i) for nm in "ABC" for i, g in enumerate(world[nm].segs)))
+    for _, nm, i in order: world[nm].resolve_seg(i)
     FR = PLAN.DUR * FPS
     todo = [int(x) for x in frames.split(",")] if frames else range(int(FR * part / 16) + 1, int(FR * (part + 1) / 16) + 1)
     PLAN.setup(sc, world)
