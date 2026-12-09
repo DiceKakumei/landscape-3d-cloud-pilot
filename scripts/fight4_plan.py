@@ -12,7 +12,7 @@ WALL = (5.8, 6.2, -6.4, -3.4)             # Cの隠れる低い壁 x0,x1,y0,y1(�
 WALL2 = (6.0, 8.8, -3.6, -3.2)            # 北側の壁(屋上のBからもCを隠す)
 B_POS = (1.9, 6.1)
 C_POS = (7.4, -4.6)
-CX = (1.6, 3.4)                           # Cが建物の下で構える位置
+CX = (1.6, 3.0)                           # Cが建物の下で構える位置
 SEGS = dict(
     A=[dict(t0=0.0, clip="fast run", loop=True, at=(0.5, -17), yaw=0, goto=(-1.9, -10.7), dur=1.5),
        dict(t0=1.5, clip="quick roll to run", yaw=0, blend=0.1),
@@ -29,8 +29,8 @@ SEGS = dict(
        dict(t0=14.4, clip="fast run", loop=True, goto=("near", "B", 0.95, 0.0), dur=1.0, z=H, blend=0.25),
        dict(t0=15.4, clip="punch combo", aim="B", z=H, blend=0.15),
        dict(t0=17.3, clip="mma kick", aim="B", z=H, blend=0.15),
-       dict(t0=18.5, clip="fast run", loop=True, goto=(CX[0] + 0.35, 6.4), dur=0.5, z=H, blend=0.2),
-       dict(t0=19.0, clip="flying knee punch combo", yaw=180, z=H, zto=0.0, zat=0.4, zdur=0.8, blend=0.15),
+       dict(t0=18.5, clip="fast run", loop=True, goto=(CX[0] - 0.15, 6.4), dur=0.5, z=H, blend=0.2),
+       dict(t0=19.0, clip="flying knee punch combo", yaw=180, z=H, zto=0.0, zat=0.4, zdur=0.65, blend=0.15),
        dict(t0=20.4, clip="fast run", loop=True, goto=("near", "C", 0.95, 0.0), dur=0.35, blend=0.15),
        dict(t0=20.75, clip="punch combo", aim="C", blend=0.15),
        dict(t0=22.7, clip="mma idle", blend=0.3),
@@ -43,7 +43,7 @@ SEGS = dict(
        dict(t0=14.2, clip="shooting pistol", speed=0.08, off=1.0, aim="A", z=H, blend=0.3),
        dict(t0=15.65, clip="standing react large from front", aim="A", z=H, blend=0.1),
        dict(t0=17.0, clip="mma idle", aim="A", z=H, blend=0.3),
-       dict(t0=17.75, clip="flying back death", yaw=90, z=H, zto=0.0, zat=0.3, zdur=0.6, blend=0.1)],
+       dict(t0=17.75, clip="flying back death", yaw=90, z=H, zto=0.0, zat=0.2, zdur=0.6, blend=0.1)],
     C=[dict(t0=0.0, clip="crouched for cover against object", at=C_POS, yaw=90),
        dict(t0=4.2, clip="crouch cover to standing ready", yaw=90, blend=0.3),
        dict(t0=5.4, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.3),
