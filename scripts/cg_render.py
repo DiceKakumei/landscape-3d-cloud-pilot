@@ -205,11 +205,11 @@ def hold(ob, kind, side):
         # 片手で下げて持つスマホ(調査: リサーチ/2026-12-09_スマホの持ち方.md): 長辺が前腕に沿い、背面が手のひら・指に当たり、画面は手のひらと反対向き
         zz = along; yy = (-palm - zz * (-palm).dot(zz)).normalized(); xx = yy.cross(zz)
         hl = (h("middle1") - h("hand")).length
-        at = h("middle1") - along * max(0.0, min(.05, hl - .0735 - .01)) + palm * .010   # 下端が袖口に入らない位置
+        at = h("middle1") - along * max(0.0, min(.05, hl - .0735 - .01)) + palm * .022   # 下端が袖口に入らない位置
         ob.matrix_world = Matrix.Translation(at) @ Matrix((xx, yy, zz)).transposed().to_4x4()
         return
     z = (across - palm * across.dot(palm)).normalized(); x = palm
-    at = h("middle1") - along * .025 + palm * .031   # 缶を手のひら寄りに
+    at = h("middle1") - along * .025 + palm * .027   # 缶を手のひら寄りに
     y = z.cross(x).normalized(); x = y.cross(z)
     at = at + z * GRIP_SHIFT   # 缶の下のほうを握る(飲み口が口に届くように)
     ob.matrix_world = Matrix.Translation(at) @ Matrix((x, y, z)).transposed().to_4x4()

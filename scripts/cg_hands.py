@@ -7,7 +7,7 @@ from mathutils import Vector, Quaternion, Matrix
 
 UP, FWD = Vector((0, 0, 1)), Vector((0, -1, 0))
 FINGER = ("index", "middle", "ring", "pinky")
-CURL = dict(lap=(14, 20, 14), tab=(25, 30, 20), can_lap=(32, 44, 30), can_mouth=(32, 44, 30), can=(40, 52, 38), phone1=(28, 40, 30), phone=(22, 30, 22))
+CURL = dict(lap=(14, 20, 14), tab=(25, 30, 20), can_lap=(32, 44, 30), can_mouth=(32, 44, 30), can=(52, 64, 46), phone1=(34, 46, 34), phone=(22, 30, 22))
 
 
 def keys(ks, t):
