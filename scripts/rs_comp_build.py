@@ -154,7 +154,6 @@ for fc in fcs:
 for f in bpy.data.fonts:
     if f.filepath and not f.packed_file:
         f.pack()
-bpy.context.window.scene = sc if bpy.context.window else None
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("out/rs_comp.blend"))
 
 for f in (65, 66, 72, 80, 86, 90, 120):
