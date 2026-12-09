@@ -4,7 +4,7 @@ import bpy, math
 from mathutils import Vector, Matrix, Quaternion
 from mathutils.bvhtree import BVHTree
 
-DUR = 24.0
+DUR = 23.0
 H = 2.4                                   # 屋上の高さ(壁登りの動きが終わる足の高さ)
 BLD = (-5.5, 3.5, 5.0, 9.5)               # 建物 x0,x1,y0,y1
 PIL = [(-1.6, -4.0), (-6.0, -1.0)]         # 柱(0.9角)
@@ -31,12 +31,12 @@ SEGS = dict(
        dict(t0=16.5, clip="fast run", loop=True, goto=("near", "B", 1.25, 0.0), dur=0.35, z=H, blend=0.15),
        dict(t0=16.9, clip="mma kick", aim="B", z=H, blend=0.12),
        dict(t0=18.4, clip="fast run", loop=True, goto=(CX[0] - 0.4, 3.75), dur=0.6, z=H, blend=0.2),
-       dict(t0=19.0, clip="flying knee punch combo", off=0.5, yaw=180, z=H, zto=0.0, zat=0.0, zdur=0.5, stop=1.3, blend=0.15),      # 跳ぶ部分から始めて、落下中に膝
+       dict(t0=19.0, clip="flying knee punch combo", off=0.5, yaw=180, z=H, zto=0.0, zat=0.0, zdur=0.5, stop=1.2, blend=0.15),      # 跳ぶ部分から始めて、落下中に膝
        dict(t0=20.6, clip="mma idle", yaw=180, blend=0.4),
        dict(t0=21.4, clip="nervously looking around left to right -  loop", yaw=200, blend=0.4)],
     B=[dict(t0=0.0, clip="shooting pistol", speed=0.08, off=1.0, at=B_POS, aim="A", z=H),
        dict(t0=9.4, clip="pistol walk", loop=True, goto=(0.4, 5.6), dur=1.2, z=H, blend=0.3),
-       dict(t0=10.6, clip="nervously looking around left to right -  loop", yaw=180, z=H, blend=0.3),
+       dict(t0=10.6, clip="nervously looking around left to right -  loop", yaw=100, z=H, blend=0.3),      # 遠くを探す(真下は見ない)
        dict(t0=12.0, clip="pistol walk", loop=True, goto=(2.0, 6.0), dur=1.3, z=H, blend=0.3),
        dict(t0=13.3, clip="nervously looking around left to right -  loop", yaw=-110, z=H, blend=0.3),
        dict(t0=14.2, clip="shooting pistol", speed=0.08, off=1.0, aim="A", z=H, blend=0.3),
@@ -52,11 +52,11 @@ SEGS = dict(
        dict(t0=15.4, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.3),
        dict(t0=17.47, clip="shooting pistol", speed=0.05, off=1.0, aim="B", blend=0.25),
        dict(t0=18.6, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.2),
-       dict(t0=19.97, clip="flying back death", yaw=0, stop=0.45, blend=0.04)],      # 飛び膝がとどめ
+       dict(t0=19.85, clip="flying back death", yaw=0, stop=0.45, blend=0.03)],      # 飛び膝がとどめ
 )
-SHOTS_B = [0.6 + 0.6 * i for i in range(0, 8)] + [8.0, 8.6, 9.2] + [14.55]
+SHOTS_B = [0.6 + 0.6 * i for i in range(0, 8)] + [8.0, 8.6, 9.2] 
 SHOTS_C = [5.6 + 0.5 * i for i in range(0, 5)] + [11.6, 12.1] + [18.8, 19.15]
-RELEASE = dict(B=15.85, C=20.0)                          # 銃が手から離れる時刻
+RELEASE = dict(B=15.85, C=19.88)                          # 銃が手から離れる時刻
 SHOOT_SEGS = ("shooting pistol",)
 
 
@@ -88,7 +88,7 @@ def build_set(box):
 
 def lift(nm, t):
     """吹っ飛びの山を抑える(B=屋上から落ちる前に浮きすぎない、C=地面)"""
-    for who, t0, amp, d in (("B", 17.47, -0.45, 0.9), ("C", 19.97, -0.25, 1.2)):
+    for who, t0, amp, d in (("B", 17.47, -0.45, 0.9), ("C", 19.85, -0.25, 1.2)):
         if nm == who and t0 <= t <= t0 + d:
             return amp * math.sin(math.pi * (t - t0) / d)
     return 0.0
@@ -144,7 +144,7 @@ def effects(sc, t, world, rigs, guns, ev):
             back = Quaternion((0, 0, 1), yo) @ Vector((0, -1.0, 0))
             p = o + Vector((0, 0, 1.2)) + back * 0.8 * min(dt, 0.5) + Vector((0, 0, 0.8 * dt - 4.9 * dt * dt))
             p.z = max(p.z, _roof_or_floor(p))
-            gun.matrix_world = Matrix.Translation(p) @ Matrix.Rotation(min(dt, 0.5) / 0.5 * 3 * math.pi, 4, "X")
+            gun.matrix_world = Matrix.Translation(p) @ Matrix.Rotation(min(dt, 0.5) / 0.5 * 2.5 * math.pi, 4, "X")
         fl, tr, hit = FX["flash" + s], FX["tr" + s], FX["hit" + s]
         fl.hide_render = tr.hide_render = hit.hide_render = True
         if t >= RELEASE[s]: continue
@@ -190,7 +190,7 @@ def camera(cam, t, world, look):
     elif False:      # (削除) Bの目
         look(cam, V((B.x, B.y + 0.3, H + 1.65)), V((B.x - 2.5, -1.5, 0.0)), 20)      # Bの頭の位置(B本体は隠す)
     elif t < 11.6:   # 足元から見上げ: 壁に張り付くAの真上でBが探す
-        look(cam, V((2.4, 1.4, 0.35)), V((0.5, 5.0, 2.1)), 22)
+        look(cam, V((2.6, 1.0, 0.3)), V((0.5, 5.0, 1.7)), 18)
     elif t < 12.2:   # Cの肩越し: 足元のAを撃つ
         look(cam, C + V((2.7, -2.2, 1.9)), (C * 0.4 + A * 0.6) + V((0, 0, 1.0)), 30)
     elif t < 14.2:   # 壁を駆け上がる(南東から追う)
@@ -211,4 +211,4 @@ def camera(cam, t, world, look):
         m = (A + C) / 2
         look(cam, m + V((4.6, 0.0, 1.3)), m + V((0, 0, 0.9)), 30)
     else:            # 引き上げ: 屋上と倒れた2人
-        look(cam, V((lerp(7.5, 9.0, 21.3, 24.0), lerp(-3.5, -5.0, 21.3, 24.0), lerp(2.5, 6.0, 21.3, 24.0))), V((1.5, 3.5, 1.0)), 26)
+        look(cam, V((lerp(7.5, 9.0, 21.3, 23.0), lerp(-3.5, -5.0, 21.3, 23.0), lerp(2.5, 6.0, 21.3, 23.0))), V((1.5, 3.5, 1.0)), 26)
