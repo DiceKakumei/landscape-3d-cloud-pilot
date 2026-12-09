@@ -32,6 +32,10 @@ O = N - 32 - C3              # C3の直前のコマ(=64)。C4は最後の32コ�
 sc = bpy.context.scene
 sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 1920, 1080, 100
 sc.render.fps = 24
+sc.view_settings.view_transform = "Standard"   # 既定のAgXだと深紅がオレンジに転ぶ
+sc.view_settings.look = "None"
+sc.view_settings.exposure = 0.0
+sc.view_settings.gamma = 1.0
 sc.frame_start, sc.frame_end = O + 1, N   # 演出のない頭(1〜64)は使わない
 bpy.context.preferences.edit.keyframe_new_interpolation_type = "CONSTANT"
 sed = sc.sequence_editor_create()
