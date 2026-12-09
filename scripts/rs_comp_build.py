@@ -157,7 +157,24 @@ for f in bpy.data.fonts:
         f.pack()
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath("out/rs_comp.blend"))
 
-for f in (65, 66, 72, 80, 86, 90, 120):
+import json
+bm0 = ng.nodes.new("CompositorNodeBoxMask")
+dbg = {"boxmask_default": [list(bm0.inputs["Position"].default_value), list(bm0.inputs["Size"].default_value)]}
+ng.nodes.remove(bm0)
+ad = ng.animation_data
+dbg["has_anim"] = bool(ad and ad.action)
+fcs2 = []
+if ad and ad.action:
+    act2 = ad.action
+    fcs2 = getattr(act2, "fcurves", None) or [fc for l in act2.layers for st in l.strips for cb in st.channelbags for fc in cb.fcurves]
+dbg["paths"] = sorted({fc.data_path for fc in fcs2})
+for f in (66, 72, 80, 90):
+    sc.frame_set(f)
+    dbg[f] = {n.name: [(i.identifier, list(i.default_value) if hasattr(i.default_value, "__len__") else i.default_value)
+                       for i in n.inputs if not i.is_linked and i.identifier in ("Factor_Float", "Value", "Position", "Size", "X", "B_Color")]
+              for n in ng.nodes if n.parent == frame}
+json.dump(dbg, open("out/dbg.json", "w", encoding="utf-8"), ensure_ascii=False, indent=1, default=str)
+for f in (66, 72, 80, 90):
     sc.frame_set(f); sc.render.filepath = os.path.abspath(f"out/t_{f:03d}.png")
     bpy.ops.render.render(write_still=True, scene=sc.name)
 print("DONE")
