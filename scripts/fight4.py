@@ -64,8 +64,8 @@ class Actor:
             else:
                 p = Vector((gt[0], gt[1], 0))
             d = p - a; d.z = 0
-            y = math.atan2(-d.x, d.y)
             vel = c.at(c.dur)["hips"] - c.at(0)["hips"]; vel.z = 0   # ループ動作の1周ぶんの移動
+            y = math.atan2(-d.x, d.y) - math.atan2(-vel.x, vel.y)      # 横歩きの動きでも、進む向きを目標へ合わせる
             g["speed"] = d.length / (vel.length / c.dur * g["dur"])
         a = Vector((a.x, a.y, 0))     # 高さはsegzで別に足す
         g["a"], g["y"] = a, y
@@ -143,7 +143,7 @@ def build_actor(name, objs_cache):
     # 色: 体の材質をコピーして色を変える
     for o in objs:
         for i, m in enumerate(o.data.materials):
-            if m and "joint" not in m.name:
+            if m:
                 m2 = m.copy(); m2.name = f"{name}_skin"
                 nt = m2.node_tree
                 bs = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
@@ -228,7 +228,7 @@ def stage():
     PLAN.build_set(box)
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
     bg = w.node_tree.nodes["Background"]; bg.inputs["Color"].default_value = (0.35, 0.40, 0.50, 1); bg.inputs["Strength"].default_value = 0.4
-    for nm, e, col, rx, rz in (("key", 3.2, (1.0, 0.95, 0.88), 62, 150), ("fill", 0.3, (0.8, 0.85, 1.0), 65, 30)):
+    for nm, e, col, rx, rz in (("key", 3.2, (1.0, 0.95, 0.88), 48, 150), ("fill", 0.3, (0.8, 0.85, 1.0), 65, 30)):
         l = bpy.data.lights.new(nm, "SUN"); l.energy = e; l.color = col; l.angle = math.radians(6)
         o = bpy.data.objects.new(nm, l); o.rotation_euler = (math.radians(rx), 0, math.radians(rz)); sc.collection.objects.link(o)
 
