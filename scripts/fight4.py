@@ -207,8 +207,8 @@ def stage():
     import fight4_plan as PLAN
     PLAN.build_set(box)
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
-    bg = w.node_tree.nodes["Background"]; bg.inputs["Color"].default_value = (0.35, 0.40, 0.50, 1); bg.inputs["Strength"].default_value = 0.55
-    for nm, e, col, rx, rz in (("key", 3.2, (1.0, 0.95, 0.88), 62, 150), ("fill", 0.45, (0.8, 0.85, 1.0), 65, 30)):
+    bg = w.node_tree.nodes["Background"]; bg.inputs["Color"].default_value = (0.35, 0.40, 0.50, 1); bg.inputs["Strength"].default_value = 0.4
+    for nm, e, col, rx, rz in (("key", 3.2, (1.0, 0.95, 0.88), 62, 150), ("fill", 0.3, (0.8, 0.85, 1.0), 65, 30)):
         l = bpy.data.lights.new(nm, "SUN"); l.energy = e; l.color = col; l.angle = math.radians(6)
         o = bpy.data.objects.new(nm, l); o.rotation_euler = (math.radians(rx), 0, math.radians(rz)); sc.collection.objects.link(o)
 
