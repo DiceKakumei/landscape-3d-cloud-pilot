@@ -127,8 +127,14 @@ def build_actor(name, objs_cache):
         for i, m in enumerate(o.data.materials):
             if m and m.name.startswith("mannequin_white"):
                 m2 = m.copy(); m2.name = f"{name}_skin"
-                for n in m2.node_tree.nodes:
-                    if n.type == "BSDF_PRINCIPLED": n.inputs["Base Color"].default_value = (*COLORS[name], 1)
+                nt = m2.node_tree
+                bs = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+                mx = nt.nodes.new("ShaderNodeMix"); mx.data_type = "RGBA"; mx.blend_type = "MULTIPLY"; mx.inputs[0].default_value = 1.0
+                mx.inputs[7].default_value = (*COLORS[name], 1)
+                src = bs.inputs["Base Color"]
+                if src.links: nt.links.new(src.links[0].from_socket, mx.inputs[6])
+                else: mx.inputs[6].default_value = src.default_value
+                nt.links.new(mx.outputs[2], src)
                 o.data.materials[i] = m2
     return objs, arm
 
@@ -176,11 +182,11 @@ def stage():
         me.materials.append(m)
         o = bpy.data.objects.new(name, me); o.location = loc; sc.collection.objects.link(o); return o
     box("floor", (60, 60, 0.2), (0, 0, -0.1), (0.30, 0.31, 0.33))
-    for i, (x, y, w, d) in enumerate(((-4.5, 1.5, 3.0, 1.4), (4.5, 3.0, 3.0, 1.4), (0.0, 7.0, 3.6, 1.4))):   # 低い遮蔽物(高さ1.2m)
+    for i, (x, y, w, d) in enumerate(((-7.5, 2.0, 3.0, 1.4), (7.5, 6.0, 3.0, 1.4), (0.0, 14.0, 3.6, 1.4))):   # 低い遮蔽物(高さ1.2m)
         box(f"crate{i}", (w, d, 1.2), (x, y, 0.6), (0.50, 0.28, 0.10))
-    box("walk", (6.0, 2.0, 0.3), (6.0, 7.5, 2.55), (0.22, 0.22, 0.25))     # 高台の通路(高さ2.7m)
-    for i, (x, y) in enumerate(((3.2, 6.5), (8.8, 6.5), (3.2, 8.5), (8.8, 8.5))): box(f"post{i}", (0.25, 0.25, 2.6), (x, y, 1.3), (0.2, 0.2, 0.22))
-    for i, x in enumerate((-9, 9)): box(f"pillar{i}", (0.8, 0.8, 8), (x, 4.0, 4.0), (0.22, 0.22, 0.24))
+    box("walk", (6.0, 2.0, 0.3), (12.0, -2.0, 2.55), (0.22, 0.22, 0.25))     # 高台の通路(高さ2.7m)
+    for i, (x, y) in enumerate(((9.2, -3.0), (14.8, -3.0), (9.2, -1.0), (14.8, -1.0))): box(f"post{i}", (0.25, 0.25, 2.6), (x, y, 1.3), (0.2, 0.2, 0.22))
+    for i, x in enumerate((-12, 12)): box(f"pillar{i}", (0.8, 0.8, 8), (x, 10.0, 4.0), (0.22, 0.22, 0.24))
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
     bg = w.node_tree.nodes["Background"]; bg.inputs["Color"].default_value = (0.35, 0.40, 0.50, 1); bg.inputs["Strength"].default_value = 1.0
     for nm, e, col, rx, rz in (("key", 3.0, (1.0, 0.95, 0.88), 50, 140), ("fill", 1.2, (0.8, 0.85, 1.0), 65, 30)):

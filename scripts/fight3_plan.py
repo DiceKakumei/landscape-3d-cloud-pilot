@@ -86,7 +86,7 @@ def effects(sc, t, world, rigs, guns, ev):
                 aim = a_pos + Vector((0.0, 0.0, 1.0))
                 d = (aim - m)
                 side = d.cross(Vector((0, 0, 1))).normalized() * 0.2
-                end = m + (d + side).normalized() * 12
+                end = m + (d + side).normalized() * 7
                 fl.hide_render = False; fl.location = m; fl.scale = (0.25,) * 3
                 mid = (m + end) / 2; ln = (end - m).length
                 tr.hide_render = False; tr.location = mid
@@ -100,13 +100,13 @@ def camera(cam, t, world, look):
         u = (t - t0) / (t1 - t0); a = math.radians(a0 + (a1 - a0) * u)
         look(cam, c + Vector((math.cos(a) * r, math.sin(a) * r, h)), c + Vector((0, 0, z)), lens)
     if t < 1.5:
-        u = t / 1.5; look(cam, Vector((0, -6 + 4 * u, 13 - 7 * u)), A + Vector((0, 1.0, 0.8)), 30)
+        u = t / 1.5; look(cam, Vector((0.3, -7 + 4 * u, 12 - 7 * u)), A + Vector((0, 1.0, 0.8)), 45)
     elif t < 3.0:
         look(cam, A + Vector((3.0, -2.5, 1.5)), A + Vector((0, 1.0, 1.0)), 35)
     elif t < 4.5:
         look(cam, Vector((-1.5, -4.5, 0.4)) + A * 0.3, A + Vector((0, 1.5, 0.9)), 28)
     elif t < 8.0:
-        orbit((A + B) / 2, 4.0, 1.6, 200, 290, 4.5, 8.0, 34)
+        orbit((A + B) / 2, 4.5, 2.0, 200, 290, 4.5, 8.0, 32)
     elif t < 11.6:
         d = (C - A).normalized()
         look(cam, A - d * 2.5 + Vector((0.6, 0, 1.5)), A + d * 3 + Vector((0, 0, 1.0)), 30)
