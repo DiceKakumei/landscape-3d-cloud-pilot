@@ -24,14 +24,14 @@ SEGS = dict(
        dict(t0=8.2, clip="fast run", loop=True, goto=(0.4, 4.3), dur=1.4, blend=0.15),
        dict(t0=9.6, clip="crouched for cover against object", yaw=180, blend=0.35),
        dict(t0=11.6, clip="fast run", loop=True, goto=(-1.2, 1.7), dur=0.55, blend=0.2),
-       dict(t0=12.15, clip="fast run", loop=True, goto=(-3.0, 2.92), dur=0.45, blend=0.15),
-       dict(t0=12.6, clip="sprint to wall climb to crouch idle", yaw=30, blend=0.12),
+       dict(t0=12.15, clip="fast run", loop=True, goto=(-3.4, 1.9), dur=0.45, blend=0.15),
+       dict(t0=12.6, clip="sprint to wall climb to crouch idle", yaw=0, blend=0.12)      # 壁へ直進,
        dict(t0=14.4, clip="fast run", loop=True, goto=("near", "B", 0.7, 0.0), dur=1.0, z=H, blend=0.25),
        dict(t0=15.4, clip="punch combo", aim="B", z=H, blend=0.15),
        dict(t0=16.5, clip="fast run", loop=True, goto=("near", "B", 1.25, 0.0), dur=0.35, z=H, blend=0.15),
        dict(t0=16.9, clip="mma kick", aim="B", z=H, blend=0.12),
        dict(t0=18.4, clip="fast run", loop=True, goto=(CX[0] - 0.4, 3.75), dur=0.6, z=H, blend=0.2),
-       dict(t0=19.0, clip="flying knee punch combo", yaw=180, z=H, zto=0.0, zat=0.0, zdur=0.5, stop=0.75, blend=0.15),
+       dict(t0=19.0, clip="flying knee punch combo", off=0.5, yaw=180, z=H, zto=0.0, zat=0.0, zdur=0.5, stop=1.3, blend=0.15)      # 跳ぶ部分から始めて、落下中に膝,
        dict(t0=20.4, clip="fast run", loop=True, goto=("near", "C", 0.95, 0.0), dur=0.35, blend=0.15),
        dict(t0=20.75, clip="punch combo", aim="C", blend=0.15),
        dict(t0=22.6, clip="mma idle", blend=0.3),
@@ -54,13 +54,13 @@ SEGS = dict(
        dict(t0=15.4, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.3),
        dict(t0=17.47, clip="shooting pistol", speed=0.05, off=1.0, aim="B", blend=0.25),
        dict(t0=18.6, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.2),
-       dict(t0=19.6, clip="standing react large from front", yaw=0, blend=0.05),
+       dict(t0=19.75, clip="standing react large from front", yaw=0, blend=0.05),
        dict(t0=20.9, clip="mma idle", aim="A", blend=0.25),
        dict(t0=21.4, clip="flying back death", yaw=0, stop=0.3, blend=0.1)],
 )
 SHOTS_B = [0.6 + 0.6 * i for i in range(0, 8)] + [8.0, 8.6, 9.2] + [14.55]
 SHOTS_C = [5.6 + 0.5 * i for i in range(0, 5)] + [11.6, 12.1] + [18.8, 19.15]
-RELEASE = dict(B=15.85, C=19.63)                          # 銃が手から離れる時刻
+RELEASE = dict(B=15.85, C=19.78)                          # 銃が手から離れる時刻
 SHOOT_SEGS = ("shooting pistol",)
 
 
@@ -198,7 +198,7 @@ def camera(cam, t, world, look):
     elif t < 12.2:   # Cの肩越し: 足元のAを撃つ
         look(cam, C + V((2.7, -2.2, 1.9)), (C * 0.4 + A * 0.6) + V((0, 0, 1.0)), 30)
     elif t < 14.0:   # 壁を駆け上がる(南東から追う)
-        look(cam, V((-3.5, -2.5, 1.2)), A + V((0, 0, lerp(1.0, 2.8, 12.9, 14.0))), 28)      # 壁の真横の引き      # 建物の外(y<3.5)、Cと同じ南東側
+        look(cam, V((-8.2, 0.8, 1.6)), V((-3.4, 3.2, lerp(1.0, 2.6, 12.9, 14.0))), 30)      # 壁の真横(西)から: 壁面が縦の線になる      # 建物の外(y<3.5)、Cと同じ南東側
     elif t < 14.9:   # 屋上: Bが振り向いて撃つ、Aが突っ込む
         m = (A + B) / 2
         look(cam, m + V((0.5, -6.0, 1.4)), m + V((0, 0, 1.0)), 24)
@@ -208,7 +208,7 @@ def camera(cam, t, world, look):
         m = (A + B) / 2
         look(cam, m + V((0.5, -4.6, 1.1)), m + V((0, 0, 0.9)), 30)      # 南から: AとBを左右に並べる
     elif t < 19.0:   # Bが屋上から落ちる。下でCが見る
-        look(cam, V((6.5, 1.0, 1.6)), V((3.5, 5.0, 1.4)), 26)
+        look(cam, V((7.5, -1.5, 1.8)), V((2.9, 3.6, 1.8)), 22)      # 落ちるBと下のCを同じ画に
     elif t < 20.5:   # 屋上から飛び膝(東から真横、高さが分かる引き)
         look(cam, V((7.5, 2.0, 1.6)), V((1.3, 2.0, lerp(3.2, 1.1, 19.0, 19.5))), 24)      # 真横・低め: 膝と胸の接点を見せる
     elif t < 23.0:   # 決着(東から真横: AとCを左右に並べる)
