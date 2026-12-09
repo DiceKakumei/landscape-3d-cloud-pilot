@@ -77,7 +77,7 @@ class Actor:
 
     def local(self, g, t):
         c = self.clips[g["clip"]]
-        lt = max(0.0, (t - g["t0"]) * g.get("speed", 1.0))
+        lt = max(0.0, (t - g["t0"]) * g.get("speed", 1.0)) + g.get("off", 0.0)
         f = c.at(lt, loop=g.get("loop", False))
         return f, c
 
