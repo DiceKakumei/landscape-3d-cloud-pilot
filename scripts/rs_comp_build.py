@@ -111,7 +111,7 @@ for i, (xs, mul) in enumerate(((T1, TILE1_MUL), (T2, TILE2_MUL))):
     inp(mu, "Factor_Float").default_value = 1
     tr = node("CompositorNodeTranslate", f"タイル{i+1}_絵の位置", 1050, y)
     bm = node("CompositorNodeBoxMask", f"タイル{i+1}_形と位置", 1050, y - 150)
-    bm.inputs["Size"].default_value[0] = TILE / 1920; bm.inputs["Size"].default_value[1] = TILE / 1080
+    bm.inputs["Size"].default_value[0] = TILE / 1920 / 2; bm.inputs["Size"].default_value[1] = TILE / 1080 / 2   # 5.0のSizeは中心から端まで
     mx = node("ShaderNodeMix", f"タイル{i+1}_重ね", 1300, y); mx.data_type = "RGBA"
     if prev is None:
         inp(mx, "A_Color").default_value = (0, 0, 0, 1)
