@@ -125,8 +125,8 @@ def camera(cam, t, world, look):
         look(cam, A + Vector((-1.2, -3.2, 1.5)), Vector((0, 3.5, 1.0)), 30)
     elif t < 9.0:
         S = B if t < 7.5 else C
-        m = (A + S) / 2; d = (S - A).normalized(); n = Vector((d.y, -d.x, 0))
-        look(cam, m + n * 7.0 + Vector((0, 0, 1.8)), m + Vector((0, 0, 1.0)), 28)
+        d = (S - A).normalized(); n = Vector((d.y, -d.x, 0))
+        look(cam, A - d * 2.4 + n * 1.0 + Vector((0, 0, 1.5)), S + Vector((0, 0, 1.1)), 30)
     elif t < 10.5:
         look(cam, Vector((-3.5, -5.5, 0.5)) + A * 0.3, A + Vector((0, 1.5, 0.9)), 28)
     elif t < 14.0:
