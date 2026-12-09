@@ -36,6 +36,7 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
           mkdir -p wd/fonts
           gh release download "${{ inputs.tag }}" -p "*.mp4" -D wd -R "$GITHUB_REPOSITORY"
+          mv wd/*.mp4 "wd/赤い晩餐_燭台廃止_元動画速度.mp4"  # Releaseは日本語名を _._.mp4 に変える
           for f in Light Black; do curl -L -f -o wd/fonts/NotoSerifJP-$f.otf https://github.com/notofonts/noto-cjk/raw/main/Serif/SubsetOTF/JP/NotoSerifJP-$f.otf; done
           ./blender/blender -b --factory-startup --python-exit-code 1 --python "scripts/${{ inputs.script }}" -- wd
           ffmpeg -y -loglevel error -framerate 24 -start_number 1 -i wd/frames/f_%04d.png -c:v libx264 -crf 16 -pix_fmt yuv420p wd/edit.mp4

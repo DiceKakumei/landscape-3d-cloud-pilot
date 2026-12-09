@@ -82,13 +82,13 @@ def text(name, ch, a, b, txt, font, size, loc, col, outline=None):
 def px(x854):  # 854基準のx → 1920基準
     return 960 + (x854 - 427) * K
 
-def tile(name, ch, xs, src_frame, crop_cx, mul, kanji, kanji_from):
+def tile(name, ch, kch, xs, src_frame, crop_cx, mul, kanji, kanji_from):
     a = 1 + next(i for i, x in enumerate(xs) if x is not None)
     s = movie(name, ch, a, C3 + 1, src_frame)
     h = TILE // 2
     s.crop.min_x, s.crop.max_x = crop_cx - h, 1920 - (crop_cx + h)
     s.crop.min_y = s.crop.max_y = 540 - h
-    k = text(name + "_漢字", ch + 1, kanji_from, C3 + 1, kanji, F_BLACK, 600, (0.5, 0.5), (0, 0, 0, 1))
+    k = text(name + "_漢字", kch, kanji_from, C3 + 1, kanji, F_BLACK, 600, (0.5, 0.5), (0, 0, 0, 1))
     for f in range(a, C3 + 1):
         x = px(xs[f - 1])
         s.transform.offset_x = x - crop_cx
@@ -102,14 +102,14 @@ def tile(name, ch, xs, src_frame, crop_cx, mul, kanji, kanji_from):
 # ---- C3 ----
 bg = effect("C3_黒", "COLOR", 1, 1, C3 + 1)
 bg.color = (0, 0, 0)
-tile("C3_絵1", 2, T1, 30, 760, TILE1_MUL, KANJI[0], 2)
-tile("C3_絵2", 4, T2, 70, 1160, TILE2_MUL, KANJI[1], KANJI2_FROM)  # 後から出る絵2が上に重なる
+tile("C3_絵1", 2, 4, T1, 30, 760, TILE1_MUL, KANJI[0], 2)
+tile("C3_絵2", 3, 5, T2, 70, 1160, TILE2_MUL, KANJI[1], KANJI2_FROM)  # 後から出る絵2が上に重なる
 
 # ---- C4 ----
 a4 = C3 + 1
 movie("C4_晩餐", 1, a4, a4 + C4, 0)
 ins = movie("C4_差し込み", 2, a4 + INSERT[0] - 1, a4 + INSERT[0], INSERT[1] - (INSERT[0] - 1), strobe=1)
-lyr = text("C4_歌詞", 6, a4, a4 + C4, " ".join(LYRIC), F_LIGHT, 64, (0.5, 0.5),
+lyr = text("C4_歌詞", 6, a4, a4 + C4, " ".join(LYRIC), F_LIGHT, 64, (0.5, 0.5),
            (1, 1, 1, 1), ((0.22, 0, 0, 1), 0.06))
 # 字間がゆっくり広がる(元: 約0.3%/コマ)。5秒に伸ばすので全体で+9%に抑える
 lyr.keyframe_insert("font_size", frame=a4)
