@@ -84,7 +84,7 @@ def grade(s):
 def movie(name, ch, a, b, src_frame):
     s = S.new_movie(name=name, filepath=MOVIE, channel=ch, frame_start=a - src_frame)
     rng(s, a, b)                 # 2コマ打ちはカメラが速くてガタつくので使わない
-    grade(s)
+    # 色(深紅)は晩餐の動画にffmpegで先にかけてある(VSEのカーブ補正は5.0.1で落ちた)
     s.blend_type = "ALPHA_OVER"
     return s
 
