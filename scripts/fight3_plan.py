@@ -21,7 +21,7 @@ SEGS = dict(
        dict(t0=14.0, clip="pistol strafe", blend=0.1),
        dict(t0=14.6, clip="pistol strafe (2)", blend=0.1),
        dict(t0=15.2, clip="pistol jump (2)", blend=0.1),
-       dict(t0=16.0, clip="fast run", loop=True, goto=("near", "C", 3.8, 0.3), dur=0.9, blend=0.1),
+       dict(t0=16.0, clip="fast run", loop=True, goto=("near", "C", 3.4, 0.45), dur=0.9, blend=0.1),
        dict(t0=16.9, clip="flying knee punch combo", blend=0.1),
        dict(t0=18.55, clip="punch combo", blend=0.2),
        dict(t0=20.8, clip="uppercut", blend=0.1),
