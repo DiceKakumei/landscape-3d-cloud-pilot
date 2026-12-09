@@ -3,31 +3,42 @@ A: 走って近づく→ロール→B・Cの射線をくぐる→Bを殴り倒�
 import bpy, math
 from mathutils import Vector, Matrix, Quaternion
 
-DUR = 19.0
+DUR = 30.0
 B_POS, C_POS = (-2.6, 2.95), (3.5, 5.0)
 SEGS = dict(
-    A=[dict(t0=0.0, clip="fast run", loop=True, at=(0, -9), yaw=0, goto=(0, -3), dur=3.0),
-       dict(t0=3.0, clip="quick roll to run", yaw=22.6, blend=0.1),
-       dict(t0=4.5, clip="punch combo", yaw=29, blend=0.2),
-       dict(t0=6.7, clip="uppercut", blend=0.1),
-       dict(t0=8.0, clip="fast run", loop=True, goto=(-0.86, 2.98), dur=0.9, blend=0.1),
-       dict(t0=8.9, clip="flying knee punch combo", blend=0.1),
-       dict(t0=11.6, clip="punch combo", blend=0.2),
-       dict(t0=13.8, clip="uppercut", blend=0.1),
-       dict(t0=15.3, clip="mma idle", blend=0.3)],
+    A=[dict(t0=0.0, clip="fast run", loop=True, at=(0, -16), yaw=0, goto=(0, -10), dur=2.4),
+       dict(t0=2.4, clip="pistol strafe (2)", blend=0.1),
+       dict(t0=3.0, clip="pistol strafe", blend=0.1),
+       dict(t0=3.6, clip="pistol jump (2)", blend=0.1),
+       dict(t0=4.4, clip="fast run", loop=True, goto=(-1, -8), dur=1.5, blend=0.1),
+       dict(t0=5.9, clip="pistol strafe", blend=0.1),
+       dict(t0=6.5, clip="pistol strafe (2)", blend=0.1),
+       dict(t0=7.1, clip="pistol jump (2)", blend=0.1),
+       dict(t0=7.9, clip="fast run", loop=True, goto=(0, -3), dur=1.1, blend=0.1),
+       dict(t0=9.0, clip="quick roll to run", yaw=22.6, blend=0.1),
+       dict(t0=10.5, clip="punch combo", yaw=29, blend=0.2),
+       dict(t0=12.7, clip="uppercut", blend=0.1),
+       dict(t0=14.0, clip="pistol strafe", blend=0.1),
+       dict(t0=14.6, clip="pistol strafe (2)", blend=0.1),
+       dict(t0=15.2, clip="pistol jump (2)", blend=0.1),
+       dict(t0=16.0, clip="fast run", loop=True, goto=(-0.86, 2.98), dur=0.9, blend=0.1),
+       dict(t0=16.9, clip="flying knee punch combo", blend=0.1),
+       dict(t0=19.6, clip="punch combo", blend=0.2),
+       dict(t0=21.8, clip="uppercut", blend=0.1),
+       dict(t0=23.3, clip="mma idle", blend=0.3)],
     B=[dict(t0=0.0, clip="mma idle", at=B_POS, yaw=-152.6),
-       dict(t0=0.4, clip="shooting pistol", blend=0.3),
-       dict(t0=5.3, clip="standing react large from front", yaw=-151, blend=0.05),
-       dict(t0=7.0, clip="flying back death", blend=0.1)],
+       dict(t0=0.4, clip="shooting pistol", loop=True, blend=0.3),
+       dict(t0=11.3, clip="standing react large from front", yaw=-151, blend=0.05),
+       dict(t0=13.0, clip="flying back death", blend=0.1)],
     C=[dict(t0=0.0, clip="mma idle", at=C_POS, yaw=145),
-       dict(t0=0.8, clip="shooting pistol", blend=0.3),
-       dict(t0=10.2, clip="disarmed", blend=0.1),
-       dict(t0=12.0, clip="standing react large from front", yaw=-150, blend=0.05),
-       dict(t0=14.0, clip="flying back death", blend=0.1)],
+       dict(t0=0.8, clip="shooting pistol", loop=True, blend=0.3),
+       dict(t0=18.2, clip="disarmed", blend=0.1),
+       dict(t0=20.0, clip="standing react large from front", yaw=-150, blend=0.05),
+       dict(t0=22.0, clip="flying back death", blend=0.1)],
 )
-SHOTS_B = [0.9 + 0.6 * i for i in range(0, 7)]       # 0.9〜4.5
-SHOTS_C = [1.2 + 0.6 * i for i in range(0, 14)]      # 1.2〜9.0
-RELEASE = dict(B=5.6, C=10.8)                          # 銃が手から離れる時刻
+SHOTS_B = [0.9 + 0.7 * i for i in range(0, 15)]
+SHOTS_C = [1.2 + 0.7 * i for i in range(0, 25)]
+RELEASE = dict(B=11.6, C=18.8)                          # 銃が手から離れる時刻
 
 
 def lift(nm, t):
@@ -99,18 +110,24 @@ def camera(cam, t, world, look):
     def orbit(c, r, h, a0, a1, t0, t1, lens=32, z=1.0):
         u = (t - t0) / (t1 - t0); a = math.radians(a0 + (a1 - a0) * u)
         look(cam, c + Vector((math.cos(a) * r, math.sin(a) * r, h)), c + Vector((0, 0, z)), lens)
-    if t < 1.5:
-        u = t / 1.5; look(cam, Vector((1.0 - 2 * u, -13 + 2 * u, 6.0 - 2 * u)), Vector((0, 1.5, 1.0)) + (A - Vector((0, -6, 0))) * 0.2, 28)
-    elif t < 3.0:
+    if t < 2.4:
+        u = t / 2.4; look(cam, Vector((1.0 - 2 * u, -22 + 2 * u, 6.0 - 1.5 * u)), Vector((0, -2, 1.0)) * 0.5 + A * 0.6, 28)
+    elif t < 4.4:
         look(cam, A + Vector((3.2, -3.0, 1.6)), A + Vector((0, 1.0, 1.0)), 32)
-    elif t < 4.5:
+    elif t < 6.0:
+        look(cam, Vector((-3.5, -5.5, 0.5)) * 0.0 + A + Vector((-2.5, -3.0, 0.5)), A + Vector((0, 1.5, 0.9)), 28)
+    elif t < 9.0:
+        look(cam, B + Vector((1.2, -0.8, 1.7)), A + Vector((0, 0, 1.0)), 34)
+    elif t < 10.5:
         look(cam, Vector((-3.5, -5.5, 0.5)) + A * 0.3, A + Vector((0, 1.5, 0.9)), 28)
-    elif t < 8.0:
-        orbit((A + B) / 2, 4.5, 2.0, 200, 290, 4.5, 8.0, 32)
-    elif t < 11.6:
+    elif t < 14.0:
+        orbit((A + B) / 2, 4.5, 2.0, 200, 290, 10.5, 14.0, 32)
+    elif t < 16.0:
+        look(cam, A + Vector((2.0, -3.5, 5.0)), A + Vector((0, 1.0, 0.5)), 30)
+    elif t < 19.6:
         m = (A + C) / 2; d = (C - A).normalized(); n = Vector((d.y, -d.x, 0))
         look(cam, m + n * 6.5 + Vector((0, 0, 1.6)), m + Vector((0, 0, 1.0)), 30)
-    elif t < 14.5:
-        orbit((A + C) / 2, 4.5, 1.8, 250, 150, 11.6, 14.5, 32)
+    elif t < 22.5:
+        orbit((A + C) / 2, 4.5, 1.8, 250, 150, 19.6, 22.5, 32)
     else:
-        u = (t - 14.5) / 4.5; orbit(A, 4 + 2 * u, 2.0 + 2 * u, 130, 200, 14.5, 19.0, 32)
+        u = (t - 22.5) / 7.5; orbit(A, 4 + 4 * u, 2.0 + 5 * u, 130, 230, 22.5, 30.0, 32 - 6 * u)
