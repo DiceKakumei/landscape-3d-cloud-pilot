@@ -1,12 +1,14 @@
-# 赤い晩餐: 元MV 2:12.67〜2:14.6 の C3(漢字タイル)+C4(晩餐+歌詞)を VSE で組む
-# 使い方: blender -b --factory-startup --python scripts/vse_rs.py -- <作業dir>
-#   作業dir に 赤い晩餐_燭台廃止_元動画速度.mp4 と fonts/*.otf を置く。
-#   作業dir/赤い晩餐_2-13再現_編集.blend を保存し、作業dir/frames/ にPNGを描く。
+# 赤い晩餐: 元MV 2:10〜2:15 の C3(漢字タイル)+C4(晩餐+歌詞)を VSE で組む
+# ケツ合わせ: 晩餐動画(120コマ)の最後のコマ = 元動画2:15.0(コマ3239)。コマn ↔ 元コマ 3119+n
+#   C3 = 元3184〜3207 → 65〜88、C4 = 元3208〜 → 89〜120
+# 使い方: blender -b --factory-startup --python scripts/vse_rs.py -- <作業dir> <晩餐mp4名> <出力blend名> <frames名>
 # 動きは元動画を1コマずつ測った値(24fps、854x480で測定 → 1920x1080へ×2.248)。
 import bpy, sys, os
 
 WD = os.path.abspath(sys.argv[sys.argv.index("--") + 1])
-MOVIE = os.path.join(WD, "赤い晩餐_燭台廃止_元動画速度.mp4")
+ARGS = sys.argv[sys.argv.index("--") + 1:]
+MOVIE = os.path.join(WD, ARGS[1])
+OUT_BLEND, OUT_FR = ARGS[2], ARGS[3]
 F_BLACK = os.path.join(WD, "fonts", "NotoSerifJP-Black.otf")
 F_LIGHT = os.path.join(WD, "fonts", "NotoSerifJP-Light.otf")
 
@@ -24,13 +26,13 @@ TILE1_MUL = {2: 1.9}         # 出た瞬間だけ白っぽく光る
 TILE2_MUL = {12: 0.45, 13: 0.45}   # 2枚目は最初の2コマ暗くちらつき、漢字なし
 KANJI2_FROM = 14
 C3 = len(T1)                 # 24コマ
-C4 = 120                     # 晩餐カット(5秒、長さは変えない)
-INSERT = (8, 112)            # C4の8コマ目だけ、先(動画の112コマ目)の絵を1コマ差し込む
+N = 120                      # 晩餐動画の長さ(5秒、変えない)
+O = N - 32 - C3              # C3の直前のコマ(=64)。C4は最後の32コマ
 
 sc = bpy.context.scene
 sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 1920, 1080, 100
 sc.render.fps = 24
-sc.frame_start, sc.frame_end = 1, C3 + C4
+sc.frame_start, sc.frame_end = 1, N
 bpy.context.preferences.edit.keyframe_new_interpolation_type = "CONSTANT"
 sed = sc.sequence_editor_create()
 S = sed.strips
@@ -59,10 +61,9 @@ def effect(name, typ, ch, a, b):
     rng(s, a, b)
     return s
 
-def movie(name, ch, a, b, src_frame, strobe=2):
+def movie(name, ch, a, b, src_frame):
     s = S.new_movie(name=name, filepath=MOVIE, channel=ch, frame_start=a - src_frame)
-    rng(s, a, b)
-    s.strobe = strobe            # 元動画と同じ2コマ打ち
+    rng(s, a, b)                 # 2コマ打ちはカメラが速くてガタつくので使わない
     s.blend_type = "ALPHA_OVER"
     return s
 
@@ -84,37 +85,37 @@ def px(x854):  # 854基準のx → 1920基準
 
 def tile(name, ch, kch, xs, src_frame, crop_cx, mul, kanji, kanji_from):
     a = 1 + next(i for i, x in enumerate(xs) if x is not None)
-    s = movie(name, ch, a, C3 + 1, src_frame)
+    s = movie(name, ch, O + a, O + C3 + 1, src_frame)
     h = TILE // 2
     s.crop.min_x, s.crop.max_x = crop_cx - h, 1920 - (crop_cx + h)
     s.crop.min_y = s.crop.max_y = 540 - h
-    k = text(name + "_漢字", kch, kanji_from, C3 + 1, kanji, F_BLACK, 600, (0.5, 0.5), (0, 0, 0, 1))
+    k = text(name + "_漢字", kch, O + kanji_from, O + C3 + 1, kanji, F_BLACK, 600, (0.5, 0.5), (0, 0, 0, 1))
     for f in range(a, C3 + 1):
         x = px(xs[f - 1])
         s.transform.offset_x = x - crop_cx
-        s.transform.keyframe_insert("offset_x", frame=f)
+        s.transform.keyframe_insert("offset_x", frame=O + f)
         s.color_multiply = mul.get(f, 0.85)
-        s.keyframe_insert("color_multiply", frame=f)
+        s.keyframe_insert("color_multiply", frame=O + f)
         if f >= kanji_from:
             k.location = (x / 1920, 0.5)
-            k.keyframe_insert("location", frame=f)
+            k.keyframe_insert("location", frame=O + f)
 
+# ---- 晩餐(全120コマ。C3の間は黒で隠れる) ----
+movie("晩餐", 1, 1, N + 1, 0)
 # ---- C3 ----
-bg = effect("C3_黒", "COLOR", 1, 1, C3 + 1)
+bg = effect("C3_黒", "COLOR", 2, O + 1, O + C3 + 1)
 bg.color = (0, 0, 0)
-tile("C3_絵1", 2, 4, T1, 30, 760, TILE1_MUL, KANJI[0], 2)
-tile("C3_絵2", 3, 5, T2, 70, 1160, TILE2_MUL, KANJI[1], KANJI2_FROM)  # 後から出る絵2が上に重なる
+tile("C3_絵1", 3, 5, T1, 30, 760, TILE1_MUL, KANJI[0], 2)
+tile("C3_絵2", 4, 6, T2, 70, 1160, TILE2_MUL, KANJI[1], KANJI2_FROM)  # 後から出る絵2が上に重なる
 
 # ---- C4 ----
-a4 = C3 + 1
-movie("C4_晩餐", 1, a4, a4 + C4, 0)
-ins = movie("C4_差し込み", 2, a4 + INSERT[0] - 1, a4 + INSERT[0], INSERT[1] - (INSERT[0] - 1), strobe=1)
-lyr = text("C4_歌詞", 6, a4, a4 + C4, LYRIC, F_LIGHT, 64, (0.5, 0.5),
+a4 = O + C3 + 1
+lyr = text("C4_歌詞", 7, a4, N + 1, LYRIC, F_LIGHT, 64, (0.5, 0.5),
            (1, 1, 1, 1), ((0.22, 0, 0, 1), 0.06))
-# 字間がゆっくり広がる(元: 約0.3%/コマ)。5秒に伸ばすので全体で+9%に抑える
+# 字間がゆっくり広がる(元: 約0.3%/コマ × 32コマ ≒ +9%)
 lyr.keyframe_insert("font_size", frame=a4)
 lyr.font_size = 70
-lyr.keyframe_insert("font_size", frame=a4 + C4 - 1)
+lyr.keyframe_insert("font_size", frame=N)
 ad = sc.animation_data
 try:
     fcs = ad.action.fcurves
@@ -128,9 +129,9 @@ for fc in fcs:
 for s in S:
     print("STRIP", s.name, s.type, s.channel, getattr(s, "left_handle", getattr(s, "frame_final_start", None)), getattr(s, "right_handle", getattr(s, "frame_final_end", None)))
 
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(WD, "赤い晩餐_2-13再現_編集.blend"), relative_remap=True)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(WD, OUT_BLEND), relative_remap=True)
 
 sc.render.image_settings.file_format = "PNG"
-sc.render.filepath = os.path.join(WD, "frames", "f_")
+sc.render.filepath = os.path.join(WD, OUT_FR, "f_")
 sc.render.use_sequencer = True
 bpy.ops.render.render(animation=True)
