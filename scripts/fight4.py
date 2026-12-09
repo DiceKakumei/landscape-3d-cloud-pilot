@@ -302,9 +302,11 @@ def main():
         PLAN.camera(cam, t, world, look)
         PLAN.effects(sc, t, world, rigs, guns, ev)
         if mode == "aim":
-            bp = world["B"].root(t)[0]
-            look(cam, bp + Vector((3.2, 0.5, 1.4)), bp + Vector((0, 0, 1.25)), 45)
-            sc.render.filepath = os.path.abspath(f"{out}/a{n:04d}.png"); bpy.ops.render.render(write_still=True)
+            for who in "BC":
+                bp, yw = world[who].root(t)
+                rt = Vector((math.cos(yw), math.sin(yw), 0))     # 右手方向から真横に撮る
+                look(cam, bp + rt * 3.2 + Vector((0, 0, 1.2)), bp + Vector((0, 0, 1.2)), 40)
+                sc.render.filepath = os.path.abspath(f"{out}/a{who}{n:04d}.png"); bpy.ops.render.render(write_still=True)
             continue
         if mode == "hands":
             c0 = guns["B"].matrix_world.translation
