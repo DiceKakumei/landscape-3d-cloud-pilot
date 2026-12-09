@@ -174,6 +174,11 @@ def make_prop(kind):
         bev = body.modifiers.new("r", "BEVEL"); bev.width = .003; bev.segments = 3
         extra = [part_(box, (.014, .001, .014), 0, mat("phone_lens", (.25, .27, .3)), size=2)]
         extra[0].location = (-.017, -.0045, .052)
+        scr = part_(box, (.0325, .0004, .069), 0, mat("phone_screen", (.55, .75, 1.0)), size=2)   # 光る画面(顔のほうを向く面)
+        scr.location = (0, .0042, 0)
+        sm_ = scr.data.materials[0]; bb = next(x for x in sm_.node_tree.nodes if x.type == "BSDF_PRINCIPLED")
+        bb.inputs["Emission Color"].default_value = (.55, .75, 1.0, 1); bb.inputs["Emission Strength"].default_value = 1.5
+        extra.append(scr)
     for o in extra: o.parent = body
     return body
 
@@ -206,14 +211,18 @@ REL = {}
 
 
 def fall_pose(dt):
-    """手を離した缶: 離した瞬間の速度で落ち、床で横に寝る"""
+    """手を離した缶: 離した瞬間の速度で落ち、床で小さく跳ねて数cm転がり、横に寝る"""
     p0, v, q0 = REL["p"], REL["v"], REL["q"]
     land = .0265
     a, b, c = -4.9, v.z, p0.z - land
     tl = (-b - math.sqrt(max(b * b - 4 * a * c, 0))) / (2 * a)
     k = min(dt, tl)
     p = p0 + v * k + Vector((0, 0, -4.9 * k * k))
-    p.x, p.y = (p0 + v * k).x, (p0 + v * k).y
+    p.z = max(p.z, land)
+    if dt > tl:   # 1回だけ小さく跳ねて、ころがって止まる
+        vz = .3 * abs(v.z - 9.8 * tl); th = 2 * vz / 9.8; u = dt - tl
+        p.z = land + (vz * u - 4.9 * u * u if u < th else 0)
+        roll = .06 * sm(u / (th + .3)); p.x += roll * (1 if v.x >= 0 else -1) + .01; p.y += roll * .3
     ax = q0 @ Vector((0, 0, 1)); h = Vector((ax.x, ax.y, 0))
     h = h.normalized() if h.length > 1e-3 else Vector((1, 0, 0))
     q = q0.slerp(Vector((0, 0, 1)).rotation_difference(h), sm(k / tl) if tl > 0 else 1)
