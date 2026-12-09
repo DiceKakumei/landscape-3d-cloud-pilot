@@ -52,11 +52,11 @@ SEGS = dict(
        dict(t0=15.4, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.3),
        dict(t0=17.47, clip="shooting pistol", speed=0.05, off=1.0, aim="B", blend=0.25),
        dict(t0=18.6, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.2),
-       dict(t0=19.85, clip="flying back death", yaw=0, stop=0.45, blend=0.03)],      # 飛び膝がとどめ
+       dict(t0=19.75, clip="flying back death", yaw=0, stop=0.45, blend=0.03)],      # 飛び膝がとどめ
 )
 SHOTS_B = [0.6 + 0.6 * i for i in range(0, 8)] + [8.0, 8.6, 9.2] 
-SHOTS_C = [5.6 + 0.5 * i for i in range(0, 5)] + [11.6, 12.1] + [18.8, 19.15]
-RELEASE = dict(B=15.85, C=19.88)                          # 銃が手から離れる時刻
+SHOTS_C = [5.6 + 0.5 * i for i in range(0, 5)] + [11.6, 11.95] + [18.8, 19.15]
+RELEASE = dict(B=15.85, C=19.78)                          # 銃が手から離れる時刻
 SHOOT_SEGS = ("shooting pistol",)
 
 
@@ -88,7 +88,7 @@ def build_set(box):
 
 def lift(nm, t):
     """吹っ飛びの山を抑える(B=屋上から落ちる前に浮きすぎない、C=地面)"""
-    for who, t0, amp, d in (("B", 17.47, -0.45, 0.9), ("C", 19.85, -0.25, 1.2)):
+    for who, t0, amp, d in (("B", 17.47, -0.45, 0.9), ("C", 19.75, -0.25, 1.2)):
         if nm == who and t0 <= t <= t0 + d:
             return amp * math.sin(math.pi * (t - t0) / d)
     return 0.0
@@ -180,7 +180,7 @@ def camera(cam, t, world, look):
         d = A - B; d.z = 0; d.normalize(); r = V((d.y, -d.x, 0))
         look(cam, B - d * 1.6 + r * 0.6 + V((0, 0, 2.0)), (A + V((0, 0, 0.6))) * 0.6 + V((B.x, 3.5, H - 0.5)) * 0.4, 32)      # 屋上の縁を画面下に入れる
     elif t < 3.0:    # 地面すれすれから見上げ: 転がるAと、屋上のB
-        look(cam, A + V((4.5, -1.2, 0.25)), A + V((0, 4.0, 1.6)), 20)
+        look(cam, A + V((-4.5, -1.2, 0.25)), A + V((0, 4.0, 1.6)), 20)      # 西から(次の柱のカットと同じ側)
     elif t < 5.4:    # 柱の陰のA。弾が柱を削る
         look(cam, V((-4.8, -8.2, 1.1)), V((-1.7, -4.6, 1.0)), 30)      # 南西から(前カットと30度以上変える)
     elif t < 7.9:    # Cの肩越し(東から)に、柱のAを撃つ
