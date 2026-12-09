@@ -196,7 +196,7 @@ def hold(ob, kind, side):
     z = (across - palm * across.dot(palm)).normalized(); x = palm
     at = h("middle1") - along * .012 + palm * .036
     y = z.cross(x).normalized(); x = y.cross(z)
-    at = at + z * GRIP_SHIFT   # 缶の下のほうを握る(飲み口が口に届くように)
+    if kind == "can": at = at + z * GRIP_SHIFT   # 缶の下のほうを握る(飲み口が口に届くように)
     ob.matrix_world = Matrix.Translation(at) @ Matrix((x, y, z)).transposed().to_4x4()
 
 
