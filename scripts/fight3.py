@@ -125,7 +125,7 @@ def build_actor(name, objs_cache):
     # 色: 体の材質をコピーして色を変える
     for o in objs:
         for i, m in enumerate(o.data.materials):
-            if m and m.name.startswith("mannequin_white"):
+            if m and "joint" not in m.name:
                 m2 = m.copy(); m2.name = f"{name}_skin"
                 nt = m2.node_tree
                 bs = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")

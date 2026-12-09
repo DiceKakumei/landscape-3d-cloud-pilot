@@ -3,8 +3,8 @@ A: 走って近づく→ロール→B・Cの射線をくぐる→Bを殴り倒�
 import bpy, math
 from mathutils import Vector, Matrix, Quaternion
 
-DUR = 21.0
-B_POS, C_POS = (-2.7, 3.2), (3.5, 5.0)
+DUR = 19.0
+B_POS, C_POS = (-2.6, 2.95), (3.5, 5.0)
 SEGS = dict(
     A=[dict(t0=0.0, clip="fast run", loop=True, at=(0, -9), yaw=0, goto=(0, -3), dur=3.0),
        dict(t0=3.0, clip="quick roll to run", yaw=22.6, blend=0.1),
@@ -100,17 +100,17 @@ def camera(cam, t, world, look):
         u = (t - t0) / (t1 - t0); a = math.radians(a0 + (a1 - a0) * u)
         look(cam, c + Vector((math.cos(a) * r, math.sin(a) * r, h)), c + Vector((0, 0, z)), lens)
     if t < 1.5:
-        u = t / 1.5; look(cam, Vector((0.3, -7 + 4 * u, 12 - 7 * u)), A + Vector((0, 1.0, 0.8)), 45)
+        u = t / 1.5; look(cam, Vector((1.0 - 2 * u, -13 + 2 * u, 6.0 - 2 * u)), Vector((0, 1.5, 1.0)) + (A - Vector((0, -6, 0))) * 0.2, 28)
     elif t < 3.0:
-        look(cam, A + Vector((3.0, -2.5, 1.5)), A + Vector((0, 1.0, 1.0)), 35)
+        look(cam, A + Vector((3.2, -3.0, 1.6)), A + Vector((0, 1.0, 1.0)), 32)
     elif t < 4.5:
-        look(cam, Vector((-1.5, -4.5, 0.4)) + A * 0.3, A + Vector((0, 1.5, 0.9)), 28)
+        look(cam, Vector((-3.5, -5.5, 0.5)) + A * 0.3, A + Vector((0, 1.5, 0.9)), 28)
     elif t < 8.0:
         orbit((A + B) / 2, 4.5, 2.0, 200, 290, 4.5, 8.0, 32)
     elif t < 11.6:
-        d = (C - A).normalized()
-        look(cam, A - d * 2.5 + Vector((0.6, 0, 1.5)), A + d * 3 + Vector((0, 0, 1.0)), 30)
-    elif t < 16.0:
-        orbit(C, 3.5, 1.4, 270, 150, 11.6, 16.0, 34)
+        m = (A + C) / 2; d = (C - A).normalized(); n = Vector((d.y, -d.x, 0))
+        look(cam, m + n * 6.5 + Vector((0, 0, 1.6)), m + Vector((0, 0, 1.0)), 30)
+    elif t < 14.5:
+        orbit((A + C) / 2, 4.5, 1.8, 250, 150, 11.6, 14.5, 32)
     else:
-        u = (t - 16.0) / 5.0; orbit(A, 6 + 3 * u, 2.5 + 4 * u, 120, 200, 16.0, 21.0, 30)
+        u = (t - 14.5) / 4.5; orbit(A, 4 + 2 * u, 2.0 + 2 * u, 130, 200, 14.5, 19.0, 32)
