@@ -80,6 +80,9 @@ class Actor:
         c = self.clips[g["clip"]]
         lt = max(0.0, (t - g["t0"]) * g.get("speed", 1.0)) + g.get("off", 0.0)
         f = c.at(lt, loop=g.get("loop", False))
+        if g.get("stop") is not None and lt > g["stop"]:     # 当たった後は前へ進ませない(相手にめり込まない)
+            h = c.at(g["stop"])["hips"]
+            f = dict(f); f["hips"] = Vector((h.x, h.y, f["hips"].z))
         return f, c
 
     def frame(self, g, t):
