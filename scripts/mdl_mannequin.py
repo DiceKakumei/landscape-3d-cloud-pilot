@@ -533,7 +533,7 @@ def mutual_shots(objs, arm, outdir, samples, width, col):
 
 
 # ---------- アウトライン(Freestyleなし。モディファイアの裏返しの殻 = インバーテッドハル) ----------
-# 各部品の最後に Solidify を付け、少し外へ厚みを出した殻を作り、法線を裏返す。殻の材質は「裏から見た面だけ黒」。
+# 各部品の最後に Solidify(Offset +1)を付け、少し外へ殻を作る。殻は元から裏返し(法線が内向き)で作られる。殻の材質は「裏から見た面だけ黒」。
 # 手前の殻は透け、体の外にはみ出した縁(輪郭)だけが黒く見える。ポーズ・接触の変形のあとに付くので、輪郭も追従する。
 OUTLINE_W = 0.004     # 線の太さ(m)。手と指は半分
 OUTLINE_COL = (0.02, 0.02, 0.025)
@@ -556,7 +556,7 @@ def outline_setup(objs):
         for _ in range(n): o.data.materials.append(om)   # 元の材質番号+n が全部アウトラインになる
         md = o.modifiers.new("outline", "SOLIDIFY")
         md.thickness = OUTLINE_W * (0.5 if o.name.startswith(HARD) else 1.0); md.offset = 1.0
-        md.use_flip_normals = True; md.use_rim = False; md.material_offset = n; md.use_quality_normals = True
+        md.use_flip_normals = False; md.use_rim = False; md.material_offset = n   # 新しい殻は元から裏返しで作られる(反転すると元の体が裏返って暗くなる)
 
 
 def main(outline=False):
