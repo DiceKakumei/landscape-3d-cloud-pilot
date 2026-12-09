@@ -47,7 +47,8 @@
     7.8,
     -2.5
    ],
-   "yaw": 180,
+   "yaw": 0,
+   "lift": 0.04,
    "from": 3.0,
    "calm": 0.8,
    "prop": "can.R",
@@ -58,8 +59,9 @@
   {
    "t": 20,
    "clip": "Sitting Drinking",
-   "yaw": 180,
+   "yaw": 0,
    "from": 14.0,
+   "lift": 0.04,
    "calm": 0.8,
    "prop": "can.R",
    "face": {
