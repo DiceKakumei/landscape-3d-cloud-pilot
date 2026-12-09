@@ -323,6 +323,19 @@ if BG:
 os.makedirs(out, exist_ok=True)
 parts = int(os.environ.get("PARTS") or 1)
 T0 = time.time()
+if part == "canprobe":
+    # 缶と口・手の関係を時刻ごとに測る(飲む・置く・捨てる動きの確認用)
+    for n in range(0, N, 3):
+        f = FR[n]
+        if not f["seg"].get("prop"): continue
+        show(n)
+        ob = next(o for o in PROPS.values() if not o.hide_render)
+        top = ob.matrix_world @ Vector((0, 0, .051)); mid = ob.matrix_world @ Vector((0, 0, 0))
+        mo = move.matrix_world @ (f["P"]["head"] + f["W"]["head"] @ (MOUTH - R.head["head"]))
+        hd = rig.matrix_world @ rig.pose.bones["hand.R"].head
+        print("CAN", round(n / FPS, 2), "top-mouth_cm", round((top - mo).length * 100, 1), "mid-mouth_cm", round((mid - mo).length * 100, 1),
+              "hand-mid_cm", round((hd - mid).length * 100, 1), "can_z", round(mid.z, 2), "hand_z", round(hd.z, 2), flush=True)
+    sys.exit(0)
 if part.startswith("plate"):
     plate(int(part[5:].rstrip("rt")), part.endswith("rt"))
     print("PLATE", part, round(time.time() - T0), "s", flush=True)
