@@ -111,7 +111,7 @@ for i, (xs, mul) in enumerate(((T1, TILE1_MUL), (T2, TILE2_MUL))):
     inp(mu, "Factor_Float").default_value = 1
     tr = node("CompositorNodeTranslate", f"タイル{i+1}_絵の位置", 1050, y)
     bm = node("CompositorNodeBoxMask", f"タイル{i+1}_形と位置", 1050, y - 150)
-    bm.inputs["Size"].default_value[0] = TILE / 1920 / 2; bm.inputs["Size"].default_value[1] = TILE / 1080 / 2   # 5.0のSizeは中心から端まで
+    bm.inputs["Size"].default_value[0] = bm.inputs["Size"].default_value[1] = TILE / 1920   # 5.0のSizeは縦横とも画面幅が基準
     mx = node("ShaderNodeMix", f"タイル{i+1}_重ね", 1300, y); mx.data_type = "RGBA"
     if prev is None:
         inp(mx, "A_Color").default_value = (0, 0, 0, 1)
@@ -152,6 +152,17 @@ for fc in fcs:
         for kp in fc.keyframe_points:
             kp.interpolation = "LINEAR"
 
+def all_fcurves(idb):
+    ad = idb.animation_data
+    if not (ad and ad.action):
+        return []
+    act = ad.action
+    return list(getattr(act, "fcurves", None) or [fc for l in act.layers for st in l.strips for cb in st.channelbags for fc in cb.fcurves])
+for idb in [ng] + list(ts.objects):
+    for fc in all_fcurves(idb):
+        lin = idb.name == "歌詞" and fc.data_path == "scale"   # 歌詞の広がりだけなめらか
+        for kp in fc.keyframe_points:
+            kp.interpolation = "LINEAR" if lin else "CONSTANT"
 for f in bpy.data.fonts:
     if f.filepath and f.filepath != "<builtin>" and not f.packed_file:
         f.pack()
