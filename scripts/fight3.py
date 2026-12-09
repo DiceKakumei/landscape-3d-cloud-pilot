@@ -56,10 +56,11 @@ class Actor:
         gt = g.get("goto")
         if gt is not None:      # 目標へ向かう。durで割った速さに、動きの速さを合わせる
             if gt[0] == "near":
-                _, who, dist = gt
+                who, dist = gt[1], gt[2]
                 o, _ = self.world[who].root(g["t0"] + g["dur"])
                 d = (o - a); d.z = 0
-                p = o - d.normalized() * dist
+                d.normalize()
+                p = o - d * dist + Vector((-d.y, d.x, 0)) * (gt[3] if len(gt) > 3 else 0.0)
             else:
                 p = Vector((gt[0], gt[1], 0))
             d = p - a

@@ -4,7 +4,7 @@ import bpy, math
 from mathutils import Vector, Matrix, Quaternion
 
 DUR = 30.0
-B_POS, C_POS = (-2.4, 2.55), (3.5, 5.0)
+B_POS, C_POS = (-2.55, 2.8), (3.5, 5.0)
 SEGS = dict(
     A=[dict(t0=0.0, clip="fast run", loop=True, at=(0, -16), yaw=0, goto=(0, -10), dur=2.4),
        dict(t0=2.4, clip="pistol strafe (2)", blend=0.1),
@@ -16,12 +16,12 @@ SEGS = dict(
        dict(t0=7.1, clip="pistol jump (2)", blend=0.1),
        dict(t0=7.9, clip="fast run", loop=True, goto=(0, -3), dur=1.1, blend=0.1),
        dict(t0=9.0, clip="quick roll to run", yaw=22.6, blend=0.1),
-       dict(t0=10.5, clip="punch combo", yaw=29, blend=0.2),
+       dict(t0=10.5, clip="punch combo", yaw=32, blend=0.2),
        dict(t0=12.7, clip="uppercut", blend=0.1),
        dict(t0=14.0, clip="pistol strafe", blend=0.1),
        dict(t0=14.6, clip="pistol strafe (2)", blend=0.1),
        dict(t0=15.2, clip="pistol jump (2)", blend=0.1),
-       dict(t0=16.0, clip="fast run", loop=True, goto=("near", "C", 3.8), dur=0.9, blend=0.1),
+       dict(t0=16.0, clip="fast run", loop=True, goto=("near", "C", 3.8, 0.3), dur=0.9, blend=0.1),
        dict(t0=16.9, clip="flying knee punch combo", blend=0.1),
        dict(t0=18.55, clip="punch combo", blend=0.2),
        dict(t0=20.8, clip="uppercut", blend=0.1),
@@ -123,14 +123,14 @@ def camera(cam, t, world, look):
     elif t < 10.5:
         look(cam, Vector((-3.5, -5.5, 0.5)) + A * 0.3, A + Vector((0, 1.5, 0.9)), 28)
     elif t < 14.0:
-        orbit((A + B) / 2, 4.5, 2.0, 200, 290, 10.5, 14.0, 32)
+        ax = math.degrees(math.atan2(B.y - A.y, B.x - A.x)); orbit((A + B) / 2, 4.5, 1.9, ax + 90, ax + 125, 10.5, 14.0, 32)
     elif t < 16.0:
         look(cam, A + Vector((2.0, -3.5, 5.0)), A + Vector((0, 1.0, 0.5)), 30)
     elif t < 19.6:
         m = (A + C) / 2; d = (C - A).normalized(); n = Vector((d.y, -d.x, 0))
         look(cam, m + n * 6.0 + Vector((0, 0, 1.5)), m + Vector((0, 0, 1.0)), 26)
     elif t < 22.5:
-        orbit((A + C) / 2, 4.5, 1.8, 250, 150, 19.6, 22.5, 32)
+        ax = math.degrees(math.atan2(C.y - A.y, C.x - A.x)); orbit((A + C) / 2, 4.5, 1.8, ax - 90, ax - 130, 19.6, 22.5, 32)
     else:
         u = (t - 22.5) / 7.5
-        look(cam, Vector((-4 + 8 * u, -11 + 2 * u, 5.5 - 1.5 * u)), Vector((0.5, 2.0, 0.6)), 30)
+        look(cam, Vector((-4 + 8 * u, -11 + 2 * u, 5.5 - 1.5 * u)), Vector((0.5, 2.0, 0.6)), 38)
