@@ -198,6 +198,7 @@ def hold(ob, kind, side):
     y = z.cross(x).normalized(); x = y.cross(z)
     if kind == "can": at = at + z * GRIP_SHIFT   # 缶の下のほうを握る(飲み口が口に届くように)
     ob.matrix_world = Matrix.Translation(at) @ Matrix((x, y, z)).transposed().to_4x4()
+    if kind == "phone1": ob.matrix_world = ob.matrix_world @ Matrix.Rotation(math.pi / 2, 4, "Z")   # 画面が手のひら側(カメラ側)を向く
 
 
 GRIP_SHIFT = TL.get("grip_shift", .04)
@@ -374,7 +375,7 @@ if part == "canprobe":
         mo = move.matrix_world @ (f["P"]["head"] + f["W"]["head"] @ (MOUTH - R.head["head"]))
         hd = rig.matrix_world @ rig.pose.bones["hand.R"].head
         print("CAN", round(n / FPS, 2), "top-mouth_cm", round((top - mo).length * 100, 1), "mid-mouth_cm", round((mid - mo).length * 100, 1),
-              "hand-mid_cm", round((hd - mid).length * 100, 1), "can_z", round(mid.z, 2), "hand_z", round(hd.z, 2), flush=True)
+              "hand-mid_cm", round((hd - mid).length * 100, 1), "can_xyz", [round(v, 2) for v in mid], "hips", [round(v, 2) for v in f["root"]], "hand_z", round(hd.z, 2), flush=True)
     sys.exit(0)
 if part.startswith("plate"):
     plate(int(part[5:].rstrip("rt")), part.endswith("rt"))
