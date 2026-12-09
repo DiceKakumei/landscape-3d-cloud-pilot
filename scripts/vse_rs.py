@@ -109,7 +109,7 @@ tile("C3_絵2", 3, 5, T2, 70, 1160, TILE2_MUL, KANJI[1], KANJI2_FROM)  # 後か�
 a4 = C3 + 1
 movie("C4_晩餐", 1, a4, a4 + C4, 0)
 ins = movie("C4_差し込み", 2, a4 + INSERT[0] - 1, a4 + INSERT[0], INSERT[1] - (INSERT[0] - 1), strobe=1)
-lyr = text("C4_歌詞", 6, a4, a4 + C4, " ".join(LYRIC), F_LIGHT, 64, (0.5, 0.5),
+lyr = text("C4_歌詞", 6, a4, a4 + C4, LYRIC, F_LIGHT, 64, (0.5, 0.5),
            (1, 1, 1, 1), ((0.22, 0, 0, 1), 0.06))
 # 字間がゆっくり広がる(元: 約0.3%/コマ)。5秒に伸ばすので全体で+9%に抑える
 lyr.keyframe_insert("font_size", frame=a4)
