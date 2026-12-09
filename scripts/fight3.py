@@ -225,6 +225,22 @@ def main():
         return
     sys.path.append(os.path.dirname(__file__))
     import fight3_plan as PLAN
+    if mode == "trace":
+        world = {}
+        for nm in "ABC": world[nm] = Actor(nm, PLAN.SEGS[nm], clips, world)
+        order = sorted(((g["t0"], nm, i) for nm in "ABC" for i, g in enumerate(world[nm].segs)))
+        for _, nm, i in order: world[nm].resolve_seg(i)
+        prev = {}
+        for n in range(1, int(PLAN.DUR * FPS) + 1):
+            t = (n - 1) / FPS
+            for nm in "ABC":
+                fr, g = world[nm].pose(t)
+                p = Vector((fr["hips"].x, fr["hips"].y, fr["hips"].z))
+                if nm in prev and (p - prev[nm]).length > 0.45:
+                    print("JUMP", nm, "t=%.2f" % t, "frame", n, "m=%.2f" % (p - prev[nm]).length, g["clip"], [round(v, 2) for v in prev[nm]], "->", [round(v, 2) for v in p])
+                prev[nm] = p
+            if n % 24 == 1: print("POS t=%.0f" % t, {nm: [round(v, 1) for v in world[nm].pose(t)[0]["hips"]] for nm in "ABC"})
+        return
     stage(); setup_render(samples)
     sc = bpy.context.scene
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); sc.camera = cam
