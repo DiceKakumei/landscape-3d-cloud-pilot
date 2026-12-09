@@ -28,7 +28,7 @@ SEGS = dict(
        dict(t0=12.6, clip="sprint to wall climb to crouch idle", yaw=30, blend=0.12),
        dict(t0=14.4, clip="fast run", loop=True, goto=("near", "B", 0.95, 0.0), dur=1.0, z=H, blend=0.25),
        dict(t0=15.4, clip="punch combo", aim="B", z=H, blend=0.15),
-       dict(t0=16.6, clip="fast run", loop=True, goto=("near", "B", 0.8, 0.0), dur=0.3, z=H, blend=0.15),
+       dict(t0=16.6, clip="fast run", loop=True, goto=("near", "B", 1.0, 0.0), dur=0.3, z=H, blend=0.15),
        dict(t0=16.9, clip="mma kick", aim="B", z=H, blend=0.12),
        dict(t0=18.4, clip="fast run", loop=True, goto=(CX[0] - 0.3, 6.4), dur=0.6, z=H, blend=0.2),
        dict(t0=19.0, clip="flying knee punch combo", yaw=180, z=H, zto=0.0, zat=0.4, zdur=0.65, stop=1.05, blend=0.15),
@@ -154,7 +154,8 @@ def effects(sc, t, world, rigs, guns, ev):
                 m = _muzzle(gun)
                 tgt = a_pos + Vector((0, 0, 1.0))
                 d = tgt - m; d.z = 0; d.normalize()
-                side = Vector((d.y, -d.x, 0)) * (0.55 if i % 2 else -0.55)
+                side = Vector((d.y, -d.x, 0)) * 0.55
+                if side.dot(sc.camera.location - a_pos) > 0: side = -side      # 外れ弾はカメラと反対側を通す(画面でAを横切らない)
                 miss = tgt + side + d * 1.6                      # 外れ弾はAの横から後ろへ抜ける(Aの手前を横切らない)
                 if s == "B": miss.z = a_pos.z                    # 撃ち下ろしはAの後ろの足場に当たる
                 d2 = (miss - m).normalized()
@@ -180,17 +181,17 @@ def camera(cam, t, world, look):
     elif t < 5.4:    # 柱の陰のA。弾が柱を削る
         look(cam, V((2.6, -7.8, 1.0)), V((-1.6, -4.6, 1.0)), 30)
     elif t < 7.9:    # Cの肩越し(東から)に、柱のAを撃つ
-        look(cam, C + V((1.0, 0.55, 1.75)), A + V((0, 0, 0.9)), 32)
+        look(cam, C + V((1.6, 0.9, 1.9)), A + V((0, 0, 0.9)), 30)
     elif t < 9.6:    # 走るAを東から追う。屋上のBが撃ち下ろす
         look(cam, A + V((7.5, -1.5, 1.6)), A * 0.75 + B * 0.25 + V((0, 0, 1.2)), 26)
     elif t < 10.6:   # Bの目: 縁から見下ろしても、真下のAは見えない
-        look(cam, B + V((0.3, 0.9, 1.7)), V((B.x - 3.0, -1.5, 0.0)), 30)
+        look(cam, B + V((0.0, 1.2, 1.9)), V((B.x - 2.0, 0.5, 0.0)), 28)
     elif t < 11.6:   # 足元から見上げ: 壁に張り付くAの真上でBが探す
         look(cam, V((1.7, 2.3, 0.35)), V((0.5, 5.0, 2.5)), 22)
     elif t < 12.2:   # Cの肩越し: 足元のAを撃つ
         look(cam, C + V((2.2, -2.6, 1.9)), (C * 0.4 + A * 0.6) + V((0, 0, 1.0)), 30)
     elif t < 14.4:   # 壁を駆け上がる(南東から追う)
-        look(cam, V((0.2, 1.6, 0.5)), A + V((0, 0, lerp(1.0, 3.2, 12.9, 14.2))), 20)
+        look(cam, V((-1.6, 4.3, 0.5)), A + V((0, 0, lerp(1.0, 3.2, 12.9, 14.2))), 20)
     elif t < 14.9:   # 屋上: Bが振り向いて撃つ、Aが突っ込む
         m = (A + B) / 2
         look(cam, m + V((2.6, -5.2, 1.3)), m + V((0, 0, 1.0)), 26)
@@ -198,7 +199,7 @@ def camera(cam, t, world, look):
         look(cam, C + V((3.2, -2.6, 0.9)), C + V((0, 2.0, 1.4)), 26)
     elif t < 17.9:   # 屋上の格闘(南東、屋上の高さ)。蹴りが当たるまで切らない
         m = (A + B) / 2
-        look(cam, m + V((3.6, -3.8, 1.2)), m + V((0, 0, 0.9)), 30)
+        look(cam, m + V((0.5, -4.6, 1.1)), m + V((0, 0, 0.9)), 30)      # 南から: AとBを左右に並べる
     elif t < 19.0:   # Bが屋上から落ちる。下でCが見る
         look(cam, V((8.5, -1.0, 1.4)), V((2.6, 4.6, 1.6)), 26)
     elif t < 20.5:   # 屋上から飛び膝(東から真横、高さが分かる引き)
