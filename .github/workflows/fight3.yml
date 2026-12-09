@@ -59,3 +59,15 @@ jobs:
           ./blender/blender -b --python-exit-code 1 --python scripts/fight3.py -- packdir out ${{ inputs.mode }} ${{ matrix.part }} "${{ inputs.frames }}" ${{ inputs.samples }} 2>&1 | tee run.log
           if [ "${{ matrix.part }}" = "0" ]; then gh release upload "${{ inputs.tag }}" run.log --clobber -R "$GITHUB_REPOSITORY"; fi
           if ls out/*.png >/dev/null 2>&1; then (cd out && zip -q -0 ../part${{ matrix.part }}.zip *.png) && gh release upload "${{ inputs.tag }}" part${{ matrix.part }}.zip --clobber -R "$GITHUB_REPOSITORY"; fi
+  assemble:
+    needs: render
+    if: inputs.frames == ''
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "${{ inputs.tag }}" -p 'part*.zip' -R "$GITHUB_REPOSITORY"
+          mkdir f && for z in part*.zip; do unzip -q -o "$z" -d f; done
+          ffmpeg -y -framerate 24 -i f/f%04d.png -c:v libx264 -crf 20 -pix_fmt yuv420p fight3.mp4
+          gh release upload "${{ inputs.tag }}" fight3.mp4 --clobber -R "$GITHUB_REPOSITORY"
