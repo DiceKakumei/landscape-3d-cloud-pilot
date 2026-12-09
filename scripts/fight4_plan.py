@@ -54,13 +54,13 @@ SEGS = dict(
        dict(t0=15.4, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.3),
        dict(t0=17.47, clip="shooting pistol", speed=0.05, off=1.0, aim="B", blend=0.25),
        dict(t0=18.6, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.2),
-       dict(t0=19.75, clip="standing react large from front", yaw=0, blend=0.05),
+       dict(t0=19.97, clip="standing react large from front", yaw=0, blend=0.04),
        dict(t0=20.9, clip="mma idle", aim="A", blend=0.25),
        dict(t0=21.4, clip="flying back death", yaw=0, stop=0.3, blend=0.1)],
 )
 SHOTS_B = [0.6 + 0.6 * i for i in range(0, 8)] + [8.0, 8.6, 9.2] + [14.55]
 SHOTS_C = [5.6 + 0.5 * i for i in range(0, 5)] + [11.6, 12.1] + [18.8, 19.15]
-RELEASE = dict(B=15.85, C=19.78)                          # 銃が手から離れる時刻
+RELEASE = dict(B=15.85, C=20.0)                          # 銃が手から離れる時刻
 SHOOT_SEGS = ("shooting pistol",)
 
 
