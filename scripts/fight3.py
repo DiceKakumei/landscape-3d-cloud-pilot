@@ -154,14 +154,18 @@ def make_gun(name):
 
 
 def place_gun(gun, arm, side="R"):
+    """銃身は前腕の向き、グリップは手のひらの中に。手の甲側(上)は世界の上"""
     pb = arm.pose.bones
-    h = pb[f"hand.{side}"]
-    wr, tip = arm.matrix_world @ h.head, arm.matrix_world @ h.tail
-    d = (tip - wr).normalized()
-    up = Vector((0, 0, 1)) - d * d.z
+    h, fa = pb[f"hand.{side}"], pb[f"forearm.{side}"]
+    W = arm.matrix_world
+    wr, tip = W @ h.head, W @ h.tail
+    el = W @ fa.head
+    f = (wr - el).normalized()
+    up = Vector((0, 0, 1)) - f * f.z
     if up.length < 1e-3: up = Vector((0, 1, 0))
-    up.normalize(); x = d.cross(up).normalized()
-    gun.matrix_world = Matrix.Translation(wr + d * 0.08 + up * 0.012) @ Matrix((x, d, up)).transposed().to_4x4()
+    up.normalize(); x = f.cross(up).normalized()
+    palm = wr + (tip - wr).normalized() * 0.045
+    gun.matrix_world = Matrix.Translation(palm + up * 0.03) @ Matrix((x, f, up)).transposed().to_4x4()
 
 
 def curl(arm, closed):
@@ -215,6 +219,8 @@ def main():
             f0, f1 = c.frames[0], c.frames[-1]
             tr = f1["hips"] - f0["hips"]
             top = max(fr["ankle"]["L"] for fr in c.frames); topR = max(fr["ankle"]["R"] for fr in c.frames)
+            if n in ("flying knee punch combo", "punch combo", "uppercut", "quick roll to run"):
+                print("TL", n, [(round(i / 6, 2), round(c.at(i / 6)["hips"].y - f0["hips"].y, 2), round(c.at(i / 6)["ankle"]["L"], 2), round(c.at(i / 6)["ankle"]["R"], 2)) for i in range(0, int(c.dur * 6) + 1)])
             print("CLIP", n, "秒", round(c.dur, 2), "移動(x,y,z)", [round(v, 2) for v in tr], "足の最高m", round(max(top, topR), 2), "腰高さ(始め)", round(f0["hips"].z, 2))
         return
     sys.path.append(os.path.dirname(__file__))
