@@ -198,12 +198,17 @@ def hold(ob, kind, side):
     along = (h("middle1") - h("hand")).normalized()
     across = (h("index1") - h("pinky1")).normalized()
     palm = across.cross(along).normalized() * (-1 if side == "L" else 1)
+    if kind == "phone1":
+        # 片手で下げて持つスマホ(調査: リサーチ/2026-12-09_スマホの持ち方.md): 長辺が前腕に沿い、背面が手のひら・指に当たり、画面は手のひらと反対向き
+        zz = along; yy = (-palm - zz * (-palm).dot(zz)).normalized(); xx = yy.cross(zz)
+        at = h("middle1") - along * .035 + palm * .010
+        ob.matrix_world = Matrix.Translation(at) @ Matrix((xx, yy, zz)).transposed().to_4x4()
+        return
     z = (across - palm * across.dot(palm)).normalized(); x = palm
     at = h("middle1") - along * .012 + palm * .036
     y = z.cross(x).normalized(); x = y.cross(z)
-    if kind == "can": at = at + z * GRIP_SHIFT   # 缶の下のほうを握る(飲み口が口に届くように)
+    at = at + z * GRIP_SHIFT   # 缶の下のほうを握る(飲み口が口に届くように)
     ob.matrix_world = Matrix.Translation(at) @ Matrix((x, y, z)).transposed().to_4x4()
-    if kind == "phone1": ob.matrix_world = ob.matrix_world @ Matrix.Rotation(math.pi / 2, 4, "Z")   # 画面が手のひら側(カメラ側)を向く
 
 
 GRIP_SHIFT = TL.get("grip_shift", .04)
