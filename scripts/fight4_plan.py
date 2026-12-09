@@ -30,8 +30,8 @@ SEGS = dict(
        dict(t0=15.4, clip="punch combo", aim="B", z=H, blend=0.15),
        dict(t0=16.5, clip="fast run", loop=True, goto=("near", "B", 1.25, 0.0), dur=0.35, z=H, blend=0.15),
        dict(t0=16.9, clip="mma kick", aim="B", z=H, blend=0.12),
-       dict(t0=18.4, clip="fast run", loop=True, goto=(CX[0] - 0.5, 5.1), dur=0.6, z=H, blend=0.2),
-       dict(t0=19.0, clip="flying knee punch combo", yaw=180, z=H, zto=0.0, zat=0.5, zdur=0.65, stop=1.05, blend=0.15),
+       dict(t0=18.4, clip="fast run", loop=True, goto=(CX[0] - 0.5, 4.8), dur=0.6, z=H, blend=0.2),
+       dict(t0=19.0, clip="flying knee punch combo", yaw=180, z=H, zto=0.0, zat=0.4, zdur=0.6, stop=1.05, blend=0.15),
        dict(t0=20.4, clip="fast run", loop=True, goto=("near", "C", 0.95, 0.0), dur=0.35, blend=0.15),
        dict(t0=20.75, clip="punch combo", aim="C", blend=0.15),
        dict(t0=22.6, clip="mma idle", blend=0.3),
@@ -54,13 +54,13 @@ SEGS = dict(
        dict(t0=15.4, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.3),
        dict(t0=17.47, clip="shooting pistol", speed=0.05, off=1.0, aim="B", blend=0.25),
        dict(t0=18.6, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.2),
-       dict(t0=20.0, clip="standing react large from front", aim="A", blend=0.05),
+       dict(t0=19.95, clip="standing react large from front", aim="A", blend=0.05),
        dict(t0=20.9, clip="mma idle", aim="A", blend=0.25),
-       dict(t0=21.4, clip="flying back death", yaw=0, stop=0.55, blend=0.1)],
+       dict(t0=21.4, clip="flying back death", yaw=0, stop=0.3, blend=0.1)],
 )
 SHOTS_B = [0.6 + 0.6 * i for i in range(0, 8)] + [8.0, 8.6, 9.2] + [14.55]
 SHOTS_C = [5.6 + 0.5 * i for i in range(0, 5)] + [11.6, 12.1] + [18.8, 19.15]
-RELEASE = dict(B=15.85, C=20.03)                          # 銃が手から離れる時刻
+RELEASE = dict(B=15.85, C=19.98)                          # 銃が手から離れる時刻
 SHOOT_SEGS = ("shooting pistol",)
 
 
@@ -92,7 +92,7 @@ def build_set(box):
 
 def lift(nm, t):
     """吹っ飛びの山を抑える(B=屋上から落ちる前に浮きすぎない、C=地面)"""
-    for who, t0, amp, d in (("B", 17.47, -0.45, 0.9), ("C", 21.4, -0.12, 1.4)):
+    for who, t0, amp, d in (("B", 17.47, -0.45, 0.9), ("C", 21.4, -0.25, 1.4)):
         if nm == who and t0 <= t <= t0 + d:
             return amp * math.sin(math.pi * (t - t0) / d)
     return 0.0
