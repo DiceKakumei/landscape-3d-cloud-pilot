@@ -87,8 +87,7 @@ class Actor:
         y = g["y"]
         if g.get("aim"):
             tgt, _ = self.world[g["aim"]].root(t)
-            o, _ = self.root(t)
-            d = tgt - o
+            d = tgt - g["a"]
             y = math.atan2(-d.x, d.y)
         return yaw_frame(f, y, g["a"]), c
 
