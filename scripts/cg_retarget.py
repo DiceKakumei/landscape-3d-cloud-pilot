@@ -42,7 +42,8 @@ class Clip:
                     ankle={s: a["ankle"][s] + (b["ankle"][s] - a["ankle"][s]) * u for s in "LR"})
 
 
-def load_clip(path):
+def load_clip(path, flip=False):
+    """flip=True: 前=-Yの動きを前=+Yのリグ用に、Z軸まわり180度回す"""
     before = set(bpy.data.objects)
     bpy.ops.import_scene.fbx(filepath=path)
     new = [o for o in bpy.data.objects if o not in before]
@@ -64,6 +65,13 @@ def load_clip(path):
             hips=W @ pb["Hips"].head - rest_p["Hips"],
             ankle={s: (W @ pb[side + "Foot"].head).z - rest_p[side + "Foot"].z for s, side in (("L", "Left"), ("R", "Right"))}))
     for o in new: bpy.data.objects.remove(o, do_unlink=True)
+    if flip:
+        from mathutils import Matrix
+        Rz = Matrix.Rotation(math.pi, 3, "Z"); Rq = Rz.to_quaternion()
+        for fr in frames:
+            fr["q"] = {k: Rq @ q @ Rq.inverted() for k, q in fr["q"].items()}
+            fr["hips"] = Rz @ fr["hips"]
+        rest_p = {k: Rz @ v for k, v in rest_p.items()}
     return Clip(fps, frames, dict(pos=rest_p))
 
 
@@ -84,6 +92,7 @@ class Rig:
         self.leg = (self.head["thigh.L"] - self.head["shin.L"]).length + (self.head["shin.L"] - self.head["foot.L"]).length
         self.align = None
         self.prev = {}
+        self.hip = next((k for k, v in bones.items() if v == "Hips"), "hips")   # 腰の骨(銀髪=hips、マネキン=pelvis)
 
     def _align(self, clip):
         A = {}
@@ -95,7 +104,7 @@ class Rig:
         for n in self.order:   # 指先は1つ根元と同じ補正
             if n not in A:
                 p = self.parent[n]
-                A[n] = A[p] if p in A and n[-3] == "3" else Quaternion()
+                A[n] = A[p] if p in A and (n[-3] == "3" or n.startswith("hand.")) else Quaternion()   # 手は前腕と同じ補正
         return A
 
     def pose(self, clip, f):
@@ -104,9 +113,9 @@ class Rig:
         W = {n: (f["q"][self.map[n]] @ A[n]) for n in self.order}
         k = self.leg / clip.leg
         hips = f["hips"] * k
-        P = {"hips": self.head["hips"] + hips}
+        P = {self.hip: self.head[self.hip] + hips}
         for n in self.order:
-            if n != "hips": P[n] = P[self.parent[n]] + W[self.parent[n]] @ (self.head[n] - self.head[self.parent[n]])
+            if n != self.hip: P[n] = P[self.parent[n]] + W[self.parent[n]] @ (self.head[n] - self.head[self.parent[n]])
         low = min(P["foot." + s].z for s in "LR")
         want = min(self.head["foot." + s].z + f["ankle"][s] * k for s in "LR")
         hips.z += want - low
@@ -136,5 +145,5 @@ class Rig:
             pb[n].rotation_mode = "QUATERNION"
             pb[n].rotation_quaternion = q
             if frame: pb[n].keyframe_insert("rotation_quaternion", frame=frame, group=n)
-        pb["hips"].location = self.L["hips"].inverted() @ hips
-        if frame: pb["hips"].keyframe_insert("location", frame=frame, group="hips")
+        pb[self.hip].location = self.L[self.hip].inverted() @ hips
+        if frame: pb[self.hip].keyframe_insert("location", frame=frame, group=self.hip)

@@ -1,0 +1,61 @@
+name: Fight3 (3人の立体戦闘)
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+      mode:
+        default: render
+      parts:
+        default: '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]'
+      frames:
+        default: ''
+      samples:
+        default: '16'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" --title "${{ inputs.tag }}" --notes fight3 || true
+  render:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache Blender
+        id: bcache
+        uses: actions/cache@v4
+        with:
+          path: blender
+          key: blender-5.0.1-linux-x64
+      - name: Download Blender
+        if: steps.bcache.outputs.cache-hit != 'true'
+        run: |
+          for u in https://download.blender.org/release https://mirrors.ocf.berkeley.edu/blender/release https://ftp.nluug.nl/pub/graphics/blender/release https://mirror.clarkson.edu/blender/release; do
+            curl -L -f --retry 3 -o blender.tar.xz "$u/Blender5.0/blender-5.0.1-linux-x64.tar.xz" && tar -xf blender.tar.xz && break
+            echo "failed: $u"; rm -rf blender.tar.xz blender-5.0.1-linux-x64
+          done
+          mv blender-5.0.1-linux-x64 blender
+      - name: Libs
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libegl-mesa0 libgl1-mesa-dri libgles2
+      - name: Render
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download kick-motion -p pack2.zip -R "$GITHUB_REPOSITORY"
+          mkdir packdir && unzip -q pack2.zip -d packdir
+          ./blender/blender -b --python-exit-code 1 --python scripts/fight3.py -- packdir out ${{ inputs.mode }} ${{ matrix.part }} "${{ inputs.frames }}" ${{ inputs.samples }} 2>&1 | tee run.log
+          if [ "${{ matrix.part }}" = "0" ]; then gh release upload "${{ inputs.tag }}" run.log --clobber -R "$GITHUB_REPOSITORY"; fi
+          if ls out/*.png >/dev/null 2>&1; then (cd out && zip -q -0 ../part${{ matrix.part }}.zip *.png) && gh release upload "${{ inputs.tag }}" part${{ matrix.part }}.zip --clobber -R "$GITHUB_REPOSITORY"; fi
