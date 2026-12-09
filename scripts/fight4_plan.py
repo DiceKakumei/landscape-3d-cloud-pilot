@@ -30,7 +30,7 @@ SEGS = dict(
        dict(t0=15.4, clip="punch combo", aim="B", z=H, blend=0.15),
        dict(t0=16.5, clip="fast run", loop=True, goto=("near", "B", 1.25, 0.0), dur=0.35, z=H, blend=0.15),
        dict(t0=16.9, clip="mma kick", aim="B", z=H, blend=0.12),
-       dict(t0=18.4, clip="fast run", loop=True, goto=(CX[0] - 0.5, 4.8), dur=0.6, z=H, blend=0.2),
+       dict(t0=18.4, clip="fast run", loop=True, goto=(CX[0] - 0.4, 5.05), dur=0.6, z=H, blend=0.2),
        dict(t0=19.0, clip="flying knee punch combo", yaw=180, z=H, zto=0.0, zat=0.4, zdur=0.6, stop=1.05, blend=0.15),
        dict(t0=20.4, clip="fast run", loop=True, goto=("near", "C", 0.95, 0.0), dur=0.35, blend=0.15),
        dict(t0=20.75, clip="punch combo", aim="C", blend=0.15),
@@ -54,7 +54,7 @@ SEGS = dict(
        dict(t0=15.4, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.3),
        dict(t0=17.47, clip="shooting pistol", speed=0.05, off=1.0, aim="B", blend=0.25),
        dict(t0=18.6, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.2),
-       dict(t0=19.95, clip="standing react large from front", aim="A", blend=0.05),
+       dict(t0=19.95, clip="standing react large from front", yaw=0, blend=0.05),
        dict(t0=20.9, clip="mma idle", aim="A", blend=0.25),
        dict(t0=21.4, clip="flying back death", yaw=0, stop=0.3, blend=0.1)],
 )
