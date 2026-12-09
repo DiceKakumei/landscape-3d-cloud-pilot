@@ -4,7 +4,7 @@ import bpy, math
 from mathutils import Vector, Matrix, Quaternion
 
 DUR = 30.0
-B_POS, C_POS = (-2.6, 2.95), (3.5, 5.0)
+B_POS, C_POS = (-2.45, 2.7), (3.5, 5.0)
 SEGS = dict(
     A=[dict(t0=0.0, clip="fast run", loop=True, at=(0, -16), yaw=0, goto=(0, -10), dur=2.4),
        dict(t0=2.4, clip="pistol strafe (2)", blend=0.1),
@@ -21,24 +21,24 @@ SEGS = dict(
        dict(t0=14.0, clip="pistol strafe", blend=0.1),
        dict(t0=14.6, clip="pistol strafe (2)", blend=0.1),
        dict(t0=15.2, clip="pistol jump (2)", blend=0.1),
-       dict(t0=16.0, clip="fast run", loop=True, goto=(-0.86, 2.98), dur=0.9, blend=0.1),
+       dict(t0=16.0, clip="fast run", loop=True, goto=("near", "C", 3.7), dur=0.9, blend=0.1),
        dict(t0=16.9, clip="flying knee punch combo", blend=0.1),
-       dict(t0=19.6, clip="punch combo", blend=0.2),
-       dict(t0=21.8, clip="uppercut", blend=0.1),
-       dict(t0=23.3, clip="mma idle", blend=0.3)],
+       dict(t0=18.55, clip="punch combo", blend=0.2),
+       dict(t0=20.8, clip="uppercut", blend=0.1),
+       dict(t0=22.2, clip="mma idle", blend=0.3)],
     B=[dict(t0=0.0, clip="mma idle", at=B_POS, yaw=-152.6),
        dict(t0=0.4, clip="shooting pistol", loop=True, blend=0.3),
        dict(t0=11.3, clip="standing react large from front", yaw=-151, blend=0.05),
        dict(t0=13.0, clip="flying back death", blend=0.1)],
     C=[dict(t0=0.0, clip="mma idle", at=C_POS, yaw=145),
        dict(t0=0.8, clip="shooting pistol", loop=True, blend=0.3),
-       dict(t0=18.2, clip="disarmed", blend=0.1),
-       dict(t0=20.0, clip="standing react large from front", yaw=-150, blend=0.05),
-       dict(t0=22.0, clip="flying back death", blend=0.1)],
+       dict(t0=18.1, clip="disarmed", blend=0.05),
+       dict(t0=19.6, clip="standing react large from front", yaw=-150, blend=0.05),
+       dict(t0=21.2, clip="flying back death", blend=0.1)],
 )
 SHOTS_B = [0.9 + 0.7 * i for i in range(0, 15)]
 SHOTS_C = [1.2 + 0.7 * i for i in range(0, 25)]
-RELEASE = dict(B=11.6, C=18.8)                          # 銃が手から離れる時刻
+RELEASE = dict(B=11.6, C=18.4)                          # 銃が手から離れる時刻
 
 
 def lift(nm, t):
