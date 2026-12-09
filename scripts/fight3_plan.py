@@ -17,7 +17,7 @@ SEGS = dict(
        dict(t0=11.9, clip="uppercut", blend=0.1),
        dict(t0=13.2, clip="fast run", loop=True, goto=(0.5, 0.3), dur=1.4, blend=0.2),
        dict(t0=14.6, clip="fast run", loop=True, goto=(-1.5, 1.0), dur=1.4, blend=0.15),
-       dict(t0=16.0, clip="fast run", loop=True, goto=("near", "C", 3.0, 0.45), dur=0.9, blend=0.1),
+       dict(t0=16.0, clip="fast run", loop=True, goto=("near", "C", 3.3, 0.8), dur=0.9, blend=0.1),
        dict(t0=16.9, clip="flying knee punch combo", blend=0.1),
        dict(t0=18.55, clip="punch combo", blend=0.2),
        dict(t0=20.8, clip="uppercut", blend=0.1),
@@ -125,7 +125,7 @@ def camera(cam, t, world, look):
     elif t < 10.5:
         look(cam, Vector((-3.5, -5.5, 0.5)) + A * 0.3, A + Vector((0, 1.5, 0.9)), 28)
     elif t < 14.0:
-        ax = math.degrees(math.atan2(B.y - A.y, B.x - A.x)); orbit((A + B) / 2, 4.5, 1.9, ax + 90, ax + 125, 10.5, 14.0, 32)
+        ax = math.degrees(math.atan2(B.y - A.y, B.x - A.x)); orbit((A + B) / 2, 4.5, 1.9, ax - 90, ax - 125, 10.5, 14.0, 32)
     elif t < 16.0:
         look(cam, A + Vector((2.0, -3.5, 5.0)), A + Vector((0, 1.0, 0.5)), 30)
     elif t < 19.6:
