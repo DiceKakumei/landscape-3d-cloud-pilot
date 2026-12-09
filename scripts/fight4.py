@@ -67,6 +67,7 @@ class Actor:
             y = math.atan2(-d.x, d.y)
             vel = c.at(c.dur)["hips"] - c.at(0)["hips"]; vel.z = 0   # ループ動作の1周ぶんの移動
             g["speed"] = d.length / (vel.length / c.dur * g["dur"])
+        a = Vector((a.x, a.y, 0))     # 高さはsegzで別に足す
         g["a"], g["y"] = a, y
 
     def seg_at(self, t, upto=None):
@@ -91,15 +92,20 @@ class Actor:
             y = math.atan2(-d.x, d.y)
         return yaw_frame(f, y, g["a"]), c
 
-    def root(self, t, upto=None):
+    def root(self, t, upto=None, noaim=False):
         """t秒の腰の位置(水平)と向き。upto=その番号の手前までのsegで評価"""
         k = self.seg_at(t, upto)
         g = self.segs[k]
         f, c = self.local(g, t)
         hips = f["hips"] - g["h0"]
-        Rz = Quaternion((0, 0, 1), g["y"])
+        y = g["y"]
+        if g.get("aim") and not noaim:       # frame()と同じ向きで位置を出す(相手側は向き固定で、互いの参照を止める)
+            tgt, _ = self.world[g["aim"]].root(t, noaim=True)
+            d = tgt - g["a"]
+            y = math.atan2(-d.x, d.y)
+        Rz = Quaternion((0, 0, 1), y)
         p = Rz @ hips + g["a"]
-        return Vector((p.x, p.y, self.segz(g, t))), g["y"]
+        return Vector((p.x, p.y, self.segz(g, t))), y
 
     @staticmethod
     def segz(g, t):
@@ -257,7 +263,7 @@ def main():
                 if nm in prev and (p - prev[nm]).length > 0.45:
                     print("JUMP", nm, "t=%.2f" % t, "frame", n, "m=%.2f" % (p - prev[nm]).length, g["clip"], [round(v, 2) for v in prev[nm]], "->", [round(v, 2) for v in p])
                 prev[nm] = p
-            if n % 24 == 1: print("POS t=%.0f" % t, {nm: [round(v, 1) for v in world[nm].pose(t)[0]["hips"]] for nm in "ABC"})
+            if n % 12 == 1: print("POS t=%.1f" % t, {nm: [round(v, 1) for v in world[nm].root(t)[0]] for nm in "ABC"})
         return
     stage(); setup_render(samples)
     sc = bpy.context.scene
