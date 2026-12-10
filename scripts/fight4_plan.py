@@ -19,7 +19,7 @@ SEGS = dict(
        dict(t0=2.8, clip="crouch looking around corner", yaw=0, blend=0.35),
        dict(t0=3.4, clip="duck and look around apprehensively", yaw=0, blend=0.25),      # 着弾に身をすくめる
        dict(t0=5.0, clip="crouched for cover against object", yaw=0, blend=0.3),
-       dict(t0=6.2, clip="crouched cover sneaking left", loop=True, goto=(-2.5, -4.25), dur=1.0, blend=0.3),
+       dict(t0=6.35, clip="crouched cover sneaking left", loop=True, goto=(-2.5, -4.25), dur=0.85, blend=0.3),
        dict(t0=7.2, clip="crouched for cover against object", yaw=0, blend=0.25),
        dict(t0=7.6, clip="fast run", loop=True, goto=(-3.0, -2.6), dur=0.6, blend=0.25),
        dict(t0=8.2, clip="fast run", loop=True, goto=(0.4, 4.3), dur=1.4, blend=0.15),
@@ -45,8 +45,8 @@ SEGS = dict(
        dict(t0=17.0, clip="mma idle", yaw=90, z=H, blend=0.2),
        dict(t0=17.47, clip="flying back death", yaw=90, z=H, zto=0.0, zat=0.2, zdur=0.75, blend=0.1)],
     C=[dict(t0=0.0, clip="crouched for cover against object", at=C_POS, yaw=90),
-       dict(t0=4.2, clip="crouch cover to standing ready", yaw=90, blend=0.3),
-       dict(t0=5.4, clip="pistol idle", loop=True, aim="A", blend=0.3),
+       dict(t0=5.15, clip="crouch cover to standing ready", yaw=90, blend=0.25),      # Aが柱に背を預けたのを見て立つ
+       dict(t0=5.95, clip="pistol idle", loop=True, aim="A", blend=0.25),
        dict(t0=7.9, clip="vault over box and hide", at=(7.6, -4.6), yaw=90, blend=0.3),      # 壁を越えて前へ出る
        dict(t0=9.5, clip="gun reload while walking", loop=True, goto=(5.0, -1.5), dur=1.9, blend=0.3),
        dict(t0=11.4, clip="pistol idle", loop=True, aim="A", blend=0.3),
@@ -57,7 +57,7 @@ SEGS = dict(
        dict(t0=19.75, clip="flying back death", yaw=0, stop=0.45, blend=0.03)],      # 飛び膝がとどめ
 )
 SHOTS_B = [0.6 + 0.6 * i for i in range(0, 8)] + [8.0, 8.6, 9.2] 
-SHOTS_C = [5.6 + 0.5 * i for i in range(0, 5)] + [11.6, 11.95] + [18.8, 19.15]
+SHOTS_C = [6.1 + 0.45 * i for i in range(0, 4)] + [11.6, 11.95] + [18.8, 19.15]
 RELEASE = dict(B=15.85, C=19.78)                          # 銃が手から離れる時刻
 SHOOT_SEGS = ("shooting pistol", "pistol idle")
 
@@ -183,8 +183,10 @@ def camera(cam, t, world, look):
         look(cam, B - d * 1.6 + r * 0.6 + V((0, 0, 2.0)), (A + V((0, 0, 0.6))) * 0.6 + V((B.x, 3.5, H - 0.5)) * 0.4, 32)      # 屋上の縁を画面下に入れる
     elif t < 3.0:    # 地面すれすれから見上げ: 転がるAと、屋上のB
         look(cam, A + V((-4.5, -1.2, 0.25)), A + V((0, 4.0, 1.6)), 20)      # 西から(次の柱のカットと同じ側)
-    elif t < 5.4:    # 柱の陰のA。弾が柱を削る
+    elif t < 4.4:    # 柱の陰のA。弾が柱を削る
         look(cam, V((-4.8, -8.2, 1.1)), V((-1.7, -4.6, 1.0)), 30)      # 南西から(前カットと30度以上変える)
+    elif t < 5.4:    # 伏兵: 壁の陰でしゃがむCの肩越しに、Bだけを警戒して背中を見せるA
+        look(cam, C + V((1.3, 0.5, 1.5)), A + V((0, 0, 0.9)), 32)
     elif t < 7.9:    # Cの肩越し(東から)に、柱のAを撃つ
         look(cam, C + V((1.6, 0.9, 1.9)), A + V((0, 0, 0.9)), 30)
     elif t < 10.6:   # 走るAを東から追う。屋上のBが撃ち下ろす
