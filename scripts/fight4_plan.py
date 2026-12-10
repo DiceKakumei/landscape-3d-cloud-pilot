@@ -46,7 +46,8 @@ SEGS = dict(
        dict(t0=17.4, clip="standing react large from front", yaw=90, z=H, blend=0.08),      # 蹴られて2歩よろける
        dict(t0=18.0, clip="flying back death", yaw=90, z=H, zto=0.0, zat=0.1, zdur=0.7, blend=0.15)],      # かかとが縁を外れて落ちる
     C=[dict(t0=0.0, clip="pistol kneeling idle", loop=True, at=C_POS, yaw=90),      # 伏兵: 壁の陰で膝をつき、銃を構えて待つ
-       dict(t0=5.3, clip="pistol idle", loop=True, aim="A", blend=0.4),      # Aが柱に背を預けたのを見て、まっすぐ立って構える
+       dict(t0=5.15, clip="pistol kneel to stand", yaw=90, blend=0.15),      # 構えたまま膝つきから立つ
+       dict(t0=5.9, clip="pistol idle", loop=True, aim="A", blend=0.25),      # Aが柱に背を預けたのを見て、まっすぐ立って構える
        dict(t0=7.9, clip="vault over box and hide", at=(7.6, -4.6), yaw=90, blend=0.3),      # 壁を越えて前へ出る
        dict(t0=9.5, clip="gun reload while walking", loop=True, goto=(5.0, -1.5), dur=1.9, blend=0.3),
        dict(t0=11.4, clip="pistol idle", loop=True, aim="A", blend=0.3),
@@ -161,7 +162,7 @@ def effects(sc, t, world, rigs, guns, ev):
                 if side.dot(sc.camera.location - a_pos) > 0: side = -side      # 外れ弾はカメラと反対側を通す(画面でAを横切らない)
                 miss = tgt + side + d * 1.6                      # 外れ弾はAの横から後ろへ抜ける(Aの手前を横切らない)
                 if s == "B": miss.z = a_pos.z if a_pos.z < 1.0 else a_pos.z + 2.0      # 撃ち下ろしは足場、屋上の同じ高さでは頭上を抜ける
-                else: miss.z = a_pos.z + 1.9                     # 地上からの外れ弾はAの頭の上を抜ける
+                else: miss.z = a_pos.z + 0.3                     # 地上からの外れ弾はAの足元の後ろの地面に当たる(空へ抜けると白い点になる)
                 if cov[0] is not None: miss = tgt
                 d2 = (miss - m).normalized()
                 loc, nrm, _, dist = BVH.ray_cast(m + d2 * 0.3, d2, 40.0)
@@ -182,7 +183,7 @@ def camera(cam, t, world, look):
     V = Vector
     if t < 1.5:      # Bの肩越し(後ろ上)から、走ってくるAを見下ろす
         d = A - B; d.z = 0; d.normalize(); r = V((d.y, -d.x, 0))
-        look(cam, B - d * 1.2 + r * 0.5 + V((0, 0, 1.9)), (A + V((0, 0, 0.8))) * 0.8 + V((B.x, 3.5, H - 0.5)) * 0.2, 50)      # 屋上の縁を画面下に入れる
+        look(cam, B - d * 1.5 + r * 0.9 + V((0, 0, 2.4)), (A + V((0, 0, 0.8))) * 0.8 + V((B.x, 3.5, H - 0.5)) * 0.2, 42)      # 屋上の縁を画面下に入れる
     elif t < 3.0:    # 地面すれすれから見上げ: 転がるAと、屋上のB
         look(cam, A + V((-4.5, -1.2, 0.25)), A + V((0, 4.0, 1.6)), 20)      # 西から(次の柱のカットと同じ側)
     elif t < 4.4:    # 柱の陰のA。弾が柱を削る
