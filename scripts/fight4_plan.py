@@ -45,19 +45,18 @@ SEGS = dict(
        dict(t0=17.0, clip="mma idle", yaw=90, z=H, blend=0.2),
        dict(t0=17.47, clip="flying back death", yaw=90, z=H, zto=0.0, zat=0.2, zdur=0.75, blend=0.1)],
     C=[dict(t0=0.0, clip="crouched for cover against object", at=C_POS, yaw=90),
-       dict(t0=5.15, clip="crouch cover to standing ready", yaw=90, blend=0.25),      # Aが柱に背を預けたのを見て立つ
-       dict(t0=5.95, clip="pistol idle", loop=True, aim="A", blend=0.25),
+       dict(t0=5.3, clip="pistol idle", loop=True, aim="A", blend=0.5),      # Aが柱に背を預けたのを見て、まっすぐ立って構える
        dict(t0=7.9, clip="vault over box and hide", at=(7.6, -4.6), yaw=90, blend=0.3),      # 壁を越えて前へ出る
        dict(t0=9.5, clip="gun reload while walking", loop=True, goto=(5.0, -1.5), dur=1.9, blend=0.3),
        dict(t0=11.4, clip="pistol idle", loop=True, aim="A", blend=0.3),
-       dict(t0=13.0, clip="pistol run", loop=True, goto=CX, dur=2.4, blend=0.3),
+       dict(t0=13.6, clip="pistol run", loop=True, goto=CX, dur=1.8, blend=0.3),
        dict(t0=15.4, clip="pistol idle", loop=True, aim="A", blend=0.3),
        dict(t0=17.47, clip="pistol idle", loop=True, aim="B", blend=0.25),
        dict(t0=18.6, clip="pistol idle", loop=True, aim="A", blend=0.2),
        dict(t0=19.75, clip="flying back death", yaw=0, stop=0.45, blend=0.03)],      # 飛び膝がとどめ
 )
 SHOTS_B = [0.6 + 0.6 * i for i in range(0, 8)] + [8.0, 8.6, 9.2] 
-SHOTS_C = [6.1 + 0.45 * i for i in range(0, 4)] + [11.6, 11.95] + [18.8, 19.15]
+SHOTS_C = [6.1 + 0.45 * i for i in range(0, 4)] + [11.6, 11.95, 12.7, 13.2] + [18.8, 19.15]
 RELEASE = dict(B=15.85, C=19.78)                          # 銃が手から離れる時刻
 SHOOT_SEGS = ("shooting pistol", "pistol idle")
 
@@ -68,6 +67,7 @@ def build_set(box):
     gray, dark, warm = (0.31, 0.31, 0.34), (0.24, 0.24, 0.26), (0.50, 0.32, 0.16)
     obs = [box("set_bld", (x1 - x0, y1 - y0, H), ((x0 + x1) / 2, (y0 + y1) / 2, H / 2), gray)]
     obs.append(box("set_lip", (x1 - x0 + 0.1, 0.12, 0.12), ((x0 + x1) / 2, y0 - 0.0, H + 0.02), dark))   # 屋上の縁
+    obs.append(box("set_eave", (4.5, 0.5, 0.1), (0.75, y0 - 0.25, H - 0.05), dark))   # Aの隠れ場所の上の庇(屋上から真下を隠す)
     for i, (x, y) in enumerate(PIL):
         obs.append(box(f"set_pil{i}", (0.9, 0.9, 3.4), (x, y, 1.7), dark))
     a0, a1, b0, b1 = WALL
@@ -194,7 +194,7 @@ def camera(cam, t, world, look):
     elif False:      # (削除) Bの目
         look(cam, V((B.x, B.y + 0.3, H + 1.65)), V((B.x - 2.5, -1.5, 0.0)), 20)      # Bの頭の位置(B本体は隠す)
     elif t < 11.6:   # 足元から見上げ: 壁に張り付くAの真上でBが探す
-        look(cam, V((2.6, 1.0, 0.3)), V((0.5, 5.0, 1.7)), 18)
+        look(cam, V((1.8, 2.4, 0.4)), V((0.5, 4.4, 2.6)), 18)      # Aの横からあおる: 庇がBの視線を切る
     elif t < 12.2:   # Cの肩越し: 足元のAを撃つ
         look(cam, C + V((2.7, -2.2, 1.9)), (C * 0.4 + A * 0.6) + V((0, 0, 1.0)), 30)
     elif t < 14.2:   # 壁を駆け上がる(南東から追う)

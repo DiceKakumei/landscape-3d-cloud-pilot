@@ -313,7 +313,8 @@ def main():
             fr, g = world[nm].pose(t)
             W, hips, P = rig.pose(clips[g["clip"]], fr)
             if g["clip"] in PLAN.SHOOT_SEGS and g.get("aim"):
-                W, P = aim_fix(rig, W, P, hips, world[g["aim"]].root(t)[0] + Vector((0, 0, 1.0)))
+                dz = PLAN.lift(nm, t) + fr["z"]      # 姿勢は地面基準なので、相手の位置から自分の高さ(屋上など)を引く
+                W, P = aim_fix(rig, W, P, hips, world[g["aim"]].root(t)[0] + Vector((0, 0, 1.0 - dz)))
             hips.z += PLAN.lift(nm, t) + fr["z"]
             rig.apply(W, hips)
             curl(arm, dict(L=(75 if nm == "A" else 55), R=(85 if nm == "A" else 80)))
