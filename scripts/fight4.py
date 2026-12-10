@@ -319,7 +319,9 @@ def main():
             segs = world[nm].segs; ki = segs.index(g); bl = g.get("blend", 0.15)
             w = min(1.0, max(0.0, (t - g["t0"]) / bl)) if ki > 0 else 1.0
             ag, kw = None, 0.0
-            if g["clip"] in PLAN.SHOOT_SEGS and g.get("aim"): ag, kw = g["aim"], w
+            if g["clip"] in PLAN.SHOOT_SEGS and g.get("aim"):
+                gp = segs[ki - 1] if ki > 0 else None
+                ag, kw = g["aim"], (1.0 if gp and gp["clip"] in PLAN.SHOOT_SEGS and gp.get("aim") else w)      # 撃つ→撃つの切り替えでは補正を抜かない
             elif ki > 0 and w < 1.0:
                 gp = segs[ki - 1]
                 if gp["clip"] in PLAN.SHOOT_SEGS and gp.get("aim"): ag, kw = gp["aim"], 1.0 - w
