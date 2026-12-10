@@ -203,7 +203,7 @@ def aim_fix(rig, W, P, hips, tgt):
     d = tgt - P["hand.R"]
     cur = math.atan2(f.z, Vector((f.x, f.y)).length)
     want = math.atan2(d.z, Vector((d.x, d.y)).length)
-    ang = max(-0.7, min(0.7, want - cur))
+    ang = max(-1.2, min(1.2, want - cur))      # 頭上のAも狙えるように
     k = Vector((f.y, -f.x, 0)).normalized()
     W, P = rig.adjust(W, P, {}, {"spine": Quaternion(k, ang)})
     return W, P
