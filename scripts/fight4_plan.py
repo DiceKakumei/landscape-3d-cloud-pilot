@@ -17,7 +17,8 @@ SEGS = dict(
     A=[dict(t0=0.0, clip="fast run", loop=True, at=(0.5, -17), yaw=0, goto=(-1.9, -10.7), dur=1.5),
        dict(t0=1.5, clip="quick roll to run", yaw=0, blend=0.1),
        dict(t0=2.8, clip="crouch looking around corner", yaw=0, blend=0.35),
-       dict(t0=4.6, clip="crouched for cover against object", yaw=0, blend=0.3),
+       dict(t0=3.4, clip="duck and look around apprehensively", yaw=0, blend=0.25),      # 着弾に身をすくめる
+       dict(t0=5.0, clip="crouched for cover against object", yaw=0, blend=0.3),
        dict(t0=6.2, clip="crouched cover sneaking left", loop=True, goto=(-2.5, -4.25), dur=1.0, blend=0.3),
        dict(t0=7.2, clip="crouched for cover against object", yaw=0, blend=0.25),
        dict(t0=7.6, clip="fast run", loop=True, goto=(-3.0, -2.6), dur=0.6, blend=0.25),
@@ -36,7 +37,7 @@ SEGS = dict(
        dict(t0=21.4, clip="nervously looking around left to right -  loop", yaw=200, blend=0.4)],
     B=[dict(t0=0.0, clip="shooting pistol", speed=0.08, off=1.0, at=B_POS, aim="A", z=H),
        dict(t0=9.4, clip="pistol walk", loop=True, goto=(0.4, 5.6), dur=1.2, z=H, blend=0.3),
-       dict(t0=10.6, clip="nervously looking around left to right -  loop", yaw=100, z=H, blend=0.3),      # 遠くを探す(真下は見ない)
+       dict(t0=10.6, clip="looking down and away", yaw=180, z=H, blend=0.3),      # 遠くを探す(真下は見ない)
        dict(t0=12.0, clip="pistol walk", loop=True, goto=(2.0, 6.0), dur=1.3, z=H, blend=0.3),
        dict(t0=13.3, clip="nervously looking around left to right -  loop", yaw=-110, z=H, blend=0.3),
        dict(t0=14.2, clip="shooting pistol", speed=0.08, off=1.0, aim="A", z=H, blend=0.3),
@@ -45,19 +46,20 @@ SEGS = dict(
        dict(t0=17.47, clip="flying back death", yaw=90, z=H, zto=0.0, zat=0.2, zdur=0.75, blend=0.1)],
     C=[dict(t0=0.0, clip="crouched for cover against object", at=C_POS, yaw=90),
        dict(t0=4.2, clip="crouch cover to standing ready", yaw=90, blend=0.3),
-       dict(t0=5.4, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.3),
-       dict(t0=7.9, clip="gun reload while walking", loop=True, goto=(5.0, -1.5), dur=3.5, blend=0.3),
-       dict(t0=11.4, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.3),
+       dict(t0=5.4, clip="pistol idle", loop=True, aim="A", blend=0.3),
+       dict(t0=7.9, clip="vault over box and hide", at=(7.6, -4.6), yaw=90, blend=0.3),      # 壁を越えて前へ出る
+       dict(t0=9.5, clip="gun reload while walking", loop=True, goto=(5.0, -1.5), dur=1.9, blend=0.3),
+       dict(t0=11.4, clip="pistol idle", loop=True, aim="A", blend=0.3),
        dict(t0=13.0, clip="pistol run", loop=True, goto=CX, dur=2.4, blend=0.3),
-       dict(t0=15.4, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.3),
-       dict(t0=17.47, clip="shooting pistol", speed=0.05, off=1.0, aim="B", blend=0.25),
-       dict(t0=18.6, clip="shooting pistol", speed=0.05, off=1.0, aim="A", blend=0.2),
+       dict(t0=15.4, clip="pistol idle", loop=True, aim="A", blend=0.3),
+       dict(t0=17.47, clip="pistol idle", loop=True, aim="B", blend=0.25),
+       dict(t0=18.6, clip="pistol idle", loop=True, aim="A", blend=0.2),
        dict(t0=19.75, clip="flying back death", yaw=0, stop=0.45, blend=0.03)],      # 飛び膝がとどめ
 )
 SHOTS_B = [0.6 + 0.6 * i for i in range(0, 8)] + [8.0, 8.6, 9.2] 
 SHOTS_C = [5.6 + 0.5 * i for i in range(0, 5)] + [11.6, 11.95] + [18.8, 19.15]
 RELEASE = dict(B=15.85, C=19.78)                          # 銃が手から離れる時刻
-SHOOT_SEGS = ("shooting pistol",)
+SHOOT_SEGS = ("shooting pistol", "pistol idle")
 
 
 def build_set(box):
@@ -69,9 +71,9 @@ def build_set(box):
     for i, (x, y) in enumerate(PIL):
         obs.append(box(f"set_pil{i}", (0.9, 0.9, 3.4), (x, y, 1.7), dark))
     a0, a1, b0, b1 = WALL
-    obs.append(box("set_wall", (a1 - a0, b1 - b0, 1.2), ((a0 + a1) / 2, (b0 + b1) / 2, 0.6), warm))
+    obs.append(box("set_wall", (a1 - a0, b1 - b0, 1.0), ((a0 + a1) / 2, (b0 + b1) / 2, 0.5), warm))
     a0, a1, b0, b1 = WALL2
-    obs.append(box("set_wall2", (a1 - a0, b1 - b0, 1.2), ((a0 + a1) / 2, (b0 + b1) / 2, 0.6), warm))
+    obs.append(box("set_wall2", (a1 - a0, b1 - b0, 1.0), ((a0 + a1) / 2, (b0 + b1) / 2, 0.5), warm))
     for i, (x, y) in enumerate(((-9.0, -8.0), (10.5, 6.0), (-10.0, 12.0))):
         box(f"bg{i}", (2.2, 1.6, 1.4), (x, y, 0.7), warm)
     # 弾の当たり判定(セットと床)
