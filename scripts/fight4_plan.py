@@ -24,15 +24,15 @@ SEGS = dict(
        dict(t0=7.6, clip="fast run", loop=True, goto=(-3.0, -2.6), dur=0.6, blend=0.12),
        dict(t0=8.2, clip="fast run", loop=True, goto=(0.4, 4.3), dur=1.4, blend=0.15),
        dict(t0=9.6, clip="crouched for cover against object", yaw=180, blend=0.35),
-       dict(t0=10.1, clip="duck and look around apprehensively", yaw=180, blend=0.4),      # 壁際で上と左右をうかがう(止め絵にしない)
+       dict(t0=10.1, clip="crouch looking around corner", yaw=180, blend=0.4),      # 壁際で上と左右をうかがう(止め絵にしない)
        dict(t0=11.5, clip="fast run", loop=True, goto=(-1.2, 1.7), dur=0.65, blend=0.3),      # 足元に着弾(11.35)してから走り出す
        dict(t0=12.15, clip="fast run", loop=True, goto=(-3.4, 1.9), dur=0.45, blend=0.15),
        dict(t0=12.6, clip="sprint to wall climb to crouch idle", yaw=0, speed=0.8, blend=0.25),      # 壁へ直進
        dict(t0=14.4, clip="fast run", loop=True, goto=("near", "B", 0.7, 0.0), dur=1.0, z=H, blend=0.25),
        dict(t0=15.4, clip="punch combo", aim="B", z=H, blend=0.15),
-       dict(t0=16.5, clip="mma idle", aim="B", z=H, blend=0.2),      # パンチの後は下がらず構えたまま詰める
+       dict(t0=16.15, clip="mma idle", aim="B", z=H, blend=0.25),      # パンチの後は下がらず構えたまま詰める
        dict(t0=16.65, clip="mma kick", aim="B", z=H, blend=0.12),      # パンチ後の間を詰める
-       dict(t0=18.1, clip="fast run", loop=True, goto=(CX[0] - 0.4, 3.45), dur=0.9, z=H, blend=0.2),      # Bが落ちたらすぐ縁へ走る      # Cへ0.3m寄せて膝を胸に当てる
+       dict(t0=17.95, clip="fast run", loop=True, goto=(CX[0] - 0.4, 3.45), dur=1.05, z=H, blend=0.2),      # Bが落ちたらすぐ縁へ走る      # Cへ0.3m寄せて膝を胸に当てる
        dict(t0=19.0, clip="flying knee punch combo", off=0.5, yaw=180, z=H, zto=0.0, zat=0.0, zdur=0.5, stop=1.2, blend=0.15),      # 跳ぶ部分から始めて、落下中に膝
        dict(t0=20.6, clip="mma idle", yaw=180, blend=0.4),
        dict(t0=21.4, clip="nervously looking around left to right -  loop", yaw=200, blend=0.4)],
@@ -50,17 +50,17 @@ SEGS = dict(
        dict(t0=4.5, clip="pistol kneeling idle", loop=True, aim="A", z=0.0, blend=0.35),      # Aが柱に背を預けたら銃を上げる
        dict(t0=5.8, clip="pistol kneel to stand", aim="A", blend=0.15),      # 狙いを付けてから立って撃つ      # 構えたまま膝つきから立つ
        dict(t0=6.4, clip="pistol idle", loop=True, aim="A", blend=0.2),      # Aが柱に背を預けたのを見て、まっすぐ立って構える
-       dict(t0=7.9, clip="vault over box and hide", at=(7.6, -4.6), yaw=90, blend=0.3),      # 壁を越えて前へ出る
+       dict(t0=7.9, clip="vault over box and hide", at=(7.8, -4.6), yaw=90, blend=0.3),      # 壁を越えて前へ出る
        dict(t0=9.5, clip="gun reload while walking", loop=True, goto=(5.0, -1.5), dur=1.9, blend=0.3),
        dict(t0=11.4, clip="pistol idle", loop=True, aim="A", blend=0.3),
-       dict(t0=13.6, clip="pistol run", loop=True, goto=CX, dur=1.8, blend=0.3),
+       dict(t0=13.95, clip="pistol run", loop=True, goto=CX, dur=1.45, blend=0.3),
        dict(t0=15.4, clip="pistol idle", loop=True, aim="A", blend=0.3),
        dict(t0=17.35, clip="pistol idle", loop=True, aim="B", blend=0.25),
-       dict(t0=18.35, clip="pistol idle", loop=True, aim="A", blend=0.2),
+       dict(t0=18.05, clip="pistol idle", loop=True, aim="A", blend=0.2),
        dict(t0=19.55, clip="flying back death", yaw=0, stop=0.45, blend=0.03)],      # 飛び膝がとどめ
 )
 SHOTS_B = [0.6 + 0.6 * i for i in range(0, 8)] + [8.0, 8.6] + [14.95]      # 9.2秒はAが壁際=屋上の縁で射線が切れる(死角)ので撃たない      # 構えたら撃つ(突っ込むAの頭上へ外れる) 
-SHOTS_C = [6.45 + 0.45 * i for i in range(0, 4)] + [11.35, 11.75, 12.7, 13.2] + [18.5, 18.8, 19.15, 19.4]      # 6.45: Aが柱の裏へ動き出した所を撃つ(外れる理由)
+SHOTS_C = [6.45 + 0.45 * i for i in range(0, 4)] + [11.35, 11.75, 12.7, 13.2, 13.55, 13.85] + [18.3, 18.5, 18.8, 19.15, 19.4]      # 6.45: Aが柱の裏へ動き出した所を撃つ(外れる理由)
 RELEASE = dict(B=16.02, C=19.58)                          # 銃が手から離れる時刻
 HIPS = {}                                   # 描画ループが毎コマ入れる各人の腰の実位置
 SHOOT_SEGS = ("shooting pistol", "pistol idle", "pistol kneeling idle", "pistol kneel to stand")
