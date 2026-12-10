@@ -194,6 +194,8 @@ def aim_fix(rig, W, P, hips, tgt, k=1.0):
     """撃つ動きは体と銃の向きがずれているので、右の前腕の向きを測って相手へ合わせる(腰を軸に回し、背骨から上を上下に傾ける)"""
     f = P["hand.R"] - P["forearm.R"]
     d = tgt - P["hand.R"]
+    hd = Vector((d.x, d.y)).length
+    k = k * min(1.0, max(0.0, (hd - 0.6) / 1.2))      # 相手が手の届く距離にいる時は補正を弱める(真下へ体を折らない)
     dy = math.atan2(d.y, d.x) - math.atan2(f.y, f.x)
     dy = ((dy + math.pi) % (2 * math.pi) - math.pi) * k
     Rz = Quaternion((0, 0, 1), dy)
