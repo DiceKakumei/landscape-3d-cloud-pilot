@@ -45,8 +45,8 @@ SEGS = dict(
        dict(t0=17.0, clip="mma idle", yaw=90, z=H, blend=0.2),
        dict(t0=17.4, clip="standing react large from front", yaw=90, z=H, blend=0.08),      # 蹴られて2歩よろける
        dict(t0=18.0, clip="flying back death", yaw=90, z=H, zto=0.0, zat=0.1, zdur=0.7, blend=0.15)],      # かかとが縁を外れて落ちる
-    C=[dict(t0=0.0, clip="crouched for cover against object", at=C_POS, yaw=90),      # 伏兵: 頭を壁より下にして待つ
-       dict(t0=4.5, clip="pistol kneeling idle", loop=True, aim="A", blend=0.35),      # Aが柱に背を預けたら銃を上げる
+    C=[dict(t0=0.0, clip="crouched for cover against object", at=C_POS, yaw=90, z=-0.2),      # 伏兵: 頭を壁より下にして待つ
+       dict(t0=4.5, clip="pistol kneeling idle", loop=True, aim="A", z=0.0, blend=0.35),      # Aが柱に背を預けたら銃を上げる
        dict(t0=5.15, clip="pistol kneel to stand", aim="A", blend=0.15),      # 構えたまま膝つきから立つ
        dict(t0=5.9, clip="pistol idle", loop=True, aim="A", blend=0.25),      # Aが柱に背を預けたのを見て、まっすぐ立って構える
        dict(t0=7.9, clip="vault over box and hide", at=(7.6, -4.6), yaw=90, blend=0.3),      # 壁を越えて前へ出る
