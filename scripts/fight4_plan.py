@@ -58,7 +58,7 @@ SEGS = dict(
        dict(t0=18.35, clip="pistol idle", loop=True, aim="A", blend=0.2),
        dict(t0=19.75, clip="flying back death", yaw=0, stop=0.45, blend=0.03)],      # 飛び膝がとどめ
 )
-SHOTS_B = [0.6 + 0.6 * i for i in range(0, 8)] + [8.0, 8.6, 9.2] + [14.95]      # 構えたら撃つ(突っ込むAの頭上へ外れる) 
+SHOTS_B = [0.6 + 0.6 * i for i in range(0, 8)] + [8.0, 8.6] + [14.95]      # 9.2秒はAが壁際=屋上の縁で射線が切れる(死角)ので撃たない      # 構えたら撃つ(突っ込むAの頭上へ外れる) 
 SHOTS_C = [6.1 + 0.45 * i for i in range(0, 4)] + [11.35, 11.75, 12.7, 13.2] + [18.8, 19.15, 19.4]
 RELEASE = dict(B=15.85, C=19.78)                          # 銃が手から離れる時刻
 SHOOT_SEGS = ("shooting pistol", "pistol idle", "pistol kneeling idle", "pistol kneel to stand")
@@ -174,7 +174,7 @@ def effects(sc, t, world, rigs, guns, ev):
                 fl.hide_render = False; fl.location = m; fl.scale = (min(0.12, 0.025 * (m - sc.camera.location).length),) * 3   # カメラに近い銃口の光は小さく
                 ln = (end - m).length; u = min(1.0, (t - ts) / 0.09)        # 弾は1.2mの光の筋で、2コマで着弾点まで飛ぶ
                 head = m + d2 * (0.3 + (ln - 0.3) * u); tail = head - d2 * min(0.5, (head - m).length)      # 短い筋(長いと奥の物やAを横切って見える)
-                tr.hide_render = ((head + tail) / 2 - sc.camera.location).length < 3.0 or 3.0 <= t < 4.4 or 14.2 <= t < 14.9      # カメラ前の筋と、画面上でAや奥の柱に重なるカットでは筋を出さない(光と着弾だけ)
+                tr.hide_render = ((head + tail) / 2 - sc.camera.location).length < 6.0 or t < 1.5 or 3.0 <= t < 4.4 or 14.2 <= t < 14.9      # カメラ前の筋と、画面上でAや奥の柱に重なるカットでは筋を出さない(光と着弾だけ)
                 tr.location = (head + tail) / 2
                 tr.rotation_euler = d2.to_track_quat("Y", "Z").to_euler(); tr.scale = (0.02, (head - tail).length, 0.02)
                 if loc is None and u >= 1.0: tr.hide_render = True      # 空へ抜けた弾は残さない(白い点になる)
