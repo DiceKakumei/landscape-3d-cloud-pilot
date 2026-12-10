@@ -314,7 +314,7 @@ def main():
             W, hips, P = rig.pose(clips[g["clip"]], fr)
             if g["clip"] in PLAN.SHOOT_SEGS and g.get("aim"):
                 dz = PLAN.lift(nm, t) + fr["z"]      # 姿勢は地面基準なので、相手の位置から自分の高さ(屋上など)を引く
-                W, P = aim_fix(rig, W, P, hips, world[g["aim"]].root(t)[0] + Vector((0, 0, 1.0 - dz)))
+                W, P = aim_fix(rig, W, P, hips, world[g["aim"]].root(t)[0] + Vector((0, 0, (0.4 if nm == "B" else 1.0) - dz)))      # Bの撃ち下ろしは弾の着弾点(足元)へ銃を向ける
             hips.z += PLAN.lift(nm, t) + fr["z"]
             rig.apply(W, hips)
             curl(arm, dict(L=(75 if nm == "A" else 55), R=(85 if nm == "A" else 80)))
