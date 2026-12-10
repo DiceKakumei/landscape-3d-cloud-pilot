@@ -164,6 +164,7 @@ def make_gun(name):
     import bmesh
     mat = bpy.data.materials.new(f"{name}_gun"); mat.use_nodes = True
     mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.04, 0.04, 0.045, 1)
+    mat.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.95      # 日の照り返しが白い点に見えるのを防ぐ
     parts = []
     for nm, size, loc in (("slide", (0.045, 0.26, 0.05), (0, 0.08, 0.04)), ("grip", (0.045, 0.07, 0.12), (0, -0.02, -0.03))):
         bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1.0); bmesh.ops.scale(bm, vec=size, verts=bm.verts)
@@ -189,12 +190,12 @@ def place_gun(gun, arm, side="R"):
     gun.matrix_world = Matrix.Translation(palm + up * 0.03) @ Matrix((x, f, up)).transposed().to_4x4()
 
 
-def aim_fix(rig, W, P, hips, tgt):
+def aim_fix(rig, W, P, hips, tgt, k=1.0):
     """撃つ動きは体と銃の向きがずれているので、右の前腕の向きを測って相手へ合わせる(腰を軸に回し、背骨から上を上下に傾ける)"""
     f = P["hand.R"] - P["forearm.R"]
     d = tgt - P["hand.R"]
     dy = math.atan2(d.y, d.x) - math.atan2(f.y, f.x)
-    dy = (dy + math.pi) % (2 * math.pi) - math.pi
+    dy = ((dy + math.pi) % (2 * math.pi) - math.pi) * k
     Rz = Quaternion((0, 0, 1), dy)
     piv = P[rig.hip].copy()
     W = {n: Rz @ q for n, q in W.items()}
@@ -203,7 +204,7 @@ def aim_fix(rig, W, P, hips, tgt):
     d = tgt - P["hand.R"]
     cur = math.atan2(f.z, Vector((f.x, f.y)).length)
     want = math.atan2(d.z, Vector((d.x, d.y)).length)
-    ang = max(-1.2, min(1.2, want - cur))      # 頭上のAも狙えるように
+    ang = max(-1.2, min(1.2, want - cur)) * k      # 頭上のAも狙えるように
     k = Vector((f.y, -f.x, 0)).normalized()
     W, P = rig.adjust(W, P, {}, {"spine": Quaternion(k, ang)})
     return W, P
@@ -308,14 +309,27 @@ def main():
     for n in todo:
         t = (n - 1) / FPS
         sc.frame_set(1)
+        HIPS = {}
+        PLAN.HIPS = HIPS
         for nm in "ABC":
             rig, arm = rigs[nm]
             fr, g = world[nm].pose(t)
             W, hips, P = rig.pose(clips[g["clip"]], fr)
-            if g["clip"] in PLAN.SHOOT_SEGS and g.get("aim"):
+            # 照準の補正は動きの切り替え(blend)の間に入れ/抜きする(1コマで姿勢が飛ばないように)
+            segs = world[nm].segs; ki = segs.index(g); bl = g.get("blend", 0.15)
+            w = min(1.0, max(0.0, (t - g["t0"]) / bl)) if ki > 0 else 1.0
+            ag, kw = None, 0.0
+            if g["clip"] in PLAN.SHOOT_SEGS and g.get("aim"): ag, kw = g["aim"], w
+            elif ki > 0 and w < 1.0:
+                gp = segs[ki - 1]
+                if gp["clip"] in PLAN.SHOOT_SEGS and gp.get("aim"): ag, kw = gp["aim"], 1.0 - w
+            if ag and kw > 0:
                 dz = PLAN.lift(nm, t) + fr["z"]      # 姿勢は地面基準なので、相手の位置から自分の高さ(屋上など)を引く
-                W, P = aim_fix(rig, W, P, hips, world[g["aim"]].root(t)[0] + Vector((0, 0, (0.4 if nm == "B" else 1.0) - dz)))      # Bの撃ち下ろしは弾の着弾点(足元)へ銃を向ける
+                tp = HIPS[ag] + Vector((0, 0, 0.1)) if ag in HIPS else world[ag].root(t)[0] + Vector((0, 0, 1.0))      # 相手の実際の腰(跳んでいる最中も)を狙う
+                if nm == "B" and tp.z < 1.5: tp = tp - Vector((0, 0, 0.6))      # Bの撃ち下ろしは着弾点(足元)へ
+                W, P = aim_fix(rig, W, P, hips, tp - Vector((0, 0, dz)), kw)
             hips.z += PLAN.lift(nm, t) + fr["z"]
+            HIPS[nm] = P[rig.hip] + Vector((0, 0, PLAN.lift(nm, t) + fr["z"]))      # 腰の実位置(Pは地面基準)
             rig.apply(W, hips)
             curl(arm, dict(L=(75 if nm == "A" else 55), R=(85 if nm == "A" else 80)))
         bpy.context.view_layer.update()
