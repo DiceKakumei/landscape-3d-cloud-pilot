@@ -50,7 +50,7 @@ SEGS = dict(
        dict(t0=4.5, clip="pistol kneeling idle", loop=True, aim="A", z=0.0, blend=0.35),      # Aが柱に背を預けたら銃を上げる
        dict(t0=5.8, clip="pistol kneel to stand", aim="A", blend=0.15),      # 狙いを付けてから立って撃つ      # 構えたまま膝つきから立つ
        dict(t0=6.4, clip="pistol idle", loop=True, aim="A", blend=0.2),      # Aが柱に背を預けたのを見て、まっすぐ立って構える
-       dict(t0=7.9, clip="vault over box and hide", at=(7.8, -4.25), yaw=90, blend=0.3),      # 手前(南)の壁に脚が掛からないよう北へ      # 壁を越えて前へ出る
+       dict(t0=7.9, clip="vault over box and hide", at=(7.8, -5.0), yaw=90, blend=0.3),      # 北側の壁(角)に脚が掛からないよう南へ      # 壁を越えて前へ出る
        dict(t0=9.5, clip="gun reload while walking", loop=True, goto=(5.0, -1.5), dur=1.9, blend=0.3),
        dict(t0=11.4, clip="pistol idle", loop=True, aim="A", blend=0.3),
        dict(t0=13.95, clip="pistol run", loop=True, goto=CX, dur=1.45, blend=0.3),
