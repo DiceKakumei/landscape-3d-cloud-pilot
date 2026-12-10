@@ -56,8 +56,16 @@ def cam(name, d, scenes):
     return o
 C1 = cam("C1_カメラ", P["cams"]["C1_カメラ"], (sc, bg)); C2 = cam("C2_カメラ", P["cams"]["C2_カメラ"], (sc, bg))
 c5d = dict(P["cams"]["C1_カメラ"]); C5 = cam("C5_カメラ", c5d, (ps,))
-t = Vector((-52.05, 0.95, 0.98)); C5.location = (-50.45, 0.20, 1.10)
-C5.rotation_euler = (t - C5.location).to_track_quat("-Z", "Y").to_euler(); ps.camera = C5
+ps.camera = C5   # C1と同じ構図で撮り、合成で左へずらす
+# C2は顔が切れないよう少し引く(目が帯の中央に来る高さ)
+hb = rig.matrix_world @ rig.pose.bones["head"].head; ht = rig.matrix_world @ rig.pose.bones["head"].tail
+face = hb + (ht - hb) * 0.5 + Vector((0.05, 0, 0))
+C2.location = face + Vector((1.25, 0.05, 0.0)); C2.rotation_euler = (face + Vector((0, 0.32, 0)) - C2.location).to_track_quat("-Z", "Y").to_euler()
+# 人物シーンも本編と同じ赤いシルエットで描く
+vl = sc.view_layers.get("赤シルエット")
+if vl is not None and vl.material_override is not None:
+    ps.view_layers[0].material_override = vl.material_override
+print("SIL", vl.name if vl else None, vl.material_override.name if vl and vl.material_override else None)
 main_cam = bpy.data.objects["カメラ.001"]
 for s in (sc, bg):
     for name, f, c in (("C1", 1, C1), ("C2", C2A, C2), ("C3", C3A, main_cam)):
@@ -92,7 +100,7 @@ L(ao.outputs[0], inp(to, "Background"))
 fac = inp(ao, "Fac"); tx = tr.inputs["X"]
 for f, v in ((1, 0), (C5A, 1)):
     fac.default_value = v; fac.keyframe_insert("default_value", frame=f)
-for f, v in ((C5A, -320), (N, 0)):
+for f, v in ((C5A, -480), (N, -170)):
     tx.default_value = v; tx.keyframe_insert("default_value", frame=f)
 to.location.x += 800
 
