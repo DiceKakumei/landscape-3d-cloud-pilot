@@ -21,10 +21,10 @@ SEGS = dict(
        dict(t0=5.0, clip="crouched for cover against object", yaw=0, blend=0.3),
        dict(t0=6.35, clip="crouched cover sneaking left", loop=True, goto=(-2.5, -4.25), dur=0.85, blend=0.3),
        dict(t0=7.2, clip="crouched for cover against object", yaw=0, blend=0.25),
-       dict(t0=7.6, clip="fast run", loop=True, goto=(-3.0, -2.6), dur=0.6, blend=0.25),
+       dict(t0=7.6, clip="fast run", loop=True, goto=(-3.0, -2.6), dur=0.6, blend=0.12),
        dict(t0=8.2, clip="fast run", loop=True, goto=(0.4, 4.3), dur=1.4, blend=0.15),
        dict(t0=9.6, clip="crouched for cover against object", yaw=180, blend=0.35),
-       dict(t0=11.6, clip="fast run", loop=True, goto=(-1.2, 1.7), dur=0.55, blend=0.2),
+       dict(t0=11.4, clip="fast run", loop=True, goto=(-1.2, 1.7), dur=0.75, blend=0.3),
        dict(t0=12.15, clip="fast run", loop=True, goto=(-3.4, 1.9), dur=0.45, blend=0.15),
        dict(t0=12.6, clip="sprint to wall climb to crouch idle", yaw=0, speed=0.8, blend=0.12),      # 壁へ直進
        dict(t0=14.4, clip="fast run", loop=True, goto=("near", "B", 0.7, 0.0), dur=1.0, z=H, blend=0.25),
@@ -40,19 +40,20 @@ SEGS = dict(
        dict(t0=10.6, clip="looking down and away", yaw=180, z=H, blend=0.3),      # 遠くを探す(真下は見ない)
        dict(t0=12.0, clip="pistol walk", loop=True, goto=(2.0, 6.0), dur=1.3, z=H, blend=0.3),
        dict(t0=13.3, clip="nervously looking around left to right -  loop", yaw=-110, z=H, blend=0.3),
-       dict(t0=14.2, clip="shooting pistol", speed=0.08, off=1.0, aim="A", z=H, blend=0.3),
-       dict(t0=15.8, clip="standing react large from front", yaw=90, z=H, blend=0.08),
+       dict(t0=14.6, clip="shooting pistol", speed=0.08, off=1.0, aim="A", z=H, blend=0.25),      # 音で振り向いて構えかけたところへAが届く
+       dict(t0=15.8, clip="standing react large from front", yaw=90, z=H, stop=0.3, blend=0.08),      # パンチの反動は小さく(後ろへ下がりすぎると次が届かない)
        dict(t0=17.0, clip="mma idle", yaw=90, z=H, blend=0.2),
-       dict(t0=17.47, clip="flying back death", yaw=90, z=H, zto=0.0, zat=0.2, zdur=0.75, blend=0.1)],
-    C=[dict(t0=0.0, clip="crouched for cover against object", at=C_POS, yaw=90),
-       dict(t0=5.3, clip="pistol idle", loop=True, aim="A", blend=0.5),      # Aが柱に背を預けたのを見て、まっすぐ立って構える
+       dict(t0=17.4, clip="standing react large from front", yaw=90, z=H, blend=0.08),      # 蹴られて2歩よろける
+       dict(t0=18.0, clip="flying back death", yaw=90, z=H, zto=0.0, zat=0.1, zdur=0.7, blend=0.15)],      # かかとが縁を外れて落ちる
+    C=[dict(t0=0.0, clip="pistol kneeling idle", loop=True, at=C_POS, yaw=90),      # 伏兵: 壁の陰で膝をつき、銃を構えて待つ
+       dict(t0=5.3, clip="pistol idle", loop=True, aim="A", blend=0.4),      # Aが柱に背を預けたのを見て、まっすぐ立って構える
        dict(t0=7.9, clip="vault over box and hide", at=(7.6, -4.6), yaw=90, blend=0.3),      # 壁を越えて前へ出る
        dict(t0=9.5, clip="gun reload while walking", loop=True, goto=(5.0, -1.5), dur=1.9, blend=0.3),
        dict(t0=11.4, clip="pistol idle", loop=True, aim="A", blend=0.3),
        dict(t0=13.6, clip="pistol run", loop=True, goto=CX, dur=1.8, blend=0.3),
        dict(t0=15.4, clip="pistol idle", loop=True, aim="A", blend=0.3),
-       dict(t0=17.47, clip="pistol idle", loop=True, aim="B", blend=0.25),
-       dict(t0=18.6, clip="pistol idle", loop=True, aim="A", blend=0.2),
+       dict(t0=17.6, clip="pistol idle", loop=True, aim="B", blend=0.25),
+       dict(t0=18.35, clip="pistol idle", loop=True, aim="A", blend=0.2),
        dict(t0=19.75, clip="flying back death", yaw=0, stop=0.45, blend=0.03)],      # 飛び膝がとどめ
 )
 SHOTS_B = [0.6 + 0.6 * i for i in range(0, 8)] + [8.0, 8.6, 9.2] 
@@ -90,7 +91,7 @@ def build_set(box):
 
 def lift(nm, t):
     """吹っ飛びの山を抑える(B=屋上から落ちる前に浮きすぎない、C=地面)"""
-    for who, t0, amp, d in (("B", 17.47, -0.45, 0.9), ("C", 19.75, -0.25, 1.2)):
+    for who, t0, amp, d in (("B", 18.0, -0.6, 0.9), ("C", 19.75, -0.25, 1.2)):
         if nm == who and t0 <= t <= t0 + d:
             return amp * math.sin(math.pi * (t - t0) / d)
     return 0.0
@@ -146,7 +147,7 @@ def effects(sc, t, world, rigs, guns, ev):
             back = Quaternion((0, 0, 1), yo) @ Vector((0, -1.0, 0))
             p = o + Vector((0, 0, 1.2)) + back * 0.8 * min(dt, 0.5) + Vector((0, 0, 0.8 * dt - 4.9 * dt * dt))
             p.z = max(p.z, _roof_or_floor(p))
-            gun.matrix_world = Matrix.Translation(p) @ Matrix.Rotation(min(dt, 0.5) / 0.5 * 2.5 * math.pi, 4, "X")
+            gun.matrix_world = Matrix.Translation(p) @ Matrix.Rotation(min(dt, 0.5) / 0.5 * 2.0 * math.pi, 4, "X") @ Matrix.Rotation(min(dt, 0.5) / 0.5 * math.pi / 2, 4, "Y")      # 回りながら落ち、横に寝る
         fl, tr, hit = FX["flash" + s], FX["tr" + s], FX["hit" + s]
         fl.hide_render = tr.hide_render = hit.hide_render = True
         if t >= RELEASE[s]: continue
@@ -170,6 +171,7 @@ def effects(sc, t, world, rigs, guns, ev):
                 head = m + d2 * (0.3 + (ln - 0.3) * u); tail = head - d2 * min(1.2, (head - m).length)
                 tr.hide_render = False; tr.location = (head + tail) / 2
                 tr.rotation_euler = d2.to_track_quat("Y", "Z").to_euler(); tr.scale = (0.02, (head - tail).length, 0.02)
+                if loc is None and u >= 1.0: tr.hide_render = True      # 空へ抜けた弾は残さない(白い点になる)
                 if loc is not None and u >= 1.0:
                     hit.hide_render = False; hit.location = loc; hit.scale = (min(0.12, 0.025 * (loc - sc.camera.location).length),) * 3
 
@@ -180,11 +182,11 @@ def camera(cam, t, world, look):
     V = Vector
     if t < 1.5:      # Bの肩越し(後ろ上)から、走ってくるAを見下ろす
         d = A - B; d.z = 0; d.normalize(); r = V((d.y, -d.x, 0))
-        look(cam, B - d * 1.6 + r * 0.6 + V((0, 0, 2.0)), (A + V((0, 0, 0.6))) * 0.6 + V((B.x, 3.5, H - 0.5)) * 0.4, 32)      # 屋上の縁を画面下に入れる
+        look(cam, B - d * 1.2 + r * 0.5 + V((0, 0, 1.9)), (A + V((0, 0, 0.8))) * 0.8 + V((B.x, 3.5, H - 0.5)) * 0.2, 50)      # 屋上の縁を画面下に入れる
     elif t < 3.0:    # 地面すれすれから見上げ: 転がるAと、屋上のB
         look(cam, A + V((-4.5, -1.2, 0.25)), A + V((0, 4.0, 1.6)), 20)      # 西から(次の柱のカットと同じ側)
     elif t < 4.4:    # 柱の陰のA。弾が柱を削る
-        look(cam, V((-4.8, -8.2, 1.1)), V((-1.7, -4.6, 1.0)), 30)      # 南西から(前カットと30度以上変える)
+        look(cam, V((-4.8, -8.2, 1.1)), V((-0.6, -4.6, 1.0)), 30)      # 南西から。奥にCの壁を入れる
     elif t < 5.4:    # 伏兵: 壁の陰でしゃがむCの肩越しに、Bだけを警戒して背中を見せるA
         look(cam, C + V((1.3, 0.5, 1.5)), A + V((0, 0, 0.9)), 32)
     elif t < 7.9:    # Cの肩越し(東から)に、柱のAを撃つ
@@ -202,9 +204,9 @@ def camera(cam, t, world, look):
     elif t < 14.9:   # 屋上: Bが振り向いて撃つ、Aが突っ込む
         m = (A + B) / 2
         look(cam, m + V((0.5, -6.0, 1.4)), m + V((0, 0, 1.0)), 24)
-    elif t < 15.4:   # 下ではCが建物へ走る
+    elif t < 15.15:   # 下ではCが建物へ走る
         look(cam, C + V((3.2, -2.6, 0.9)), C + V((0, 2.0, 1.4)), 26)
-    elif t < 17.9:   # 屋上の格闘(南東、屋上の高さ)。蹴りが当たるまで切らない
+    elif t < 18.05:   # 屋上の格闘(南東、屋上の高さ)。蹴りが当たるまで切らない
         m = (A + B) / 2
         look(cam, m + V((0.5, -4.6, 1.1)), m + V((0, 0, 0.9)), 30)      # 南から: AとBを左右に並べる
     elif t < 19.0:   # Bが屋上から落ちる。下でCが見る
