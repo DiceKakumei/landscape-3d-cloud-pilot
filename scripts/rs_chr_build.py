@@ -22,11 +22,12 @@ for n, q in P["pose"].items():
 g = bpy.data.objects.get("goblet")
 if g: g.hide_render = g.hide_viewport = True
 src = bpy.data.collections["マネキン"]; src.hide_render = src.hide_viewport = False
+MNQ = [o.name for o in src.all_objects]   # 先に名前で控える(複製後に参照が変わるため)
 
 # ---- C5用の複製(別シーン「人物」。ポーズは後から別に変えられる) ----
 dst = bpy.data.collections.new("マネキン_C5")
 mp = {}
-for o in src.all_objects:
+for o in [bpy.data.objects[n] for n in MNQ]:
     c = o.copy(); c.name = o.name + "_C5"; dst.objects.link(c); mp[o] = c
 for o, c in mp.items():
     if o.parent in mp:
@@ -42,7 +43,7 @@ ps.render.resolution_x, ps.render.resolution_y, ps.render.fps = 1920, 1080, 24
 ps.frame_start, ps.frame_end = 1, N; ps.view_settings.view_transform = sc.view_settings.view_transform
 
 # 本編のマネキンは1〜64コマ目だけ(C3以降は出さない)
-for o in src.all_objects:
+for o in [bpy.data.objects[n] for n in MNQ]:
     if o.type == "MESH":
         for f, h in ((1, False), (C3A, True)):
             o.hide_render = h; o.keyframe_insert("hide_render", frame=f)
@@ -119,7 +120,7 @@ def fcs(idb):
     if not (ad and ad.action): return []
     a = ad.action
     return list(getattr(a, "fcurves", None) or [fc for l in a.layers for st in l.strips for cb in st.channelbags for fc in cb.fcurves])
-for idb in [ng] + list(ts.objects) + list(src.all_objects):
+for idb in [ng] + list(ts.objects) + [bpy.data.objects[n] for n in MNQ]:
     for fc in fcs(idb):
         lin = "人物_位置" in fc.data_path or (idb.name == "歌詞" and fc.data_path == "scale")
         for kp in fc.keyframe_points: kp.interpolation = "LINEAR" if lin else "CONSTANT"
