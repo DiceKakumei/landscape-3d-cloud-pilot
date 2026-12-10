@@ -195,7 +195,7 @@ def aim_fix(rig, W, P, hips, tgt, k=1.0):
     f = P["hand.R"] - P["forearm.R"]
     d = tgt - P["hand.R"]
     hd = Vector((d.x, d.y)).length
-    k = k * min(1.0, max(0.0, (hd - 0.6) / 1.2))      # 相手が手の届く距離にいる時は補正を弱める(真下へ体を折らない)
+    kp = k * min(1.0, max(0.0, (hd - 0.6) / 1.2))      # 相手が手の届く距離にいる時は上下の補正を弱める(真下へ体を折らない)。左右はそのまま
     dy = math.atan2(d.y, d.x) - math.atan2(f.y, f.x)
     dy = ((dy + math.pi) % (2 * math.pi) - math.pi) * k
     Rz = Quaternion((0, 0, 1), dy)
@@ -206,7 +206,7 @@ def aim_fix(rig, W, P, hips, tgt, k=1.0):
     d = tgt - P["hand.R"]
     cur = math.atan2(f.z, Vector((f.x, f.y)).length)
     want = math.atan2(d.z, Vector((d.x, d.y)).length)
-    ang = max(-1.2, min(1.2, want - cur)) * k      # 頭上のAも狙えるように
+    ang = max(-1.2, min(1.2, want - cur)) * kp      # 頭上のAも狙えるように
     k = Vector((f.y, -f.x, 0)).normalized()
     W, P = rig.adjust(W, P, {}, {"spine": Quaternion(k, ang)})
     return W, P
