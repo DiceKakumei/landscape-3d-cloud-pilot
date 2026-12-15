@@ -355,18 +355,18 @@ for s in (-1, 1):
 green.append((Vector((-7.66, -3.1, G + .7)), .6))  # 低い桜の下にのぞく空をふさぐ
 blob("木立の奥", "grove_in", [(c, (r * .7, r * .7, r * .52)) for c, r in green], .2, 1.8, 3)
 blob("遠い桜の奥", "sakura_in", [(c, (r * .68, r * .68, r * .52)) for c, r in pink], .2, 1.8, 3)
-foliage("木立", "grove", green, 1900, .125, 1)
 tube("遠い桜の幹", "bark", stems)
 
 
 def on_trunk(p):
-    """手前の幹の表面に刺さる花"""
+    """手前の幹の表面に刺さる花や葉"""
     for ln in trunks:
         q, r = min(ln, key=lambda v: abs(v[0].z - p.z))
         if abs(p.x - q.x) < r + .08 and p.y < q.y + r:
             return True
 
 
+foliage("木立", "grove", green, 1900, .125, 1, on_trunk)
 foliage("遠い桜", "sakura", pink, 1500, .08, 5, on_trunk)
 hole = [(Vector((5.07, -5.4, G + 4.95)), .55), (Vector((6.35, -5.7, G + 3.35)), .6), (Vector((7.3, -5.3, G + 3.2)), .5), (Vector((5.9, -5.7, G + 2.2)), .5)]  # 右の桜の、空の穴と枝の切れ端をふさぐ
 blob("花の奥2", "sakura_in", [(c, (r * .68, r * .68, r * .55)) for c, r in hole], .2, 1.6, 3)
