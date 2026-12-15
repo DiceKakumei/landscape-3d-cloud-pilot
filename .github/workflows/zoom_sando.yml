@@ -1,0 +1,99 @@
+name: Zoom sando (infinite zoom)
+
+# 確認: gh workflow run zoom_sando.yml -f tag=sando-p1
+# 本番: gh workflow run zoom_sando.yml -f tag=sando-v1 -f frames=all -f samples=96 -f pct=100
+# 結果(Release): sheet.png, frames.zip, zoom_sando.blend / 本番は loop.mp4(3秒) と sando_15s.mp4 も
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+      frames:
+        description: 'コマ番号(カンマ区切り)。all = 0-90'
+        default: "0,18,36,54,72,90"
+      samples:
+        default: "32"
+      pct:
+        default: "50"
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ inputs.tag }}
+  FRAMES: ${{ inputs.frames }}
+
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    outputs:
+      chunks: ${{ steps.c.outputs.chunks }}
+    steps:
+      - id: c
+        run: |
+          python3 - <<'E' >> "$GITHUB_OUTPUT"
+          import json, os
+          f = os.environ["FRAMES"]
+          f = [str(i) for i in range(91)] if f == "all" else f.split(",")
+          n = min(len(f), 18)
+          print("chunks=" + json.dumps([",".join(f[i::n]) for i in range(n)]))
+          E
+
+  render:
+    needs: prep
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      matrix:
+        chunk: ${{ fromJson(needs.prep.outputs.chunks) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: bcache
+        with:
+          path: blender
+          key: blender-5.0.1-linux-x64
+      - if: steps.bcache.outputs.cache-hit != 'true'
+        run: |
+          for u in https://download.blender.org/release https://mirrors.ocf.berkeley.edu/blender/release https://mirror.clarkson.edu/blender/release; do
+            curl -fL --retry 3 -o b.tar.xz "$u/Blender5.0/blender-5.0.1-linux-x64.tar.xz" && xz -t b.tar.xz && break
+          done
+          tar -xf b.tar.xz && mv blender-5.0.1-linux-x64 blender
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libegl1 libgl1 libxi6 libxkbcommon0 libsm6
+      - run: ./blender/blender --background --python-exit-code 1 --python scripts/zoom_sando.py -- out/frames "${{ matrix.chunk }}" ${{ inputs.samples }} ${{ inputs.pct }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 1
+
+  join:
+    needs: render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          command -v ffmpeg && command -v montage || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg imagemagick)
+          cd out && mkdir glow
+          # 明るい所だけぼかして重ねる(灯りのにじみ)
+          for f in frames/*.png; do
+            ffmpeg -nostdin -v error -i "$f" -filter_complex "format=gbrp,split[a][b];[b]lutrgb=r='max(val-150,0)*2':g='max(val-110,0)*1.6':b='max(val-110,0)*1.6',gblur=sigma=${{ inputs.pct }}*0.26[c];[a][c]blend=all_mode=screen:all_opacity=0.4" "glow/$(basename "$f")"
+          done
+          montage $(ls glow/*.png | awk -v n="$(ls glow | wc -l)" 'n<=12 || NR%15==1') -resize 432x -tile 4x -geometry +4+4 -background '#222' sheet.png
+          # 継ぎ目の検査: 0コマ目と90コマ目が同じ絵か
+          if [ -f frames/0000.png ] && [ -f frames/0090.png ]; then
+            (compare -metric RMSE frames/0000.png frames/0090.png diff.png 2>&1 || true) | tee seam.txt
+          fi
+          zip -qr frames.zip glow
+          if [ "$FRAMES" = all ]; then
+            ffmpeg -nostdin -v error -framerate 30 -i glow/%04d.png -frames:v 90 -c:v libx264 -pix_fmt yuv420p -crf 14 loop.mp4
+            ffmpeg -nostdin -v error -stream_loop 4 -framerate 30 -i loop.mp4 -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart sando_15s.mp4
+          fi
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "$TAG" --notes "zoom_sando" || true
+          gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber $(ls sheet.png frames.zip seam.txt diff.png zoom_sando.blend loop.mp4 sando_15s.mp4 2>/dev/null)
