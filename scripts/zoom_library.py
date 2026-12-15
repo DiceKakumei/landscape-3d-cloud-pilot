@@ -360,8 +360,8 @@ foliage("鉢の緑", "leaf", green, 5200, .085, 1)
 
 # 舞う紙
 me = bpy.data.meshes.new("紙")
-me.from_pydata([(u * .7, v, .13 * math.sin(v * 2.2) + .05 * u * v) for v in [-1 + j / 4 for j in range(9)] for u in (-1, 0, 1)], [],
-               [(3 * j + i, 3 * j + i + 1, 3 * j + i + 4, 3 * j + i + 3) for j in range(8) for i in (0, 1)])
+me.from_pydata([(u * .7, v, .13 * math.sin(v * 2.2) + .05 * u * v) for v in [-1 + j / 16 for j in range(33)] for u in [-1 + i / 8 for i in range(17)]], [],
+               [(17 * j + i, 17 * j + i + 1, 17 * j + i + 18, 17 * j + i + 17) for j in range(32) for i in range(16)])
 me.shade_smooth()
 me.materials.append(M["sheet"])
 fly, spots = random.Random(11), [(.06, -1.19), (-.55, -1.65)]  # 画面での位置(横, 高さ)。先頭の2枚は、寄ったとき絨毯の前を横切る
