@@ -21,7 +21,7 @@ M.update(
     base=material("下地", (.006, .007, .011), .55, .1, 9, .003, metal=.3),
     orange=material("橙の板", (.85, .23, .025), .42, .15, 2, .001),
     steel=material("鋼", (.55, .58, .62), .30, .04, 9, metal=1.0),
-    pipe=material("管", (.30, .33, .38), .42, .04, 9, metal=.6),
+    pipe=material("管", (.30, .33, .38), .56, .02, 9, metal=.6),
     cyan=material("青い灯り", (.02, .1, .15), .5, 0, glow=4.0, lamp=CY),
     core=material("青い灯りの芯", (.1, .2, .25), .5, 0, glow=4.0, lamp=((.95, 1.2, 1.25), (1.0, 1.2, 1.25))),
     white=material("白い灯り", (.3, .35, .4), .5, 0, glow=10.0, lamp=((.56, .66, .72), (.74, .78, .78))),
@@ -56,6 +56,13 @@ def add(mat, i, j, u0, u1, t0, t1, h0, h1, inset=0.0):
                          for h, q in ((h0, 0), (h1, inset))])
 
 
+def bolt(i, j, u, h, r=.0048):
+    """隔壁の手前の面に付く六角ボルト(幅 u の 1 は高さ h の .5136)"""
+    if ("plate", i) not in parts:
+        parts["plate", i] = Part(f"plate{i}", "plate", .0022 * -at(i, .5), 2)
+    parts["plate", i].prism([[pt(j, u + r * math.cos(a) / .5136, at(i, t), h + r * math.sin(a)) for a in [k * math.tau / 6 for k in range(6)]] for t in (-.027, -.037)])
+
+
 DOOR = (0, 3)  # 隔壁のある帯
 for i in range(K):
     for j in range(1, 9):
@@ -66,8 +73,6 @@ for i in range(K):
         if deep:  # 隔壁
             for a, b in ((.005, .048), (.092, .145)):  # 2本の縁の間の溝に、流れる灯りを埋める
                 add("hull", i, j, .03, .97, a, b, .08, .097, .006)
-                for k in range(7 if a > .05 else 0):  # ボルト。手前の縁は灯りに掛かるので付けない
-                    add("pipe", i, j, .10 + .13 * k, .115 + .13 * k, (a + b) / 2 - .007, (a + b) / 2 + .007, .096, .100, .002)
             for k in range(4):
                 u = .04 + .23 * k
                 s = Part("流れる灯り", "warm", .0008 * -at(i, 0), 1).prism([[pt(j, x, at(i, t), h) for x, t in ((u, .054), (u + .23, .054), (u + .23, .086), (u, .086))] for h in (.084, .0885)])
@@ -84,11 +89,11 @@ for i in range(K):
                     parts["hull", i] = Part(f"hull{i}", "hull", .0022 * -at(i, .5), 2)
                 parts["hull", i].prism([[pt(j, f(u), at(i, t), h) for u, h in ring] for t in (F, -.029)])
                 for u, h in ((.045, .020), (.088, .060)):
-                    add("pipe", i, j, *sorted((f(u), f(u + .012))), -.035, -.027, h, h + .007)
+                    bolt(i, j, f(u + .006), h + .0035)
             for u0, u1 in ((.125, .28), (.72, .875)) if j % 2 else ((.33, .67),):  # 点検ぶた
                 add("hull", i, j, u0, u1, -.029, F, .049, .074)
                 for u in (u0 + .012, u1 - .022):
-                    add("pipe", i, j, u, u + .010, -.034, -.027, .058, .064)
+                    bolt(i, j, u + .005, .061, .004)
             if j in (3, 7):
                 add("orange", i, j, .40, .60, G_, F, .054, .060)
             for k in range(6):
@@ -101,11 +106,11 @@ for i in range(K):
         if j == 5:  # 床
             for u0, u1 in ((.04, .20), (.80, .96)):
                 add("plate", i, j, u0, u1, t0, .98, 0, .022, .008)
-            for k in range(9):
-                a, b = (t0 + (.98 - t0) * (k + q) / 9 for q in (0, .82))
+            for k in range(6):
+                a, b = (t0 + (.98 - t0) * (k + q) / 6 for q in (0, .74))
                 for u0, u1 in ((.235, .455), (.545, .765)):
-                    add("deck" if (k + i) % 9 else "plate", i, j, u0, u1, a, b, 0, .026, .006)
-                if k % 3 == 1:
+                    add("deck" if (k + i) % 6 else "plate", i, j, u0, u1, a, b, 0, .026, .006)
+                if k % 2:
                     add("cyan", i, j, .488, .512, a, b, .01, .026)
                     add("core", i, j, .4955, .5045, a + .012, b - .012, .02, .0268)
             for u in (.215, .785):
@@ -150,9 +155,12 @@ for i in range(K):
                             add(rnd.choice(("cyan", "white")), i, j, c, c + .022, t, t + .022, h, h + .006)
                     elif kind < .75:  # 点検口
                         add("steel", i, j, u0 + .25 * w, u0 + .75 * w, a + .3 * (b - a), b - .3 * (b - a), h, h + .01, .01)
+    end = .89 if (i + 1) % K in DOOR else .98  # 隔壁の角の板に重なる前で止める
     for j, u in ((4, .965), (6, .035), (8, .965), (2, .035)):  # 床と天井の角に沿う光の線
-        add("cyan", i, j, u - .010, u + .010, .20 if i in DOOR else .11, .98, 0, .022)
-        add("core", i, j, u - .0035, u + .0035, .20 if i in DOOR else .11, .98, .01, .0227)
+        if end < .9:
+            add("plate", i, j, u - .016, u + .016, end - .02, end + .012, 0, .025, .002)
+        add("cyan", i, j, u - .010, u + .010, .20 if i in DOOR else .11, end, 0, .022)
+        add("core", i, j, u - .0035, u + .0035, .20 if i in DOOR else .11, end, .01, .0227)
 for q in parts.values():
     q.done()
 
