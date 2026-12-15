@@ -29,6 +29,8 @@ M.update(
     rock=material("岩", (0.15, 0.13, 0.21), 0.9, 0.4, 1.3, 0.05, top=(0.17, 0.34, 0.12)),
     moss=material("苔", (0.17, 0.33, 0.11), 0.95, 0.45, 2.5, 0.05),
     shade=material("茂みの奥", (0.035, 0.085, 0.045), 0.95, 0.3, 2.5),
+    grove=material("木立", (0.085, 0.24, 0.17), 0.7, 0.4, 1.2, translucent=0.25),
+    grove_in=material("木立の奥", (0.045, 0.12, 0.085), 0.95, 0.3, 2.5),
     bark=material("幹", (0.085, 0.05, 0.05), 0.9, 0.4, 5, 0.03),
     sakura=material("桜", (1.0, 0.66, 0.73), 0.7, 0.08, 1.2, translucent=0.4),
     sakura_in=material("桜の奥", (0.85, 0.36, 0.48), 0.9, 0.15, 2.0),
@@ -266,13 +268,19 @@ for s, x0, y0, z0, k, sway, turn in TREES:
     crown = [base + Vector((s * x, y, z)) * k + Vector([rnd.uniform(-.22, .22) for _ in range(3)]) for x, y, z in
              ((-.75, -.4, 5.3), (.45, -.6, 4.8), (.95, .2, 3.5), (-.15, .4, 6.1), (-1.55, .1, 5.95), (.55, -1.2, 3.8), (-.6, .2, 3.95))]
     fork = base + Vector((-s * .25, .05, 2.0)) * k
-    lines.append([(base - Vector((0, 0, 2.2)), .62 * k)] + [(base.lerp(fork, t) + Vector((s * sway * math.sin(t * turn), .1 * math.sin(t * 4), 0)) * (1 - (1 - t) ** 3), k * (.34 - .12 * t + .05 * max(0, 4 * t - 3) + .12 * max(0, 1 - t * 4) ** 2)) for t in [i / 36 for i in range(37)]])
+    lines.append([(base - Vector((0, 0, 2.2)), .62 * k)] + [(base.lerp(fork, t) + Vector((s * sway * math.sin(t * turn), .1 * math.sin(t * 4), 0)) * (1 - (1 - t) ** 3), k * (.34 - .10 * t + .12 * max(0, 1 - t * 4) ** 2)) for t in [i / 36 for i in range(37)]])
     end = lines[-1][-1][0]
+    up = (end - lines[-1][-2][0]).normalized()
+
+    def limb(c, bend, t):
+        h = t * t * (3 - 2 * t)
+        return end.lerp(c, h) + up * (c - end).length * t * (1 - t) ** 2 + (c - end) * t * t * (t - 1) + bend * math.sin(math.pi * t) * t
+
     for c in crown:
         bend = Vector((rnd.uniform(-.2, .2), rnd.uniform(-.2, .2), .35))
-        lines.append([(end.lerp(c, t) + bend * math.sin(math.pi * t), k * .19 * (1 - t) ** 1.4 + .03) for t in [i / 30 for i in range(31)]])
+        lines.append([(limb(c, bend, .75 * t), k * .24 * (1 - t) ** 1.2 + .02 * t) for t in [i / 30 for i in range(31)]])
         r = rnd.uniform(.85, 1.1) * k
-        balls += [(c, r), (end.lerp(c, .72) + bend * .77, .5 * k), (end.lerp(c, .5) + bend, .42 * k)]  # 枝先が黒くのぞかないよう花で包む
+        balls += [(c, r), (limb(c, bend, .72), .5 * k), (limb(c, bend, .5), .42 * k)]  # 枝先が黒くのぞかないよう花で包む
         for _ in range(4):
             d = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, .7))).normalized()
             balls.append((c + d * r * .85, r * rnd.uniform(.42, .6)))
@@ -321,32 +329,40 @@ for i in range(130):
 
 # 丘の向こうの木立と山。奥の組(x<4)には重ならない所から外側だけに立てる
 # (乱数を使うものは最後に置き、ほかの物の並びを変えない)
-green, pink = [], []
+green, pink, stems = [], [], []
 for s in (-1, 1):
     x = 3.6  # 内側は低い茂みから始め、奥の組との間をふさぐ
     while x < 30:
         t = min(1, (x - 3.6) / 6.5)
         r = rnd.uniform(.6, 1.15) * (.75 + .35 * t)
         c = Vector((s * x, -3.5 + rnd.uniform(-.35, .35), G + .4 + .8 * t + rnd.uniform(-.5, .6) * t))
-        crown = pink if t > .3 and rnd.random() < .45 else green  # 葉の木と桜をまぜる
+        crown = pink if t > .3 and rnd.random() < .55 else green  # 葉の木と桜をまぜる
+        low = c - Vector((0, 0, r))
+        if crown is pink:
+            c = c + Vector((0, -.35, .75))
+            stems.append([(low.lerp(c, i / 8) + Vector((.06 * math.sin(i), -.3 * (1 - i / 8), 0)), .13 - .006 * i) for i in range(9)])
         crown.append((c, r))
         for _ in range(int(4 * t + .5)):
             crown.append((c + Vector((rnd.uniform(-.6, .6), rnd.uniform(-.3, .2), rnd.uniform(.4, .95))) * r, r * rnd.uniform(.5, .75)))
-        green.append((c - Vector((0, 0, r)), r * 1.2))
+        green.append((low, r * 1.2))
         x += r * rnd.uniform(.6, .95)
-blob("木立の奥", "shade", [(c, (r * .8,) * 3) for c, r in green], .2, 1.8, 3)
-blob("遠い桜の奥", "sakura_in", [(c, (r * .72,) * 3) for c, r in pink], .2, 1.8, 3)
-foliage("木立", "leaf", green, 2400, .10, 1)
+blob("木立の奥", "grove_in", [(c, (r * .7, r * .7, r * .52)) for c, r in green], .2, 1.8, 3)
+blob("遠い桜の奥", "sakura_in", [(c, (r * .68, r * .68, r * .52)) for c, r in pink], .2, 1.8, 3)
+foliage("木立", "grove", green, 1900, .125, 1)
+tube("遠い桜の幹", "bark", stems)
 foliage("遠い桜", "sakura", pink, 900, .08, 5)
-hole = [(Vector((5.07, -5.4, G + 4.95)), .55)]  # 右手前の桜に空いた空の穴をふさぐ
+hole = [(Vector((5.07, -5.4, G + 4.95)), .55), (Vector((6.35, -5.7, G + 3.35)), .6)]  # 右の桜の、空の穴と枝の切れ端をふさぐ
 blob("花の奥2", "sakura_in", [(c, (r * .68, r * .68, r * .55)) for c, r in hole], .2, 1.6, 3)
 foliage("桜2", "sakura", hole, 1500, .075, 5)
 extra = []
 for c, r in hills:
-    for _ in range(90):
+    for _ in range(150):
         d = Vector((rnd.gauss(0, 1), -abs(rnd.gauss(0, 1)), rnd.gauss(.7, .6))).normalized()
         extra.append((Vector(c) + Vector((d.x * r[0], d.y * r[1], d.z * r[2])), rnd.uniform(.3, .6)))
 foliage("丘の葉2", "leaf", extra, 1500, .085, 1)
+edge_ = [(Vector((s * 2.38, -11.9 + .13 * i, slope(-11.9 + .13 * i) + .04)), rnd.uniform(.12, .19)) for s in (-1, 1) for i in range(31)]
+blob("袖石の脇の芯", "grove_in", [(c, (r * .75,) * 3) for c, r in edge_], .1, 2, 3)
+foliage("袖石の脇の草", "leaf", edge_, 9000, .045, 1)
 
 
 def ridge(name, tone):
