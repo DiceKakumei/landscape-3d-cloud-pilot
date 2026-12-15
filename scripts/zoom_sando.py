@@ -28,7 +28,7 @@ M.update(
     rock=material("岩", (0.15, 0.13, 0.21), 0.9, 0.4, 1.3, 0.05, top=(0.17, 0.34, 0.12)),
     moss=material("苔", (0.17, 0.33, 0.11), 0.95, 0.45, 2.5, 0.05),
     shade=material("茂みの奥", (0.035, 0.085, 0.045), 0.95, 0.3, 2.5),
-    ridge=material("遠い林", (0.030, 0.020, 0.070), 1.0, 0.2, 1.5),
+    ridge=material("遠い林", (0.044, 0.028, 0.090), 1.0, 0.2, 1.5),
     ridge_far=material("遠い山", (0.055, 0.032, 0.115), 1.0, 0.1, 0.8),
     bark=material("幹", (0.085, 0.05, 0.05), 0.9, 0.4, 5, 0.03),
     sakura=material("桜", (1.0, 0.66, 0.73), 0.7, 0.08, 1.2, translucent=0.4),
@@ -123,13 +123,15 @@ foliage("丘の葉", "leaf", cover, 1500, .085, 1)
 foliage("丘の花", "sakura", [q for q in cover if noise.noise(q[0] * .9) > .08], 620, .06, 5)
 
 # 丘の向こうの林と山。奥の組(x<4)には重ならない所から外側だけに立てる
-for name, mat, y, h, amp, fine in (("遠い山", "ridge_far", -3.3, 2.6, 1.5, 0), ("遠い林", "ridge", -3.6, 1.5, .7, .16)):
+for name, mat, y, h, amp, fine in (("遠い山", "ridge_far", -3.3, 2.6, 1.5, 0), ("遠い林", "ridge", -3.6, 1.2, .7, .22)):
     for s in (-1, 1):
         vs, n = [], 400
         for i in range(n + 1):
             x = 4.4 + 22 * i / n
             top = h + amp * noise.noise(Vector((x * .28, 5 * s, h))) + fine * abs(noise.noise(Vector((x * 3.1, s, 0)))) * 2 + fine * noise.noise(Vector((x * 9, s, 3)))
-            vs += [(s * x, y, G - 4), (s * x, y, G + top * min(1, .35 + (x - 4.4) / 2.5))]
+            t = min(1, (x - 4.4) / 4.5)
+            t = t * t * (3 - 2 * t)  # 内側の端は茂みの陰まで下げ、切り口を見せない
+            vs += [(s * x, y, G - 4), (s * x, y, G - 1.6 + (top + 1.6) * t)]
         me = bpy.data.meshes.new(name)
         me.from_pydata(vs, [], [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(n)])
         link(name, me, mat)
