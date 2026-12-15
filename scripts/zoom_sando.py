@@ -28,9 +28,7 @@ M.update(
     step=material("石段", (0.58, 0.53, 0.56), 0.8, 0.18, 1.7, 0.015),
     rock=material("岩", (0.15, 0.13, 0.21), 0.9, 0.4, 1.3, 0.05, top=(0.17, 0.34, 0.12)),
     moss=material("苔", (0.17, 0.33, 0.11), 0.95, 0.45, 2.5, 0.05),
-    shade=material("茂みの奥", (0.035, 0.085, 0.045), 0.95, 0.3, 2.5),
-    grove=material("木立", (0.085, 0.24, 0.17), 0.7, 0.4, 1.2, translucent=0.25),
-    grove_in=material("木立の奥", (0.045, 0.12, 0.085), 0.95, 0.3, 2.5),
+    shade=material("茂みの奥", (0.025, 0.105, 0.050), 0.95, 0.3, 2.5),
     bark=material("幹", (0.085, 0.05, 0.05), 0.9, 0.4, 5, 0.03),
     sakura=material("桜", (1.0, 0.66, 0.73), 0.7, 0.08, 1.2, translucent=0.4),
     sakura_in=material("桜の奥", (0.85, 0.36, 0.48), 0.9, 0.15, 2.0),
@@ -39,6 +37,13 @@ M.update(
     paper=material("紙垂", (1.0, 0.97, 0.93), 0.8, 0.02),
     lamp=material("灯り", (0.5, 0.25, 0.08), 0.6, 0.05, glow=16.0),
 )
+
+C["haze"] = (0.85, 0.45, 0.56)  # 木立だけ霞を紫寄りに。緑に橙の霞が混ざると枯れ木の色になる
+M.update(
+    grove=material("木立", (0.085, 0.24, 0.17), 0.7, 0.4, 1.2, translucent=0.25),
+    grove_in=material("木立の奥", (0.045, 0.12, 0.085), 0.95, 0.3, 2.5),
+)
+C["haze"] = HAZE
 
 # ---------- 参道1組 ----------
 B = -2.16  # 石段の下端の高さ
@@ -339,24 +344,25 @@ for s in (-1, 1):
         crown = pink if t > .3 and rnd.random() < .55 and not (s < 0 and 11.7 < x < 12.9) else green  # 葉の木と桜をまぜる(左に1本だけ離れて丸い玉に見える桜は葉の木にする)
         low = c - Vector((0, 0, r))
         if crown is pink:
-            c = c + Vector((0, -.35, .75))
-            stems.append([(low.lerp(c, i / 8) + Vector((.06 * math.sin(i), -.3 * (1 - i / 8), 0)), .13 - .006 * i) for i in range(9)])
+            c = c + Vector((0, -.9, .9))
+            stems.append([(low.lerp(c, i / 8) + Vector((.06 * math.sin(i), -.9 - .1 * i / 8 + .1, 0)) - Vector((0, -.9 * i / 8, 0)), .13 - .006 * i) for i in range(9)])
         crown.append((c, r))
         for _ in range(int(4 * t + .5)):
             crown.append((c + Vector((rnd.uniform(-.6, .6), rnd.uniform(-.3, .2), rnd.uniform(.4, .95))) * r, r * rnd.uniform(.5, .75)))
         green.append((low, r * 1.2))
         x += r * rnd.uniform(.6, .95)
+green.append((Vector((-7.66, -3.1, G + .7)), .6))  # 低い桜の下にのぞく空をふさぐ
 blob("木立の奥", "grove_in", [(c, (r * .7, r * .7, r * .52)) for c, r in green], .2, 1.8, 3)
 blob("遠い桜の奥", "sakura_in", [(c, (r * .68, r * .68, r * .52)) for c, r in pink], .2, 1.8, 3)
 foliage("木立", "grove", green, 1900, .125, 1)
 tube("遠い桜の幹", "bark", stems)
-foliage("遠い桜", "sakura", pink, 900, .08, 5)
-hole = [(Vector((5.07, -5.4, G + 4.95)), .55), (Vector((6.35, -5.7, G + 3.35)), .6)]  # 右の桜の、空の穴と枝の切れ端をふさぐ
+foliage("遠い桜", "sakura", pink, 1500, .08, 5)
+hole = [(Vector((5.07, -5.4, G + 4.95)), .55), (Vector((6.35, -5.7, G + 3.35)), .6), (Vector((7.3, -5.3, G + 3.2)), .5), (Vector((5.9, -5.7, G + 2.2)), .5)]  # 右の桜の、空の穴と枝の切れ端をふさぐ
 blob("花の奥2", "sakura_in", [(c, (r * .68, r * .68, r * .55)) for c, r in hole], .2, 1.6, 3)
-foliage("桜2", "sakura", hole, 1500, .075, 5)
+foliage("桜2", "sakura", hole, 2600, .075, 5)
 extra = []
 for c, r in hills:
-    for _ in range(150):
+    for _ in range(220):
         d = Vector((rnd.gauss(0, 1), -abs(rnd.gauss(0, 1)), rnd.gauss(.7, .6))).normalized()
         extra.append((Vector(c) + Vector((d.x * r[0], d.y * r[1], d.z * r[2])), rnd.uniform(.3, .6)))
 foliage("丘の葉2", "leaf", extra, 1500, .085, 1)
