@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from zoom_lib import C, M, Part, drive, finish, material, rnd, tube, wave
 
 HAZE = (.62, .93, 1.0)
-C.update(haze=HAZE, haze_depth=4.6, haze_along=True, haze_pow=3.0)
+C.update(haze=HAZE, haze_depth=4.6, haze_along=True, haze_pow=2.4)
 W = wave()
 CY = (.06, .55, 1.0), (.45, .95, 1.0)
 M.update(
@@ -20,7 +20,7 @@ M.update(
     deck=material("床板", (.40, .43, .48), .5, .02, 9, metal=.25),
     base=material("下地", (.006, .007, .011), .55, .1, 9, .003, metal=.3),
     orange=material("橙の板", (.85, .23, .025), .42, .15, 2, .001),
-    steel=material("鋼", (.55, .58, .62), .30, .04, 9, metal=1.0),
+    steel=material("鋼", (.50, .53, .57), .55, .04, 9, metal=.35),
     pipe=material("管", (.30, .33, .38), .56, .02, 9, metal=.6),
     cyan=material("青い灯り", (.02, .1, .15), .5, 0, glow=4.0, lamp=CY),
     core=material("青い灯りの芯", (.1, .2, .25), .5, 0, glow=4.0, lamp=((.95, 1.2, 1.25), (1.0, 1.2, 1.25))),
@@ -90,7 +90,7 @@ for i in range(K):
                 parts["hull", i].prism([[pt(j, f(u), at(i, t), h) for u, h in ring] for t in (F, -.029)])
                 for u, h in ((.038, .0305), (.072, .0545)):
                     bolt(i, j, f(u + .006), h + .0035)
-            for u0, u1 in ((.125, .28), (.72, .875)) if j % 2 else ((.33, .67),):  # 点検ぶた
+            for u0, u1 in ((.125, .28), (.72, .875)) if j % 2 else ((.385, .615),):  # 点検ぶた
                 add("hull", i, j, u0, u1, -.029, F, .049, .074)
                 for u in (u0 + .012, u1 - .022):
                     bolt(i, j, u + .005, .061, .004)
