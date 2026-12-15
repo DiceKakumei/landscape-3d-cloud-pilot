@@ -84,7 +84,7 @@ for i in range(16):
         d = rnd.uniform(1.3, 2.4)
         a, b = max(x, -XW), min(x + d, XW)
         if b - a > .05:
-            p.box((b - a - .012, .375, .06), ((a + b) / 2, y + .194, G - .03))
+            p.box((b - a - .002, .375, .06), ((a + b) / 2, y + .194, G - .03))
         x += d
 rnd.setstate(after)
 p.done()
@@ -237,7 +237,7 @@ def contact():
     m.node_tree.nodes.clear()
     N, L = m.node_tree.nodes.new, m.node_tree.links.new
     tc, gr, k, tr, df, mx, o = (N(f"ShaderNode{t}") for t in ("TexCoord", "TexGradient", "Math", "BsdfTransparent", "BsdfDiffuse", "MixShader", "OutputMaterial"))
-    gr.gradient_type, k.operation, k.inputs[1].default_value = "SPHERICAL", "MULTIPLY", 2.2
+    gr.gradient_type, k.operation, k.inputs[1].default_value = "SPHERICAL", "MULTIPLY", 1.6
     k.use_clamp, df.inputs[0].default_value = True, (.004, .002, .001, 1)
     for a, b in ((tc.outputs["Object"], gr.inputs[0]), (gr.outputs["Fac"], k.inputs[0]), (k.outputs[0], mx.inputs[0]), (tr.outputs[0], mx.inputs[1]), (df.outputs[0], mx.inputs[2]), (mx.outputs[0], o.inputs[0])):
         L(a, b)
@@ -367,11 +367,11 @@ for i in range(36):
     ob = bpy.data.objects.new("紙", me)
     UNIT.objects.link(ob)
     c = (rnd.choice((-1, 1)) * rnd.uniform(1.0, 2.7), rnd.uniform(-11, -8.6), rnd.uniform(-1.2, 5))
-    if .8 < abs(c[0]) < 2.1 and abs(c[2] * .985 + c[1] * .174 + 1.4) < .9:  # 本の山の前を通さない
-        c = (math.copysign(2.45, c[0]), *c[1:])
     sy = c[2] * .985 + c[1] * .174  # 画面での高さ
-    if 1.6 < abs(c[0]) < 2.8 and min(abs(sy + .64), abs(sy + 3.0)) < .6:  # 親柱の灯りの前を通さない
-        c = (math.copysign(2.95, c[0]), *c[1:])
+    if sy < -.05:  # 石段・本の山・親柱の灯りの前を通さず、外側の羽目板の前へ
+        c = (math.copysign(3.15 + .18 * (i % 9), c[0]), *c[1:])
+    elif abs(c[0]) > 2.1 and sy < 1.1:  # 壁の灯りの前を通さない
+        c = (math.copysign(1.75, c[0]), *c[1:])
     ob.scale = (rnd.uniform(.07, .13),) * 3
     if i > 33:  # 寄ったとき絨毯の前を横切る2枚
         c, ob.scale = ((.06, -9.2, .42), (-.55, -9.6, .02))[i - 34], (.10,) * 3
