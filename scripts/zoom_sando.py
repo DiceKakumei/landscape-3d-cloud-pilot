@@ -323,11 +323,11 @@ for i in range(130):
 # (乱数を使うものは最後に置き、ほかの物の並びを変えない)
 green, pink = [], []
 for s in (-1, 1):
-    x = 4.3  # 内側は低い茂みから始め、奥の組との間をふさぐ
+    x = 3.6  # 内側は低い茂みから始め、奥の組との間をふさぐ
     while x < 30:
-        t = min(1, (x - 4.3) / 6)
+        t = min(1, (x - 3.6) / 6.5)
         r = rnd.uniform(.6, 1.15) * (.75 + .35 * t)
-        c = Vector((s * x, -3.5 + rnd.uniform(-.35, .35), G + .05 + 1.1 * t + rnd.uniform(-.5, .6) * t))
+        c = Vector((s * x, -3.5 + rnd.uniform(-.35, .35), G + .4 + .8 * t + rnd.uniform(-.5, .6) * t))
         crown = pink if t > .3 and rnd.random() < .45 else green  # 葉の木と桜をまぜる
         crown.append((c, r))
         for _ in range(int(4 * t + .5)):
@@ -336,7 +336,7 @@ for s in (-1, 1):
         x += r * rnd.uniform(.6, .95)
 blob("木立の奥", "shade", [(c, (r * .8,) * 3) for c, r in green], .2, 1.8, 3)
 blob("遠い桜の奥", "sakura_in", [(c, (r * .72,) * 3) for c, r in pink], .2, 1.8, 3)
-foliage("木立", "leaf", green, 1300, .09, 1)
+foliage("木立", "leaf", green, 2400, .10, 1)
 foliage("遠い桜", "sakura", pink, 900, .08, 5)
 extra = []
 for c, r in hills:
