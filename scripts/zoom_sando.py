@@ -125,13 +125,13 @@ foliage("丘の花", "sakura", [q for q in cover if noise.noise(q[0] * .9) > .08
 # 丘の向こうの林と山。奥の組(x<4)には重ならない所から外側だけに立てる
 for name, mat, y, h, amp, fine in (("遠い山", "ridge_far", -3.3, 2.6, 1.5, 0), ("遠い林", "ridge", -3.6, 1.2, .7, .22)):
     for s in (-1, 1):
-        vs, n = [], 400
+        vs, n = [], 1100
         for i in range(n + 1):
-            x = 4.4 + 22 * i / n
+            x = 4.4 + 60 * i / n
             top = h + amp * noise.noise(Vector((x * .28, 5 * s, h))) + fine * abs(noise.noise(Vector((x * 3.1, s, 0)))) * 2 + fine * noise.noise(Vector((x * 9, s, 3)))
             t = min(1, (x - 4.4) / 4.5)
             t = t * t * (3 - 2 * t)  # 内側の端は茂みの陰まで下げ、切り口を見せない
-            vs += [(s * x, y, G - 4), (s * x, y, G - 1.6 + (top + 1.6) * t)]
+            vs += [(s * x, y, G - 30), (s * x, y, G - 1.6 + (top + 1.6) * t)]
         me = bpy.data.meshes.new(name)
         me.from_pydata(vs, [], [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(n)])
         link(name, me, mat)
