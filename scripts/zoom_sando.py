@@ -10,13 +10,13 @@ import os
 import sys
 
 import bpy
-from mathutils import Vector
+from mathutils import Vector, noise
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from zoom_lib import C, M, UNIT, Part, blob, drive, finish, foliage, link, material, rnd, tube, wave
 
 S, PITCH, HAZE = 0.25, math.radians(14), (1.0, 0.52, 0.42)
-C.update(haze=HAZE)
+C.update(haze=HAZE, haze_pow=1.25)
 W = wave()
 
 M.update(
@@ -27,6 +27,9 @@ M.update(
     step=material("石段", (0.58, 0.53, 0.56), 0.8, 0.18, 1.7, 0.015),
     rock=material("岩", (0.15, 0.13, 0.21), 0.9, 0.4, 1.3, 0.05, top=(0.17, 0.34, 0.12)),
     moss=material("苔", (0.17, 0.33, 0.11), 0.95, 0.45, 2.5, 0.05),
+    shade=material("茂みの奥", (0.035, 0.085, 0.045), 0.95, 0.3, 2.5),
+    ridge=material("遠い林", (0.030, 0.020, 0.070), 1.0, 0.2, 1.5),
+    ridge_far=material("遠い山", (0.055, 0.032, 0.115), 1.0, 0.1, 0.8),
     bark=material("幹", (0.085, 0.05, 0.05), 0.9, 0.4, 5, 0.03),
     sakura=material("桜", (1.0, 0.66, 0.73), 0.7, 0.08, 1.2, translucent=0.4),
     sakura_in=material("桜の奥", (0.85, 0.36, 0.48), 0.9, 0.15, 2.0),
@@ -108,16 +111,28 @@ for s in (-1, 1):
 blob("岩", "rock", rocks, 0.38, 1.5)
 
 # 左右へ続く丘。奥の組の輪郭を、手前の鳥居の外まで広げる(下端は踊り場の陰に隠れる)
-hills = [((s * x, y, z - rz), (rx, 2.6, rz)) for s in (-1, 1) for x, y, z, rx, rz in
+hills = [((s * x, y, z + .14 * s * math.sin(x) - rz), (rx, 2.6, rz)) for s in (-1, 1) for x, y, z, rx, rz in
          ((6.2, -7.2, G + .15, 2.4, 5.5), (8.6, -6.4, G + .75, 3.0, 6), (12, -5.6, G + .4, 3.6, 6))]
-blob("丘", "moss", hills, .10, 2.2)
+blob("丘", "shade", hills, .10, 2.2)
 cover = []  # 丘の表面を、手前の植え込みと同じ葉と花で覆う
 for c, r in hills:
     for _ in range(90):
         d = Vector((rnd.gauss(0, 1), -abs(rnd.gauss(0, 1)), rnd.gauss(.5, .7))).normalized()
-        cover.append((Vector(c) + Vector((d.x * r[0], d.y * r[1], d.z * r[2])), rnd.uniform(.4, .7)))
+        cover.append((Vector(c) + Vector((d.x * r[0], d.y * r[1], d.z * r[2])), rnd.uniform(.28, .75)))
 foliage("丘の葉", "leaf", cover, 1500, .085, 1)
-foliage("丘の花", "sakura", cover, 260, .06, 5)
+foliage("丘の花", "sakura", [q for q in cover if noise.noise(q[0] * .9) > .08], 620, .06, 5)
+
+# 丘の向こうの林と山。奥の組(x<4)には重ならない所から外側だけに立てる
+for name, mat, y, h, amp, fine in (("遠い山", "ridge_far", -3.3, 2.6, 1.5, 0), ("遠い林", "ridge", -3.6, 1.5, .7, .16)):
+    for s in (-1, 1):
+        vs, n = [], 400
+        for i in range(n + 1):
+            x = 4.4 + 22 * i / n
+            top = h + amp * noise.noise(Vector((x * .28, 5 * s, h))) + fine * abs(noise.noise(Vector((x * 3.1, s, 0)))) * 2 + fine * noise.noise(Vector((x * 9, s, 3)))
+            vs += [(s * x, y, G - 4), (s * x, y, G + top * min(1, .35 + (x - 4.4) / 2.5))]
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(vs, [], [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(n)])
+        link(name, me, mat)
 tufts = [((s * (x + rnd.uniform(-.08, .08)), y, G), r) for s in (-1, 1) for x, a, b in ((1.34, -7.1, -3.1), (2.0, -7.9, -7.3)) for y in [a + (b - a) * k / 16 for k in range(17)] for r in [rnd.uniform(.05, .13)]]
 foliage("石畳の縁の草", "leaf", tufts, 9000, .035, 1)
 
@@ -256,21 +271,26 @@ li.done(lamps=lamps)
 
 # 桜
 lines, balls = [], []
-for s, x0, y0, z0, k in [(s, *t) for s in (-1, 1) for t in ((4.05, -5.6, G - .1, 1.0), (7.0, -5.0, G + .3, .85), (9.9, -4.6, G + .6, .95))]:
+TREES = ((-1, 4.05, -5.6, G - .1, 1.0, .16, 5.0), (-1, 7.0, -5.0, G + .3, .85, -.12, 4.2), (-1, 9.9, -4.6, G + .6, .95, .16, 5.0),
+         (1, 4.25, -5.4, G - .05, .90, -.13, 3.9), (1, 6.9, -5.0, G + .3, 1.0, .18, 4.6), (1, 10.1, -4.6, G + .6, .85, -.14, 5.2))
+for s, x0, y0, z0, k, sway, turn in TREES:
     base = Vector((s * x0, y0, z0))
     crown = [base + Vector((s * x, y, z)) * k + Vector([rnd.uniform(-.22, .22) for _ in range(3)]) for x, y, z in
              ((-.75, -.4, 5.3), (.45, -.6, 4.8), (.95, .2, 3.5), (-.15, .4, 6.1), (-1.55, .1, 5.95), (.55, -1.2, 3.8), (-.6, .2, 3.95))]
     fork = base + Vector((-s * .25, .05, 2.0)) * k
-    lines.append([(base - Vector((0, 0, 2.2)), .5 * k)] + [(base.lerp(fork, t) + Vector((s * .16 * math.sin(t * 5), .1 * math.sin(t * 4), 0)), k * (.34 - .15 * t + .12 * max(0, .2 - t) * 5)) for t in [i / 12 for i in range(13)]])
+    lines.append([(base - Vector((0, 0, 2.2)), .5 * k)] + [(base.lerp(fork, t) + Vector((s * sway * math.sin(t * turn), .1 * math.sin(t * 4), 0)), k * (.34 - .15 * t + .12 * max(0, 1 - t * 4) ** 2)) for t in [i / 36 for i in range(37)]])
     end = lines[-1][-1][0]
     for c in crown:
         bend = Vector((rnd.uniform(-.2, .2), rnd.uniform(-.2, .2), .35))
-        lines.append([(end.lerp(c, t) + bend * math.sin(math.pi * t), k * .15 * (1 - t) + .03) for t in [i / 12 for i in range(13)]])
+        lines.append([(end.lerp(c, t) + bend * math.sin(math.pi * t), k * .15 * (1 - t) + .03) for t in [i / 30 for i in range(31)]])
         r = rnd.uniform(.85, 1.1) * k
         balls += [(c, r), (end.lerp(c, .72) + bend * .77, .5 * k)]  # 枝先が黒くのぞかないよう花で包む
         for _ in range(4):
             d = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, .7))).normalized()
             balls.append((c + d * r * .85, r * rnd.uniform(.42, .6)))
+for s in (-1, 1):  # 隣り合う木の間に枝と空の穴がのぞかないよう花で埋める
+    for x, y, z, r in ((5.5, -5.5, 3.3, .75), (5.75, -5.3, 4.1, .9), (6.1, -5.5, 2.75, .62), (8.5, -5.1, 3.7, .85), (8.4, -5.0, 4.6, .9)):
+        balls.append((Vector((s * x + rnd.uniform(-.15, .15), y, G + z + rnd.uniform(-.2, .2))), r))
 tube("幹", "bark", lines)
 blob("花の奥", "sakura_in", [(c, (r * .68, r * .68, r * .55)) for c, r in balls], .2, 1.6, 3)
 foliage("桜", "sakura", balls, 1500, .075, 5)
@@ -317,4 +337,4 @@ finish("zoom_sando", [
     ("逆光", (-.35, -.8, -.5), (1.0, .42, .40), 3.0, .2),
     ("正面の補い", (-.2, 1, -.15), (.80, .70, 1.0), 1.1, .5, False),
 ], (.30, .22, .55), .55,
-    [(0, HAZE), (.06, HAZE), (.17, (.72, .20, .27)), (.32, (.20, .07, .25)), (.55, (.035, .022, .12))], pitch=PITCH)
+    [(0, HAZE), (.06, HAZE), (.17, (.72, .20, .27)), (.30, (.22, .075, .25)), (.42, (.115, .045, .19)), (.56, (.062, .030, .145)), (.72, (.040, .022, .110)), (.95, (.028, .016, .085))], pitch=PITCH)
