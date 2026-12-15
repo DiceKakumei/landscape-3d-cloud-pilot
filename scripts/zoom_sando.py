@@ -133,7 +133,7 @@ M = dict(
     sakura_in=material("桜の奥", (0.85, 0.36, 0.48), 0.9, 0.15, 2.0),
     leaf=material("葉", (0.13, 0.32, 0.13), 0.6, 0.4, 2.0, translucent=0.25),
     straw=material("縄", (0.78, 0.58, 0.24), 0.9, 0.35, 45, 0.006, stretch=(.1, 1, 1)),
-    paper=material("紙垂", (1.0, 0.97, 0.93), 0.8, 0.02, translucent=0.3),
+    paper=material("紙垂", (1.0, 0.97, 0.93), 0.8, 0.02),
     lamp=material("灯り", (0.5, 0.25, 0.08), 0.6, 0.05, glow=16.0),
 )
 
@@ -283,7 +283,7 @@ p.done()
 
 # 踊り場と石畳
 ring = [(-4.9, -7.9), (4.9, -7.9), (5.1, -6.2), (4.2, -4.6), (2.4, -3.4), (1.6, -2.95), (-1.6, -2.95), (-2.4, -3.4), (-4.2, -4.6), (-5.1, -6.2)]
-Part("地面", "moss", 0.08).prism([[(x, y, z) for x, y in ring] for z in (G - .7, G - 0.03)]).done()
+Part("地面", "moss", 0.08).prism([[(x, y, z) for x, y in ring] for z in (G - .7, G - 0.008)]).done()
 Part("目地", "stone", .02).prism([[(x, y, z) for x, y in ((-1.9, -8), (1.9, -8), (1.9, -7.2), (1.22, -7.2), (1.22, -3), (-1.22, -3), (-1.22, -7.2), (-1.9, -7.2))] for z in (G - .2, G - .014)]).done()
 p = Part("石畳", "step", 0.018)
 
@@ -300,16 +300,16 @@ for y0, y1 in ((-7.2, -5.5), (-5.5, -4.1), (-4.1, -3)):  # 中央は縦長の敷
 for s in (-1, 1):  # 両脇は大小まぜた敷石
     y = -7.2
     while y < -3.05:
-        d = min(rnd.uniform(.34, .95), -3 - y)
-        d = -3 - y if -3 - y - d < .3 else d
+        d = min(rnd.uniform(.75, 1.15), -3 - y)
+        d = -3 - y if -3 - y - d < .5 else d
         c = rnd.uniform(.68, .95)
-        if d > .6:
+        if d > .95:
             m_ = rnd.uniform(.4, .6) * d
             pave(*sorted((s * .42, s * c)), y, y + d)
-            pave(*sorted((s * c, s * rnd.uniform(1.15, 1.32))), y, y + m_)
-            pave(*sorted((s * c, s * rnd.uniform(1.15, 1.32))), y + m_, y + d)
+            pave(*sorted((s * c, s * rnd.uniform(1.19, 1.25))), y, y + m_)
+            pave(*sorted((s * c, s * rnd.uniform(1.19, 1.25))), y + m_, y + d)
         else:
-            pave(*sorted((s * .42, s * rnd.uniform(1.12, 1.32))), y, y + d)
+            pave(*sorted((s * .42, s * rnd.uniform(1.19, 1.25))), y, y + d)
         y += d
 p.done()
 
@@ -329,6 +329,13 @@ blob("岩", "rock", rocks, 0.38, 1.5)
 hills = [((s * x, y, z - rz), (rx, 2.6, rz)) for s in (-1, 1) for x, y, z, rx, rz in
          ((6.2, -7.2, G + .15, 2.4, 5.5), (8.6, -6.4, G + .75, 3.0, 6), (12, -5.6, G + .4, 3.6, 6))]
 blob("丘", "moss", hills, .10, 2.2)
+cover = []  # 丘の表面を、手前の植え込みと同じ葉と花で覆う
+for c, r in hills:
+    for _ in range(90):
+        d = Vector((rnd.gauss(0, 1), -abs(rnd.gauss(0, 1)), rnd.gauss(.5, .7))).normalized()
+        cover.append((Vector(c) + Vector((d.x * r[0], d.y * r[1], d.z * r[2])), rnd.uniform(.4, .7)))
+foliage("丘の葉", "leaf", cover, 1500, .085, 1)
+foliage("丘の花", "sakura", cover, 260, .06, 5)
 tufts = [((s * (x + rnd.uniform(-.08, .08)), y, G), r) for s in (-1, 1) for x, a, b in ((1.34, -7.1, -3.1), (2.0, -7.9, -7.3)) for y in [a + (b - a) * k / 16 for k in range(17)] for r in [rnd.uniform(.05, .13)]]
 foliage("石畳の縁の草", "leaf", tufts, 9000, .035, 1)
 
@@ -407,8 +414,8 @@ for x in (-1.4, -.62, .62, 1.4):  # 左右交互に折れる4枚。左右で鏡�
     o, m_ = rope_at(x), math.copysign(1, x)
     for j in range(4):
         k = 1 if j % 2 else -1
-        a, i = o + Vector((m_ * k * .035, -.02 - .03 * (j % 2), -.02 - .105 * j)), len(vs)
-        w, sl = .062, m_ * k * .03
+        a, i = o + Vector((m_ * k * .018, -.02 - .03 * (j % 2), -.02 - .105 * j)), len(vs)
+        w, sl = .064, m_ * k * .014
         vs += [a + Vector((-w - sl, 0, 0)), a + Vector((w - sl, -.02 * k, 0)), a + Vector((w + sl, .035 * k, -.125)), a + Vector((-w + sl, .05 * k, -.125))]
         fs.append((i, i + 1, i + 2, i + 3))
 me = bpy.data.meshes.new("紙垂")
@@ -485,7 +492,7 @@ for s, x0, y0, z0, k in [(s, *t) for s in (-1, 1) for t in ((4.05, -5.6, G - .1,
         bend = Vector((rnd.uniform(-.2, .2), rnd.uniform(-.2, .2), .35))
         lines.append([(end.lerp(c, t) + bend * math.sin(math.pi * t), k * .15 * (1 - t) + .03) for t in [i / 12 for i in range(13)]])
         r = rnd.uniform(.85, 1.1) * k
-        balls.append((c, r))
+        balls += [(c, r), (end.lerp(c, .72) + bend * .77, .5 * k)]  # 枝先が黒くのぞかないよう花で包む
         for _ in range(4):
             d = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, .7))).normalized()
             balls.append((c + d * r * .85, r * rnd.uniform(.42, .6)))
