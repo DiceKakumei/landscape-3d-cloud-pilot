@@ -10,8 +10,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from zoom_lib import C, M, Part, drive, finish, material, rnd, tube, wave
 
-HAZE = (.50, .85, 1.0)
-C.update(haze=HAZE, haze_depth=4.6, haze_along=True)
+HAZE = (.62, .93, 1.0)
+C.update(haze=HAZE, haze_depth=6.5, haze_along=True)
 W = wave()
 CY, OR = ((.02, .45, .95), (.45, .95, 1.0)), ((1.0, .22, .02), (1.0, .62, .25))
 M.update(
@@ -127,13 +127,12 @@ tube("配管", "steel", lines)
 # 隔壁の内側を回る光の輪(1ループで 1/8 回転。8個なので同じ絵に戻る)
 for i, sgn, mat in ((0, 1, "cyan"), (3, -1, "warm")):
     y = at(i, .07)
-    r = .455 * -y
-    for nm, m, a0, a1, r0, r1, d in (("光の輪", mat, .06, .42, .985, 1.0, .012), ("輪のレール", "plate", -.18, .03, .97, 1.015, .018)):
-        p = Part(f"{nm}{i}", m, .0015 * -y, 2)
-        for k in range(8):
-            p.prism([[(q * r * math.cos(a), y + s * d * -y, q * r * math.sin(a)) for q, s in ((r0, -1), (r1, -1), (r1, 1), (r0, 1))]
-                     for a in [math.tau * k / 8 + a0 + (a1 - a0) * n / 8 for n in range(9)]])
-        drive(p.done((0, y, 0)), "rotation_euler", 1, f"{sgn * math.tau / 8 / C['loop']:.9f}*frame")
+    r = .482 * -y
+    p = Part(f"光の輪{i}", mat, .0015 * -y, 2)
+    for k in range(8):
+        p.prism([[(q * r * math.cos(a), y + s * .012 * -y, q * r * math.sin(a)) for q, s in ((.98, -1), (1, -1), (1, 1), (.98, 1))]
+                 for a in [math.tau * k / 8 + .05 + .5 * n / 8 for n in range(9)]])
+    drive(p.done((0, y, 0)), "rotation_euler", 1, f"{sgn * math.tau / 8 / C['loop']:.9f}*frame")
 
 # 漂う小さな光の粒
 for _ in range(60):
@@ -144,6 +143,6 @@ for _ in range(60):
         drive(ob, "location", ax, f"{c:.4f}+{.02 * -y:.4f}*sin({W}+{rnd.uniform(0, 6.28):.3f})")
 
 finish("zoom_ship", [
-    ("正面の弱い光", (.12, 1, -.22), (.80, .90, 1.0), .9, .2),
+    ("正面の弱い光", (.12, 1, -.22), (.80, .90, 1.0), .75, .2),
     ("補い", (-.1, 1, .1), (.45, .60, 1.0), .35, .5, False),
-], (.16, .26, .50), .24, [(0, HAZE), (.5, HAZE)])
+], (.14, .22, .50), .13, [(0, HAZE), (.5, HAZE)])
