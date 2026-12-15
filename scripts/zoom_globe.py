@@ -20,7 +20,7 @@ W = wave()
 WARM = ((1.0, .30, .05), (1.0, .80, .42))
 M.update(
     snow=material("雪", (.80, .87, .98), .8, .05, 4, .006),
-    roofsnow=material("屋根の雪", (.50, .68, 1.0), .85, .04, 1.5, .03),
+    roofsnow=material("屋根の雪", (.50, .68, 1.0), .85, .03, 1.5),
     ice=material("氷", (.70, .85, 1.0), .15, .05),
     log=material("丸太", (.30, .135, .055), .7, .35, 7, .008, stretch=(.12, 1, 1)),
     wood=material("木", (.36, .17, .07), .5, .3, 8, .003, stretch=(.15, 1, 1)),
@@ -41,8 +41,7 @@ M.update(
     lamp=material("灯り", (.4, .2, .06), .6, .05, glow=14.0, lamp=WARM),
     flame=material("炎", (.4, .2, .06), .6, 0, glow=160.0, lamp=((1.0, .34, .05), (1.0, .88, .55))),
     moonlight=material("月明かり", (.1, .1, .1), .9, 0, glow=3.6, lamp=((.66, .80, 1.0), (.66, .80, 1.0))),
-    waxtop=material("火に近いろう", (.90, .70, .45), .55, 0, glow=.8, lamp=((1.0, .50, .16), (1.0, .62, .26))),
-    wax=material("ろう", (.90, .80, .64), .55, .04, translucent=.35),
+    wax=material("ろう", (.90, .80, .64), .55, .04, translucent=.35, glow=.8, lamp=((0, 0, 0), (.70, .38, .14))),
     glaze=material("釉薬", (.07, .17, .22), .10, .12, 5),
     ceiling=material("天井の灯り", (.8, .6, .4), .6, 0, glow=3.4, lamp=WARM),
     bulbs=material("豆電球", (.4, .2, .06), .6, 0, glow=10.0, lamp=WARM),
@@ -257,7 +256,7 @@ for nm, mat, off, th, bev, ex in (("屋根", "dark", 0, .07, .012, 0), ("屋根�
         c = Vector((s * EW / 2, (FY + BY) / 2 - .06, (RZ + EZ) / 2 + .04)) + Vector((s * math.sin(ang), 0, math.cos(ang))) * off + Vector((s * math.cos(ang), 0, -math.sin(ang))) * .09
         p.box((ln + ex, BY - FY + .42 + ex, th), c, (0, s * ang, 0))
     p.done()
-tube("棟の雪", "snow", [[((0, FY - .27 + (BY - FY + .42) * k / 12, RZ + .155), .105 + .008 * math.sin(k * 2.1)) for k in range(13)]])
+tube("棟の雪", "roofsnow", [[((0, FY - .27 + (BY - FY + .42) * k / 12, RZ + .155), .105 + .008 * math.sin(k * 2.1)) for k in range(13)]])
 tube("棟木", "dark", [[((0, FY - .25, RZ + .03), .05), ((0, BY + .13, RZ + .03), .05)]])
 blob("軒の雪だまり", "snow", [((s * x, FY - .26, eave(x) + .14), (.15, .09, .085)) for s in (-1, 1) for x in [.12 + .2 * k for k in range(8)]], .15, 2.5, 3)
 p = Part("つらら", "ice", .002, 1)
@@ -272,7 +271,7 @@ for k in range(7):
     for q in (-1, 0, 1):
         p.box((.118 if q else (.16 if k % 2 else .09), .36, .088), ((.62 + .125 * q * (1.1 if k % 2 else .9)), 0, 1.16 + .096 * k))
 p.done()
-blob("煙突の雪", "snow", [((.62, 0, 1.83), (.24, .22, .06))], .15, 2, 4)
+blob("煙突の雪", "roofsnow", [((.62, 0, 1.83), (.24, .22, .06))], .15, 2, 4)
 # 妻の丸窓
 Part("丸窓の枠", "dark", .01).cone(.17, .17, .07, (0, FY - .02, 1.06), UP, 48).done()
 Part("丸窓", "lamp", .002, 1).cone(.125, .125, .03, (0, FY - .055, 1.06), UP, 48).done(lamps=[((0, FY - .05, 1.0), .22)])
@@ -419,11 +418,10 @@ p.done()
 tube("マグの取っ手", "glaze", [[((mx + .038 + .030 * math.sin(t), my - .01, tz + .045 + .026 * math.cos(t)), .006) for t in [math.pi * k / 14 for k in range(15)]]])
 # ろうそく
 lamps, fl = [], Part("炎", "flame", .0005, 1)
-for x, y, h, up in ((-.265, .04, .09, .09), (.236, .20, .17, 0), (-.235, -.10, .065, 0)):
+for x, y, h, up in ((-.265, .04, .09, .09), (.236, .20, .17, 0), (-.295, -.10, .065, 0)):
     z = tz + up
     Part("燭台", "gold", .002).cone(.030, .034, .008, (x, y, z + .004), seg=40).done()
-    Part("ろうそく", "wax", .002).cone(.016, .015, h, (x, y, z + .008 + h / 2), seg=32).done()
-    Part("ろうそくの上", "waxtop", .002).cone(.0163, .0163, .018, (x, y, z + h), seg=32).done()
+    Part("ろうそく", "wax", .0015).lantern(.0157, 32, h, (x, y, z + .008 + h / 2)).done(lamps=[((x, y, z + .008 + h), .05)])  # 火に近いほど明るい
     c = (x, y, z + h + .030)
     fl.prism([[(x + q * math.cos(a), y + q * math.sin(a), c[2] + d) for a in [k * math.tau / 16 for k in range(16)]] for q, d in ((.002, -.02), (.0075, -.010), (.0082, 0), (.005, .014), (.001, .027))])
     lamps.append(((c[0], c[1], c[2] - .004), .026))
