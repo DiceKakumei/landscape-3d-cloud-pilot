@@ -21,7 +21,7 @@ W = wave()
 WARM = ((1.0, .30, .05), (1.0, .80, .42))
 M.update(
     snow=material("雪", (.80, .87, .98), .8, .05, 4, .006),
-    roofsnow=material("屋根の雪", (.60, .75, 1.0), .85, .03, 1.5),
+    roofsnow=material("屋根の雪", (.55, .73, 1.0), .85, .03, 1.5),
     ice=material("氷", (.70, .85, 1.0), .15, .05),
     log=material("丸太", (.30, .135, .055), .7, .35, 7, .008, stretch=(.12, 1, 1)),
     wood=material("木", (.36, .17, .07), .5, .3, 8, .003, stretch=(.15, 1, 1)),
@@ -269,9 +269,9 @@ for s in (-1, 1):  # 大きさと間隔をばらし、重ねてつなげる
     x = .04
     while x < 1.50:
         rx = er.uniform(.09, .25)
-        lump.append(((s * min(x + rx * .5, 1.50), FY - .25, eave(min(x + rx * .5, 1.50)) + er.uniform(.105, .14)), (rx, .085, .055 + .16 * rx)))
+        lump.append(((s * min(x + rx * .5, 1.50), FY - .25, eave(min(x + rx * .5, 1.50)) + er.uniform(.105, .14)), (rx, .085, .065 + .16 * rx)))
         x += rx * er.uniform(.55, .95)
-blob("軒の雪だまり", "roofsnow", lump, .15, 2.5, 4)
+blob("軒の雪だまり", "roofsnow", lump, .06, 2.0, 4)
 p = Part("つらら", "ice", .002, 1)
 for s in (-1, 1):
     for k in range(15):
@@ -383,23 +383,25 @@ for _ in range(450):
     if _ < 330:
         a, q = rnd.uniform(0, math.tau), 2.2 * math.sqrt(rnd.random())
         x, y = q * math.cos(a), Y0 + q * math.sin(a)
-    else:  # 家の後ろの空
-        x, y, a = back.uniform(-1.6, 1.6), back.uniform(1.2, 1.5), back.uniform(0, math.tau)
+    else:  # 屋根の上の空。屋根に降りて消える
+        x, y, a = back.uniform(-1.55, 1.55), back.uniform(-1.0, .6), back.uniform(0, math.tau)
         q = math.hypot(x, y - Y0)
-        if q > 2.2:
-            continue
-    if FY - .35 < y < BY + .2 and abs(x) < HX + .3:  # 家の中には降らせない
+    if _ >= 330:
+        pass
+    elif FY - .35 < y < BY + .2 and abs(x) < HX + .3:  # 家の中には降らせない
         continue
-    if y < FY and abs(x) < 1.25:  # ズームの正面は空ける(大写しの雪玉が横切らない)
+    elif y < FY and abs(x) < 1.25:  # ズームの正面は空ける(大写しの雪玉が横切らない)
         continue
     top, f0, s = math.sqrt((R * .95) ** 2 - q * q), rnd.random(), rnd.choice((.006, .009, .012, .017)) * rnd.uniform(.85, 1.15)
     ob = bpy.data.objects.new("雪片", flakes[_ % 3])
     ob.rotation_euler, ob.visible_shadow = (a, 2 * a, 3 * a), False
     UNIT.objects.link(ob)
-    u = f"({f0:.3f}+frame/{C['loop']}-floor({f0:.3f}+frame/{C['loop']}))"
+    low = GZ if _ < 330 else RZ + .18 - (RZ - EZ) / EW * abs(x)
+    turns = max(1, round(3.2 / (top - low)))  # 落ちる距離が短い粒は、その分だけ何度も降らせて速さをそろえる
+    u = f"({f0:.3f}+{turns}*frame/{C['loop']}-floor({f0:.3f}+{turns}*frame/{C['loop']}))"
     drive(ob, "location", 0, f"{x:.4f}+.06*sin({W}+{a:.3f})")
     ob.location[1] = y
-    drive(ob, "location", 2, f"{top:.4f}-{top - GZ:.4f}*{u}")
+    drive(ob, "location", 2, f"{top:.4f}-{top - low:.4f}*{u}")
     for ax in range(3):
         drive(ob, "scale", ax, f"{s:.4f}*min(1,12*{u},12*(1-{u}))")
 
