@@ -26,6 +26,7 @@ M.update(
     carpet=material("絨毯", (.30, .018, .022), .95, .2, 8, .006),
     weave=material("絨毯の柄", (.50, .17, .06), .95, .2, 8),
     gold=material("金", (.95, .58, .18), .28, .1, 6, metal=1.0),
+    sheet=material("舞う紙", (.96, .90, .78), .8, .03, 4, translucent=.35),
     page=material("紙", (.85, .72, .50), .85, .1, 9),
     face=material("文字盤", (.90, .80, .60), .6, .05),
     leaf=material("葉", (.07, .20, .06), .55, .4, 3, translucent=.25),
@@ -70,15 +71,22 @@ def side(y):
 rise, run = (G - B) / NST, 4 / NST
 Part("床", "dark", .01).box((2 * XW, 6.2, .2), (0, -4.9, G - .12)).done()
 p = Part("寄木の床", "floor", .006, 2)
-for i in range(46):
-    x = -XW + i * .4
+state = rnd.getstate()  # ほかの物の並びを変えない
+for i in range(46):  # 乱数の消費だけ残す
     y = -8 + rnd.uniform(-.8, 0)
     while y < -1.8:
-        d = rnd.uniform(1.0, 1.6)
-        a, b = max(y, -8), min(y + d, -1.8)
+        y += rnd.uniform(1.0, 1.6)
+after = rnd.getstate()
+rnd.setstate(state)
+for i in range(16):
+    y, x = -8 + i * .3875, -XW + rnd.uniform(-1.5, 0)
+    while x < XW:
+        d = rnd.uniform(1.3, 2.4)
+        a, b = max(x, -XW), min(x + d, XW)
         if b - a > .05:
-            p.box((.392, b - a - .008, .06), (x + .2, (a + b) / 2, G - .03))
-        y += d
+            p.box((b - a - .012, .375, .06), ((a + b) / 2, y + .194, G - .03))
+        x += d
+rnd.setstate(after)
 p.done()
 st, ca, rod = Part("段", "marble", .018), Part("段の絨毯", "carpet", .012), Part("絨毯の押さえ", "gold", .004)
 for i in range(NST):
@@ -223,8 +231,28 @@ urns.done()
 foliage("棚の緑", "leaf", plants, 9000, .045, 1)
 
 
+def contact():
+    m = bpy.data.materials.new("接地影")
+    m.use_nodes = True
+    m.node_tree.nodes.clear()
+    N, L = m.node_tree.nodes.new, m.node_tree.links.new
+    tc, gr, k, tr, df, mx, o = (N(f"ShaderNode{t}") for t in ("TexCoord", "TexGradient", "Math", "BsdfTransparent", "BsdfDiffuse", "MixShader", "OutputMaterial"))
+    gr.gradient_type, k.operation, k.inputs[1].default_value = "SPHERICAL", "MULTIPLY", 2.2
+    k.use_clamp, df.inputs[0].default_value = True, (.004, .002, .001, 1)
+    for a, b in ((tc.outputs["Object"], gr.inputs[0]), (gr.outputs["Fac"], k.inputs[0]), (k.outputs[0], mx.inputs[0]), (tr.outputs[0], mx.inputs[1]), (df.outputs[0], mx.inputs[2]), (mx.outputs[0], o.inputs[0])):
+        L(a, b)
+    return m
+
+
+M["contact"] = contact()
+
+
 def pile(cx, cy, z, n, s=1.0):
     """横積みの本"""
+    me = bpy.data.meshes.new("接地影")
+    me.from_pydata([(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)], [], [(0, 1, 2, 3)])
+    ob = link("接地影", me, "contact")
+    ob.location, ob.scale, ob.visible_shadow = (cx + .03 * s, cy, z + .003), (.46 * s, .26 if s < .7 else .19, 1), False  # 段の上では踏み面からはみ出さない幅
     z -= .004  # 床に沈めて接地させる
     for k in range(n):  # 下ほど大きい
         w, d, h, a = s * (.52 - .16 * k / n) * rnd.uniform(.94, 1), s * (.36 - .09 * k / n), s * rnd.uniform(.05, .1), rnd.uniform(-.3, .3) * (k > 0)
@@ -331,27 +359,30 @@ foliage("鉢の緑", "leaf", green, 5200, .085, 1)
 
 # 舞う紙
 me = bpy.data.meshes.new("紙")
-me.from_pydata([(u * .7, v, .22 * math.sin(v * 2.2) + .1 * u * v) for v in [-1 + j / 4 for j in range(9)] for u in (-1, 0, 1)], [],
+me.from_pydata([(u * .7, v, .13 * math.sin(v * 2.2) + .05 * u * v) for v in [-1 + j / 4 for j in range(9)] for u in (-1, 0, 1)], [],
                [(3 * j + i, 3 * j + i + 1, 3 * j + i + 4, 3 * j + i + 3) for j in range(8) for i in (0, 1)])
 me.shade_smooth()
-me.materials.append(M["page"])
+me.materials.append(M["sheet"])
 for i in range(36):
     ob = bpy.data.objects.new("紙", me)
     UNIT.objects.link(ob)
     c = (rnd.choice((-1, 1)) * rnd.uniform(1.0, 2.7), rnd.uniform(-11, -8.6), rnd.uniform(-1.2, 5))
     if .8 < abs(c[0]) < 2.1 and abs(c[2] * .985 + c[1] * .174 + 1.4) < .9:  # 本の山の前を通さない
         c = (math.copysign(2.45, c[0]), *c[1:])
+    sy = c[2] * .985 + c[1] * .174  # 画面での高さ
+    if 1.6 < abs(c[0]) < 2.8 and min(abs(sy + .64), abs(sy + 3.0)) < .6:  # 親柱の灯りの前を通さない
+        c = (math.copysign(2.95, c[0]), *c[1:])
     ob.scale = (rnd.uniform(.07, .13),) * 3
     if i > 33:  # 寄ったとき絨毯の前を横切る2枚
-        c, ob.scale = ((.62, -9.2, .42), (-.55, -9.6, .02))[i - 34], (.10,) * 3
+        c, ob.scale = ((.06, -9.2, .42), (-.55, -9.6, .02))[i - 34], (.10,) * 3
     ph = [rnd.uniform(0, 6.28) for _ in range(3)]
     ob.rotation_euler = ph
-    for ax, amp in enumerate((.25, .15, .3)):
+    for ax, amp in enumerate((.25 if i != 34 else .10, .15, .3)):
         drive(ob, "location", ax, f"{c[ax]:.4f}+{amp}*sin({W}+{ph[ax]:.3f})")
     drive(ob, "rotation_euler", 2, f"{ph[2]:.3f}+{rnd.choice((-1, 1))}*{W}")
 
 bpy.context.scene.cycles.sample_clamp_indirect = 2  # 間接光の粒を抑える
 finish("zoom_library", [
-    ("手前の広間からの光", (.10, 1, -.16), (1.0, .80, .58), 1.15, .06),
+    ("手前の広間からの光", (.02, 1, -.16), (1.0, .80, .58), 1.15, .06),
     ("補い", (-.2, 1, -.45), (1.0, .74, .55), .22, .5, False),
 ], (.55, .36, .28), .17, [(0, HAZE), (.5, HAZE)], pitch=math.radians(10))

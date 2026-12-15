@@ -345,7 +345,7 @@ for s in (-1, 1):
         low = c - Vector((0, 0, r))
         if crown is pink:
             c = c + Vector((0, -.9, .9))
-            stems.append([(low.lerp(c, i / 8) + Vector((.06 * math.sin(i), -.9 - .1 * i / 8 + .1, 0)) - Vector((0, -.9 * i / 8, 0)), .13 - .006 * i) for i in range(9)])
+            stems.append([(low.lerp(c, i / 8) + Vector((.06 * math.sin(i), -(1.2 * r + .15) * (1 - i / 8), 0)), .13 - .006 * i) for i in range(9)])
         crown.append((c, r))
         for _ in range(int(4 * t + .5)):
             crown.append((c + Vector((rnd.uniform(-.6, .6), rnd.uniform(-.3, .2), rnd.uniform(.4, .95))) * r, r * rnd.uniform(.5, .75)))
