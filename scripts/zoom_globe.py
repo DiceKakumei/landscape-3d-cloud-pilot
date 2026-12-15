@@ -39,7 +39,7 @@ M.update(
     carrot=material("人参", (.95, .30, .03), .6, .1),
     lamp=material("灯り", (.4, .2, .06), .6, .05, glow=14.0, lamp=WARM),
     flame=material("炎", (.4, .2, .06), .6, 0, glow=160.0, lamp=((1.0, .34, .05), (1.0, .88, .55))),
-    moonlight=material("月明かり", (.1, .1, .1), .9, 0, glow=16.0, lamp=((.66, .80, 1.0), (.66, .80, 1.0))),
+    moonlight=material("月明かり", (.1, .1, .1), .9, 0, glow=5.0, lamp=((.66, .80, 1.0), (.66, .80, 1.0))),
     wax=material("ろう", (.90, .80, .64), .55, .04, translucent=.35),
     glaze=material("釉薬", (.07, .17, .22), .10, .12, 5),
     ceiling=material("天井の灯り", (.8, .6, .4), .6, 0, glow=3.4, lamp=WARM),
@@ -338,7 +338,7 @@ for k in range(13):
         drift.append(((x, FY - .06, GZ - .01), (.16, .10, .05 + .02 * math.sin(k * 2.7))))
 blob("根元の雪", "snow", drift, .12, 2.5, 3)
 # 月明かり: ドームの内側から照らし、影を落とす(カメラには映さない)
-ob = Part("月明かり", "moonlight", .001, 1).cone(.34, .34, .01, (-1.0, -1.65, 1.5), Vector((-.55, -.75, .9)).to_track_quat("Z", "Y").to_euler(), 32).done()
+ob = Part("月明かり", "moonlight", .001, 1).cone(.5, .5, .01, (-.75, -2.05, 1.15), Vector((-.55, -.75, .9)).to_track_quat("Z", "Y").to_euler(), 32).done()
 ob.visible_camera = ob.visible_glossy = ob.visible_transmission = False
 
 # 降る雪: 1ループで上から下へ1回。端で大きさが0になるので継ぎ目が出ない
@@ -430,6 +430,6 @@ tube("電飾の線", "dark", wires)
 p.done(lamps=lamps)
 
 finish("zoom_globe", [
-    ("窓辺の光", (.5, .9, -.8), (1.0, .82, .66), 1.0, .08, False),
+    ("窓辺の光", (.5, .9, -.8), (1.0, .82, .66), 1.2, .08, False),
     ("雪明かり", (-.6, .7, -.5), (.45, .62, 1.0), .6, .3, False),
 ], (.45, .50, .75), .35, [(0, HAZE), (.5, HAZE)], levels=range(-3, 5), pitch=math.radians(7))

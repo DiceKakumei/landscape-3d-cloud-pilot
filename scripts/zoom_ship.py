@@ -23,7 +23,7 @@ M.update(
     pipe=material("管", (.30, .33, .38), .42, .04, 9, metal=.6),
     cyan=material("青い灯り", (.02, .1, .15), .5, 0, glow=4.0, lamp=CY),
     white=material("白い灯り", (.3, .35, .4), .5, 0, glow=10.0, lamp=((.56, .66, .72), (.74, .78, .78))),
-    warm=material("橙の灯り", (.05, .02, .01), .5, 0, glow=45.0, lamp=((1.0, .36, .07), (1.0, .72, .42)), pulse=True),
+    warm=material("橙の灯り", (.05, .02, .01), .5, 0, glow=70.0, lamp=((1.0, .36, .07), (1.0, .72, .42)), pulse=True),
     space=material("窓の宇宙", (.01, .012, .05), .06, .9, 1.2),
     star=material("星", (.5, .5, .5), .5, 0, glow=1.0, lamp=((.9, .95, 1.0), (1.0, 1.0, 1.0))),
 )
@@ -69,8 +69,7 @@ for i in range(K):
             for k in range(4):
                 u = .04 + .23 * k
                 s = Part("流れる灯り", "warm", .0008 * -at(i, 0), 1).prism([[pt(j, x, at(i, t), h) for x, t in ((u, .054), (u + .215, .054), (u + .215, .086), (u, .086))] for h in (.084, .0885)])
-                ob = s.done()
-                drive(ob, "color", 0, f".22+1.1*pow(max(0,sin({W}-{math.tau * 2 * ((j - 1) * 4 + k) / 32:.4f})),2)")
+                s.done()
             add("cyan", i, j, .25, .75, .165, .185, 0, .06)
         else:
             for u in (.335, .665):  # 肋材の継ぎ目とボルト
