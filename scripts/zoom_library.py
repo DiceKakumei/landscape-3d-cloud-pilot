@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from zoom_lib import C, M, UNIT, Part, drive, finish, foliage, link, material, rnd, tube, wave
 
 HAZE = (1.0, 0.62, 0.28)
-C.update(haze=HAZE, haze_depth=5.5)
+C.update(haze=HAZE, haze_depth=5.5, haze_along=True, haze_pow=1.7)
 W = wave()
 BOOKS = [(.30, .035, .03), (.04, .10, .09), (.05, .07, .17), (.36, .20, .07), (.13, .05, .10), (.50, .40, .25), (.09, .13, .05)]
 M.update(
@@ -29,13 +29,13 @@ M.update(
     page=material("紙", (.85, .72, .50), .85, .1, 9),
     face=material("文字盤", (.90, .80, .60), .6, .05),
     leaf=material("葉", (.07, .20, .06), .55, .4, 3, translucent=.25),
-    lamp=material("灯り", (.5, .25, .08), .6, .05, glow=13.0),
+    lamp=material("灯り", (.5, .25, .08), .6, .05, glow=42.0),
     **{f"b{i}": material(f"本{i}", c, .6, .3, 7, .001) for i, c in enumerate(BOOKS)},
 )
 
 B = -2.16
 G, WY = B / 4, -7.0  # テラスの高さ、本棚の壁の位置
-AW, SP = 1.75, 1.25  # アーチの半幅、丸みが始まる高さ
+AW, SP = 1.75, 1.0  # アーチの半幅、丸みが始まる高さ
 XW, ZT = 9.2, 12.4  # 壁の半幅、上端
 
 
@@ -59,6 +59,13 @@ def runs(a, b, hit, step=.04):
 
 # ---------- 床と階段 ----------
 NST = 10
+
+
+def side(y):
+    """階段の半幅。下へ行くほど外へ開く"""
+    return 2.0 - (y + 8) * .11
+
+
 rise, run = (G - B) / NST, 4 / NST
 Part("床", "dark", .01).box((2 * XW, 6.2, .2), (0, -4.9, G - .12)).done()
 p = Part("寄木の床", "floor", .006, 2)
@@ -75,15 +82,15 @@ p.done()
 st, ca, rod = Part("段", "marble", .018), Part("段の絨毯", "carpet", .012), Part("絨毯の押さえ", "gold", .004)
 for i in range(NST):
     y, top = -12 + run * i, B + rise * (i + 1)
-    st.box((3.9, run + .12, rise + .03), (0, y + run / 2, top - (rise + .03) / 2))
-    ca.box((2.1, run + .03, .03), (0, y + run / 2 - .015, top + .006))
-    ca.box((2.1, .03, rise), (0, y - .012 - .06, top - rise / 2))
-    rod.cone(.013, .013, 2.2, (0, y - .09, top - rise + .035), (0, math.pi / 2, 0), 16)
-ca.box((2.1, 6.1, .02), (0, -4.95, G + .006))
-st.done(); ca.done(); rod.done()
+    st.box((2 * side(y), run + .12, rise + .03), (0, y + run / 2, top - (rise + .03) / 2))
+    ca.box((2.1, run + .1, .03), (0, y + run / 2 - .04, top + .006))
+    ca.box((2.1, .03, rise), (0, y - .075, top - rise / 2))
+    rod.cone(.013, .013, 2.2, (0, y - .10, top - rise + .035), (0, math.pi / 2, 0), 16)
+ca.box((2.1, 6.1, .035), (0, -4.95, G + .018))
+st.box((4.5, .5, .05), (0, WY, G + .004)); st.done(); ca.done(); rod.done()  # アーチの下の石の敷居(手前と奥の境目)
 p = Part("絨毯の縁", "gold", .003)
 for s in (-1, 1):
-    p.box((.05, 6.1, .024), (s * .95, -4.95, G + .007))
+    p.box((.05, 6.1, .039), (s * .95, -4.95, G + .018))
 p.done()
 
 # 絨毯の織り柄(ひし形の格子)
@@ -93,8 +100,8 @@ for i in range(13):
         x, y = -.675 + .45 * k, -7.75 + .45 * i
         for s in (-1, 1):
             for q in (-1, 1):
-                p.box((.31, .018, .006), (x + s * .1125, y + q * .1125, G + .0165), (0, 0, -s * q * math.pi / 4))
-        p.box((.07, .07, .006), (x, y, G + .0165), (0, 0, math.pi / 4))
+                p.box((.31, .018, .006), (x + s * .1125, y + q * .1125, G + .0355), (0, 0, -s * q * math.pi / 4))
+        p.box((.07, .07, .006), (x, y, G + .0355), (0, 0, math.pi / 4))
 p.done()
 
 # テラスの腰壁と手すり(階段の両脇)
@@ -114,15 +121,23 @@ for s in (-1, 1):
     # 親柱
     wall.box((.36, .42, 2.75), (s * 2.1, -7.98, G - .35))
     wall.box((.46, .52, .1), (s * 2.1, -7.98, G + 1.07))
-    wall.box((.30, .34, 1.0), (s * 2.1, -11.85, B + .4))
-    wall.box((.40, .44, .09), (s * 2.1, -11.85, B + .93))
+    wall.box((.30, .34, 1.0), (s * 2.45, -11.85, B + .4))
+    wall.box((.40, .44, .09), (s * 2.45, -11.85, B + .93))
 wall.done(); trim.done(); bal.done()
-tube("斜めの手すり", "dark", [[((s * 2.05, -11.85, B + .82), .06), ((s * 2.05, -8.0, G + .86), .06)] for s in (-1, 1)])
-p = Part("斜めの手すり子", "marble", .012, 2)
+# 斜めの手すり: 側桁の上に手すり子、その上に木の笠木。両端は親柱に差し込む
+nose = lambda y: B + rise * ((y + 12) / run + 1)  # 段鼻を結ぶ線の高さ
+rail = lambda y: B + .80 + (G + .86 - B - .80) * (y + 11.85) / 3.85
+p, q, t = Part("側桁", "marble", .02), Part("笠木", "dark", .03), Part("斜めの手すり子", "marble", .012, 2)
 for s in (-1, 1):
-    for i in range(1, NST):
-        p.cone(.05, .025, .72, (s * 1.88, -12 + run * (i + .5), B + rise * (i + 1) + .35), seg=16)
-p.done()
+    ring = lambda y, w, z0_, z1_: [(s * side(y) - w, y, z0_), (s * side(y) + w, y, z0_), (s * side(y) + w, y, z1_), (s * side(y) - w, y, z1_)]
+    p.prism([ring(y, .10, B - .1, nose(y) + .06) for y in (-11.85, -7.95)])
+    q.prism([ring(y, .085, rail(y) - .05, rail(y) + .05) for y in (-11.85, -7.95)])
+    for k in range(13):
+        y = -11.5 + .27 * k
+        a, b = nose(y) + .05, rail(y) - .03
+        t.cone(.034, .052, (b - a) * .42, (s * side(y), y, a + (b - a) * .21), seg=16)
+        t.cone(.052, .026, (b - a) * .58, (s * side(y), y, a + (b - a) * .71), seg=16)
+p.done(); q.done(); t.done()
 
 # ---------- 本棚の壁 ----------
 EDGE = [(AW, G - .3)] + [(AW, G + (SP - G) * k / 6) for k in range(7)] \
@@ -207,8 +222,9 @@ foliage("棚の緑", "leaf", plants, 9000, .045, 1)
 
 def pile(cx, cy, z, n, s=1.0):
     """横積みの本"""
-    for _ in range(n):
-        w, d, h, a = s * rnd.uniform(.34, .5), s * rnd.uniform(.26, .34), s * rnd.uniform(.05, .1), rnd.uniform(-.35, .35)
+    z -= .004  # 床に沈めて接地させる
+    for k in range(n):  # 下ほど大きい
+        w, d, h, a = s * (.52 - .16 * k / n) * rnd.uniform(.94, 1), s * (.36 - .09 * k / n), s * rnd.uniform(.05, .1), rnd.uniform(-.3, .3) * (k > 0)
         b = books[rnd.randrange(len(BOOKS))]
         for q in (0, h - .012 * s):
             b.box((w, d, .012 * s), (cx, cy, z + q + .006 * s), (0, 0, a))
@@ -220,9 +236,7 @@ for s in (-1, 1):
     for i, n in ((1, 3), (4, 5), (7, 2), (8, 4)):
         if (i + (s > 0)) % 2:
             pile(s * 1.45, -12 + run * (i + .5), B + rise * (i + 1), n, .8)
-    pile(s * 1.6, -6.3 + .9 * (s > 0), G, 6 + 2 * (s > 0))
-    pile(s * 2.15, -5.2, G, 9)
-    pile(s * 1.35, -4.1, G, 3, .8)
+    pile(s * 1.5, -7.45, G, 4 + 3 * (s > 0), .62)  # アーチの手前の脇。奥の階段とは並べない
 for b in books:
     b.done()
 band.done(); page.done()
@@ -265,7 +279,7 @@ for nm, ln, w, y in (("短針", .15, .02, CLY - .145), ("長針", .22, .013, CLY
     if nm == "長針":
         drive(ob, "rotation_euler", 1, W)
     else:
-        ob.rotation_euler[1] = 1.9
+        ob.rotation_euler[1] = math.pi / 2
 
 # ---------- 灯り ----------
 lamps = []
@@ -279,9 +293,9 @@ def globe(x, y, z, r, n=16):
 
 
 for s in (-1, 1):
-    for y, z, r in ((-7.98, G + 1.12, .15), (-11.85, B + .98, .13)):  # 親柱の上
-        br.cone(.1, .05, .12, (s * 2.1, y, z + .06), seg=24)
-        globe(s * 2.1, y, z + .12 + r, r)
+    for x, y, z, r in ((2.1, -7.98, G + 1.12, .15), (2.45, -11.85, B + .98, .13)):  # 親柱の上
+        br.cone(.1, .05, .12, (s * x, y, z + .06), seg=24)
+        globe(s * x, y, z + .12 + r, r)
     for x, z in ((2.65, 1.75), (5.1, 1.2), (7.5, 1.2), (3.9, 6.0), (6.3, 6.0), (2.0, 8.2), (5.1, 8.8), (7.5, 9.2), (3.4, 10.8)):  # 壁の腕木
         br.cone(.05, .05, .03, (s * x, WY - .1, z - .1), UP, 24)
         br.cone(.012, .012, .3, (s * x, WY - .22, z - .13), UP, 12)
@@ -301,7 +315,7 @@ for q in (Part("吊りランプの鎖", "gold", .004).cone(.012, .012, .3, (0, o
 # 鉢植え
 pots, green = Part("鉢", "gold", .015), []
 for s in (-1, 1):
-    for x, y, k in ((2.75, -7.45, 1), (1.75, -3.3, .6)):
+    for x, y, k in ((2.75, -7.45, 1),):
         pots.cone(.15 * k, .23 * k, .36 * k, (s * x, y, G + .18 * k), seg=40)
         for _ in range(9):
             green.append((Vector((s * x, y, G + .62 * k)) + Vector([rnd.uniform(-.2, .2) * k for _ in range(3)]), rnd.uniform(.14, .24) * k))
@@ -326,6 +340,6 @@ for _ in range(34):
     drive(ob, "rotation_euler", 2, f"{ph[2]:.3f}+{rnd.choice((-1, 1))}*{W}")
 
 finish("zoom_library", [
-    ("手前の広間からの光", (.10, 1, -.16), (1.0, .80, .58), 1.9, .10),
-    ("補い", (-.2, 1, -.45), (1.0, .74, .55), .7, .5, False),
-], (.55, .38, .30), .35, [(0, HAZE), (.5, HAZE)], pitch=math.radians(10))
+    ("手前の広間からの光", (.10, 1, -.16), (1.0, .80, .58), 1.15, .06),
+    ("補い", (-.2, 1, -.45), (1.0, .74, .55), .22, .5, False),
+], (.55, .36, .28), .17, [(0, HAZE), (.5, HAZE)], pitch=math.radians(10))

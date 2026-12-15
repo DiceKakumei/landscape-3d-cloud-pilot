@@ -17,7 +17,7 @@ import bpy
 from mathutils import Euler, Matrix, Vector, noise
 
 out, frames, samples, pct = sys.argv[sys.argv.index("--") + 1:][:4]
-C = dict(loop=90, s=0.25, haze=(1, 1, 1), haze_depth=4.6, haze_along=False)
+C = dict(loop=90, s=0.25, haze=(1, 1, 1), haze_depth=4.6, haze_along=False, haze_pow=1.0)  # haze_pow > 1: 手前は澄んだまま、奥で急に溶ける
 M = {}
 rnd = random.Random(7)
 
@@ -27,7 +27,7 @@ UNIT = bpy.data.collections.new("1組")  # シーンには直接置かず、イ�
 
 
 # ---------- 材質 ----------
-def material(name, col, rough=0.6, var=0.25, scale=3.0, bump=0.0, top=None, glow=0.0, translucent=0.0, metal=0.0, stretch=None, lamp=((.95, .27, .04), (1.0, .78, .40))):
+def material(name, col, rough=0.6, var=0.25, scale=3.0, bump=0.0, top=None, glow=0.0, translucent=0.0, metal=0.0, stretch=None, lamp=((.95, .27, .04), (1.0, .78, .40)), pulse=False):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -91,7 +91,12 @@ def material(name, col, rough=0.6, var=0.25, scale=3.0, bump=0.0, top=None, glow
         L(mix(g.outputs["Fac"], *lamp), bsdf.inputs["Emission Color"])
         seen = math_("ADD", math_("MULTIPLY", g.outputs["Fac"], .55), .75)
         cam_ray = N("ShaderNodeLightPath").outputs["Is Camera Ray"]
-        L(math_("ADD", math_("MULTIPLY", cam_ray, seen), math_("MULTIPLY", math_("SUBTRACT", 1.0, cam_ray), glow)), bsdf.inputs["Emission Strength"])
+        power = math_("ADD", math_("MULTIPLY", cam_ray, seen), math_("MULTIPLY", math_("SUBTRACT", 1.0, cam_ray), glow))
+        if pulse:  # 部品ごとの明るさ ob["lit"]
+            lit = N("ShaderNodeAttribute")
+            lit.attribute_type, lit.attribute_name = "OBJECT", "lit"
+            power = math_("MULTIPLY", power, lit.outputs["Fac"])
+        L(power, bsdf.inputs["Emission Strength"])
     if bump:
         nb = N("ShaderNodeTexNoise")
         nb.inputs["Scale"].default_value, nb.inputs["Detail"].default_value = scale * 5, 8
@@ -118,7 +123,7 @@ def material(name, col, rough=0.6, var=0.25, scale=3.0, bump=0.0, top=None, glow
     L(dep, fac.inputs[0])
     em, mx = N("ShaderNodeEmission"), N("ShaderNodeMixShader")
     em.inputs[0].default_value = (*C["haze"], 1)
-    L(math_("MULTIPLY", fac.outputs[0], N("ShaderNodeLightPath").outputs["Is Camera Ray"]), mx.inputs[0])
+    L(math_("MULTIPLY", math_("POWER", fac.outputs[0], C["haze_pow"]), N("ShaderNodeLightPath").outputs["Is Camera Ray"]), mx.inputs[0])
     L(sh, mx.inputs[1]); L(em.outputs[0], mx.inputs[2])
     L(mx.outputs[0], N("ShaderNodeOutputMaterial").inputs[0])
     return m

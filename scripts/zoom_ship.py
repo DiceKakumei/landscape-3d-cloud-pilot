@@ -11,18 +11,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from zoom_lib import C, M, Part, drive, finish, material, rnd, tube, wave
 
 HAZE = (.62, .93, 1.0)
-C.update(haze=HAZE, haze_depth=6.5, haze_along=True)
+C.update(haze=HAZE, haze_depth=4.6, haze_along=True, haze_pow=2.0)
 W = wave()
-CY, OR = ((.02, .45, .95), (.45, .95, 1.0)), ((1.0, .22, .02), (1.0, .62, .25))
+CY = (.06, .55, 1.0), (.45, .95, 1.0)
 M.update(
     hull=material("外板", (.40, .43, .48), .38, .05, 9, .001, metal=.25),
     plate=material("濃い板", (.07, .085, .12), .42, .06, 9, .001, metal=.4),
     base=material("下地", (.018, .022, .032), .55, .1, 9, .003, metal=.3),
     orange=material("橙の板", (.85, .23, .025), .42, .15, 2, .001),
-    steel=material("鋼", (.55, .58, .62), .26, .12, 4, .001, metal=1.0),
-    cyan=material("青い灯り", (.02, .1, .15), .5, 0, glow=7.0, lamp=CY),
-    white=material("白い灯り", (.3, .35, .4), .5, 0, glow=5.0, lamp=((.50, .80, 1.0), (.85, .97, 1.0))),
-    warm=material("橙の灯り", (.2, .06, .01), .5, 0, glow=8.0, lamp=OR),
+    steel=material("鋼", (.55, .58, .62), .30, .04, 9, metal=1.0),
+    pipe=material("管", (.30, .33, .38), .42, .04, 9, metal=.6),
+    cyan=material("青い灯り", (.02, .1, .15), .5, 0, glow=12.0, lamp=CY),
+    white=material("白い灯り", (.3, .35, .4), .5, 0, glow=10.0, lamp=((.34, .56, .72), (.62, .74, .78))),
+    warm=material("橙の灯り", (.2, .06, .01), .5, 0, glow=16.0, lamp=((1.0, .30, .04), (1.0, .72, .42)), pulse=True),
     space=material("窓の宇宙", (.01, .012, .05), .06, .9, 1.2),
     star=material("星", (.5, .5, .5), .5, 0, glow=1.0, lamp=((.9, .95, 1.0), (1.0, 1.0, 1.0))),
 )
@@ -61,17 +62,29 @@ for i in range(K):
         add("base", i, j, -.01, 1.01, -.01, 1.01, -.06, 0)
         add("plate", i, j, -.01, 1.01, -.02, .16 if deep else .09, 0, .085 if deep else .045, .012)
         if deep:  # 隔壁
-            add("hull", i, j, .10, .90, .02, .125, .08, .097, .012)
-            add("warm" if j % 2 else "cyan", i, j, .25, .75, .165, .185, 0, .06)
-            for k in (0, 1):
-                add("steel", i, j, .14 + .68 * k, .18 + .68 * k, .05, .095, .095, .108)
+            for a, b in ((.005, .048), (.092, .145)):  # 2本の縁の間の溝に、流れる灯りを埋める
+                add("hull", i, j, .03, .97, a, b, .08, .097, .006)
+                for k in range(7):  # ボルト
+                    add("steel", i, j, .10 + .13 * k, .115 + .13 * k, (a + b) / 2 - .007, (a + b) / 2 + .007, .096, .100, .002)
+            for k in range(4):
+                u = .04 + .23 * k
+                s = Part("流れる灯り", "warm", .0008 * -at(i, 0), 1).prism([[pt(j, x, at(i, t), h) for x, t in ((u, .054), (u + .215, .054), (u + .215, .086), (u, .086))] for h in (.084, .0885)])
+                ob = s.done()
+                ob["lit"] = 1.0
+                drive(ob, '["lit"]', None, f".22+1.1*pow(max(0,sin({W}-{math.tau * 2 * ((j - 1) * 4 + k) / 32:.4f})),2)")
+            add("cyan", i, j, .25, .75, .165, .185, 0, .06)
+        else:
+            for u in (.335, .665):  # 肋材の継ぎ目とボルト
+                add("base", i, j, u - .004, u + .004, -.012, .082, .040, .0462)
+            for k in range(8):
+                add("steel", i, j, .10 + .112 * k, .113 + .112 * k, .028, .042, .044, .049, .002)
         if j == 5:  # 床
             for u0, u1 in ((.04, .20), (.80, .96)):
                 add("plate", i, j, u0, u1, t0, .98, 0, .022, .008)
             for k in range(9):
                 a, b = (t0 + (.98 - t0) * (k + q) / 9 for q in (0, .82))
                 for u0, u1 in ((.235, .455), (.545, .765)):
-                    add("hull" if (k + i) % 9 else "orange", i, j, u0, u1, a, b, 0, .026, .006)
+                    add("hull" if (k + i) % 9 else "plate", i, j, u0, u1, a, b, 0, .026, .006)
                 if k % 3 == 1:
                     add("cyan", i, j, .488, .512, a, b, .01, .026)
             for u in (.215, .785):
@@ -101,15 +114,18 @@ for i in range(K):
                 for k in range(nt):
                     a, b = t0 + (.98 - t0) * k / nt, t0 + (.98 - t0) * (k + 1) / nt
                     h, kind = rnd.choice((.014, .022, .032)), rnd.random()
-                    add(rnd.choices(("hull", "plate", "orange"), (7, 3, 1))[0], i, j, u0 + .008, u1 - .008, a + .012, b - .012, 0, h, .012)
+                    add("plate", i, j, u0 + .003, u1 - .003, a + .004, b - .004, 0, h * .45, .003)  # 取り付け縁
+                    add(rnd.choices(("hull", "plate"), (7, 3))[0], i, j, u0 + .014, u1 - .014, a + .018, b - .018, 0, h, .010)
+                    if rnd.random() < .16:
+                        add("orange", i, j, u0 + .03, u1 - .03, b - .062, b - .040, h - .001, h + .002, .002)
                     if kind < .3:  # 通気口
                         for q in range(5):
                             c = a + (b - a) * (.25 + .11 * q)
                             add("base", i, j, u0 + .2 * w, u0 + .62 * w, c, c + (b - a) * .05, h - .002, h + .004)
-                    elif kind < .55:  # 表示灯
+                    elif kind < .42:  # 表示灯
                         for q in range(rnd.randint(2, 4)):
                             c, t = u0 + w * (.2 + .12 * q), a + (b - a) * .72
-                            add(rnd.choice(("cyan", "warm", "white")), i, j, c, c + .022, t, t + .022, h, h + .006)
+                            add(rnd.choice(("cyan", "white")), i, j, c, c + .022, t, t + .022, h, h + .006)
                     elif kind < .75:  # 点検口
                         add("steel", i, j, u0 + .25 * w, u0 + .75 * w, a + .3 * (b - a), b - .3 * (b - a), h, h + .01, .01)
     for j, u in ((4, .965), (6, .035), (8, .965), (2, .035)):  # 床と天井の角に沿う光の線
@@ -122,27 +138,25 @@ lines = []
 for j, us in ((2, (.16, .25, .31)), (8, (.84, .75, .69))):
     for u, r in zip(us, (.013, .008, .010)):
         lines.append([(pt(j, u, at(0, t), .062), r * -at(0, t)) for t in [K * k / 48 for k in range(49)]])
-tube("配管", "steel", lines)
-
-# 隔壁の内側を回る光の輪(1ループで 1/8 回転。8個なので同じ絵に戻る)
-for i, sgn, mat in ((0, 1, "cyan"), (3, -1, "warm")):
-    y = at(i, .07)
-    r = .482 * -y
-    p = Part(f"光の輪{i}", mat, .0015 * -y, 2)
-    for k in range(8):
-        p.prism([[(q * r * math.cos(a), y + s * .012 * -y, q * r * math.sin(a)) for q, s in ((.98, -1), (1, -1), (1, 1), (.98, 1))]
-                 for a in [math.tau * k / 8 + .05 + .5 * n / 8 for n in range(9)]])
-    drive(p.done((0, y, 0)), "rotation_euler", 1, f"{sgn * math.tau / 8 / C['loop']:.9f}*frame")
-
-# 漂う小さな光の粒
-for _ in range(60):
-    y, a = at(0, rnd.uniform(0, K)), rnd.uniform(0, math.tau)
-    r, s = rnd.uniform(.12, .36) * -y, .0016 * -y
-    ob = Part("粒", "star", s * .3, 1).box((s, s, s), (0, 0, 0)).done()
-    for ax, c in enumerate((r * math.cos(a), y, r * math.sin(a))):
-        drive(ob, "location", ax, f"{c:.4f}+{.02 * -y:.4f}*sin({W}+{rnd.uniform(0, 6.28):.3f})")
+tube("配管", "pipe", lines)
+lines = []
+for j, us in ((2, (.16, .25, .31)), (8, (.84, .75, .69))):
+    for u, r in zip(us, (.013, .008, .010)):
+        for i in range(K):  # 隔壁の前後はつば、肋材の上は留め輪
+            for a, b, w in (((i + .155), (i + .185), 1.75), ((i - .05), (i - .015), 1.75)) if i in DOOR else (((i + .02), (i + .065), 1.3),):
+                a, b = (a, b) if a >= 0 else (a + K, b + K)
+                lines.append([(pt(j, u, at(0, t), .062), w * r * -at(0, t)) for t in (a, b)])
+tube("配管の留め", "hull", lines)
+# 人の背丈を示す手すり(両側の壁の低い側)
+lines = []
+for j, u in ((3, .76), (7, .24)):
+    lines.append([(pt(j, u, at(0, t), .118), .0075 * -at(0, t)) for t in [K * k / 48 for k in range(49)]])
+    for i in range(K):
+        y = at(i, .05)
+        lines.append([(pt(j, u, y, .03), .006 * -y), (pt(j, u, y, .118), .006 * -y)])
+tube("手すり", "steel", lines)
 
 finish("zoom_ship", [
-    ("正面の弱い光", (.12, 1, -.22), (.80, .90, 1.0), .75, .2),
-    ("補い", (-.1, 1, .1), (.45, .60, 1.0), .35, .5, False),
-], (.14, .22, .50), .13, [(0, HAZE), (.5, HAZE)])
+    ("正面の弱い光", (.12, 1, -.22), (.80, .90, 1.0), .55, .2),
+    ("補い", (-.1, 1, .1), (.45, .60, 1.0), .12, .5, False),
+], (.14, .22, .50), .05, [(0, HAZE), (.5, HAZE)])
