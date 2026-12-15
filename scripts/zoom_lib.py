@@ -100,6 +100,10 @@ def material(name, col, rough=0.6, var=0.25, scale=3.0, bump=0.0, top=None, glow
             turn = math_("MULTIPLY", math_("ARCTAN2", xyz.outputs[2], xyz.outputs[0]), 2.0)
             swing = math_("SINE", math_("ADD", turn, math_("MULTIPLY", attr("dep"), math.tau)), 0.0)
             power = math_("MULTIPLY", power, math_("ADD", math_("MULTIPLY", math_("POWER", math_("MAXIMUM", swing, 0.0), 2.0), 1.2), .22))
+            far = N("ShaderNodeMapRange")  # 奥の線は1画素より細く、コマごとに明滅するので、段 1→3 で消す
+            far.inputs[1].default_value, far.inputs[2].default_value, far.inputs[3].default_value, far.inputs[4].default_value = 1.0, 3.0, 1.0, 0.0
+            L(attr("dep"), far.inputs[0])
+            power = math_("MULTIPLY", power, far.outputs[0])
         L(power, bsdf.inputs["Emission Strength"])
     if bump:
         nb = N("ShaderNodeTexNoise")
