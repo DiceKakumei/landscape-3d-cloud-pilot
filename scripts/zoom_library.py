@@ -382,6 +382,7 @@ while len(spots) < 32:
 for i, (x, h) in enumerate(spots):
     ob = bpy.data.objects.new("紙", me)
     UNIT.objects.link(ob)
+    ob.hide_render = i > 1 and abs(x) < 1.25 and h > -.9  # 奥の広間のランプや本の山を隠す位置は描かない(ほかの紙の並びは変えない)
     y = fly.uniform(-11, -8.6) if i > 1 else (-9.2, -9.6)[i]
     c = (x, y, (h - y * .174) / .985)
     ob.scale = (fly.uniform(.07, .13) if i > 1 else .10,) * 3
@@ -391,7 +392,7 @@ for i, (x, h) in enumerate(spots):
         drive(ob, "location", ax, f"{c[ax]:.4f}+{amp}*sin({W}+{ph[ax]:.3f})")
     drive(ob, "rotation_euler", 2, f"{ph[2]:.3f}+{rnd.choice((-1, 1))}*{W}")
 
-bpy.context.scene.cycles.sample_clamp_indirect = 2  # 間接光の粒を抑える
+bpy.context.scene.cycles.sample_clamp_direct, bpy.context.scene.cycles.sample_clamp_indirect = 2, 1  # 間接光の粒を抑える
 bpy.context.scene.cycles.caustics_reflective = False  # 金具の照り返しが1コマだけの白い点になる
 finish("zoom_library", [
     ("手前の広間からの光", (.02, 1, -.16), (1.0, .80, .58), 1.15, .06),
