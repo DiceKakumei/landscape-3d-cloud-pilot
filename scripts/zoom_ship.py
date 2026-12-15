@@ -88,7 +88,7 @@ for i in range(K):
                 if ("hull", i) not in parts:
                     parts["hull", i] = Part(f"hull{i}", "hull", .0022 * -at(i, .5), 2)
                 parts["hull", i].prism([[pt(j, f(u), at(i, t), h) for u, h in ring] for t in (F, -.029)])
-                for u, h in ((.045, .020), (.088, .060)):
+                for u, h in ((.038, .0305), (.072, .0545)):
                     bolt(i, j, f(u + .006), h + .0035)
             for u0, u1 in ((.125, .28), (.72, .875)) if j % 2 else ((.33, .67),):  # 点検ぶた
                 add("hull", i, j, u0, u1, -.029, F, .049, .074)
@@ -157,10 +157,9 @@ for i in range(K):
                             add(rnd.choice(("cyan", "white")), i, j, c, c + .022, t, t + .022, h, h + .006)
                     elif kind < .75:  # 点検口
                         add("steel", i, j, u0 + .25 * w, u0 + .75 * w, a + .3 * (b - a), b - .3 * (b - a), h, h + .01, .01)
-    end = .89 if (i + 1) % K in DOOR else .98  # 隔壁の角の板に重なる前で止める
+    end = .89 if (i + 1) % K in DOOR else .95  # 隔壁の角の板や次の肋材に当たる前で止める
     for j, u in ((4, .965), (6, .035), (8, .965), (2, .035)):  # 床と天井の角に沿う光の線
-        if end < .9:
-            add("plate", i, j, u - .016, u + .016, end - .02, end + .012, 0, .025, .002)
+        add("plate", i, j, u - .016, u + .016, end - .02, end + .012, 0, .025, .002)
         add("cyan", i, j, u - .010, u + .010, .20 if i in DOOR else .11, end, 0, .022)
         add("core", i, j, u - .0035, u + .0035, .20 if i in DOOR else .11, end, .01, .0227)
 for q in parts.values():
