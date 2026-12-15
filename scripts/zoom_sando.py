@@ -116,12 +116,12 @@ M = dict(
     gold=material("金", (0.9, 0.55, 0.16), 0.3, 0.1, 6, metal=1.0),
     stone=material("石", (0.23, 0.20, 0.28), 0.85, 0.25, 2.2, 0.02),
     step=material("石段", (0.58, 0.53, 0.56), 0.8, 0.18, 1.7, 0.015),
-    rock=material("岩", (0.15, 0.13, 0.21), 0.9, 0.4, 1.3, 0.05, top=(0.10, 0.17, 0.08)),
-    moss=material("苔", (0.08, 0.15, 0.05), 0.95, 0.45, 2.5, 0.05),
+    rock=material("岩", (0.15, 0.13, 0.21), 0.9, 0.4, 1.3, 0.05, top=(0.17, 0.34, 0.12)),
+    moss=material("苔", (0.17, 0.33, 0.11), 0.95, 0.45, 2.5, 0.05),
     bark=material("幹", (0.085, 0.05, 0.05), 0.9, 0.4, 5, 0.03),
     sakura=material("桜", (1.0, 0.66, 0.73), 0.7, 0.08, 1.2, translucent=0.4),
     sakura_in=material("桜の奥", (0.85, 0.36, 0.48), 0.9, 0.15, 2.0),
-    leaf=material("葉", (0.09, 0.20, 0.10), 0.6, 0.4, 2.0, translucent=0.25),
+    leaf=material("葉", (0.13, 0.32, 0.13), 0.6, 0.4, 2.0, translucent=0.25),
     straw=material("縄", (0.62, 0.45, 0.22), 0.9, 0.25, 14, 0.01),
     paper=material("紙垂", (0.9, 0.88, 0.86), 0.8, 0.03),
     lamp=material("灯り", (1.0, 0.50, 0.16), 0.6, 0.05, glow=5.0),
@@ -265,11 +265,11 @@ p.done()
 ring = [(-4.9, -7.9), (4.9, -7.9), (5.1, -6.2), (4.2, -4.6), (2.4, -3.4), (1.6, -2.95), (-1.6, -2.95), (-2.4, -3.4), (-4.2, -4.6), (-5.1, -6.2)]
 Part("地面", "moss", 0.08).prism([[(x, y, z) for x, y in ring] for z in (G - .7, G - 0.03)]).done()
 p = Part("石畳", "step", 0.02)
-for i, y in enumerate([-8 + .5 * k for k in range(10)]):
-    hw = 1.25 if y > -7.4 else 1.9
-    cuts = [-hw, -hw * .3 if i % 2 else -hw * .45, hw * .4 if i % 2 else hw * .25, hw]
+for i, y in enumerate([-8, -7.2, -6.15, -5.1, -4.05]):
+    hw, d = (1.9, .8) if i == 0 else (1.25, 1.05)
+    cuts = [-hw, -hw * (.1 if i % 2 else .45), hw * (.5 if i % 2 else .2), hw]
     for a, b in zip(cuts, cuts[1:]):
-        p.box((b - a - .012, .488, .2), ((a + b) / 2, y + .25, G - .1 + rnd.uniform(0, .008)))
+        p.box((b - a - .014, d - .014, .2), ((a + b) / 2, y + d / 2, G - .1 + rnd.uniform(0, .01)))
 p.done()
 
 # 岩
@@ -286,7 +286,8 @@ blob("岩", "rock", rocks, 0.38, 1.5)
 
 # 植え込み
 bush = [((s * x, y, z), r) for s in (-1, 1) for x, y, z, r in
-        ((2.8, -11.3, slope(-11.3) + .1, .42), (3.0, -10.1, slope(-10.1) + .1, .48), (2.85, -8.9, slope(-8.9) + .1, .42), (3.75, -9.6, slope(-9.6) - .1, .55), (3.9, -7.3, G + .15, .45), (1.95, -4.0, G + .1, .24), (3.1, -4.8, G + .15, .36))]
+        ((2.8, -11.3, slope(-11.3) + .1, .42), (3.0, -10.1, slope(-10.1) + .1, .48), (2.85, -8.9, slope(-8.9) + .1, .42), (3.75, -9.6, slope(-9.6) - .1, .55), (3.9, -7.3, G + .15, .45), (1.95, -4.0, G + .1, .24), (3.1, -4.8, G + .15, .36),
+         (2.75, -10.7, slope(-10.7) + .05, .36), (2.7, -9.5, slope(-9.5) + .1, .36), (3.5, -10.9, slope(-10.9), .5), (3.55, -8.6, slope(-8.6) + .1, .48), (4.4, -9.0, slope(-9.0) - .1, .5), (4.3, -10.2, slope(-10.2) - .2, .5), (2.75, -8.1, G + .1, .34), (4.6, -6.6, G + .1, .45))]
 blob("植え込みの芯", "leaf", [(c, (r * .75,) * 3) for c, r in bush], .1, 2, 3)
 foliage("植え込み", "leaf", bush, 5200, .06, 1)
 foliage("つつじ", "sakura", bush, 1300, .05, 5)
@@ -334,18 +335,18 @@ p.done()
 
 # しめ縄と紙垂
 def rope_at(x):
-    return Vector((x, GY - .3, G + 3.72 - .34 * (1 - (x / 2.1) ** 2)))
+    return Vector((x, GY - .3, G + 3.85 - .17 * (1 - (x / 2.1) ** 2)))
 
 
-tube("しめ縄", "straw", [[(rope_at(x) + Vector((0, math.cos(a), math.sin(a))) * .05 * th, .052 * th)
+tube("しめ縄", "straw", [[(rope_at(x) + Vector((0, math.cos(a), math.sin(a))) * .038 * th, .04 * th)
      for i in range(241) for x in [-2.1 + 4.2 * i / 240] for th in [1.35 - .6 * abs(x) / 2.1]
      for a in [x * 9 + k * math.tau / 3]] for k in range(3)])
 vs, fs = [], []
 for x in (-1.35, -.45, .45, 1.35):
     o = rope_at(x) + Vector((0, -.06, -.05))
     for j in range(4):
-        a, i = o + Vector((.055 * j - .08, -.012 * j, -.125 * j)), len(vs)
-        vs += [a, a + Vector((.15, 0, 0)), a + Vector((.17, .01, -.16)), a + Vector((.02, .01, -.16))]
+        a, i = o + Vector((.045 * j - .07, -.012 * j, -.095 * j)), len(vs)
+        vs += [a, a + Vector((.12, 0, 0)), a + Vector((.135, .01, -.12)), a + Vector((.015, .01, -.12))]
         fs.append((i, i + 1, i + 2, i + 3))
 me = bpy.data.meshes.new("紙垂")
 me.from_pydata(vs, [], fs)
@@ -425,6 +426,24 @@ for s in (-1, 1):
 tube("幹", "bark", lines)
 blob("花の奥", "sakura_in", [(c, (r * .68, r * .68, r * .55)) for c, r in balls], .2, 1.6, 3)
 foliage("桜", "sakura", balls, 1500, .075, 5)
+
+# 散り敷いた花びら
+vs, fs = [], []
+for _ in range(2600):
+    y = rnd.uniform(-12, -3.1)
+    x = rnd.gauss(0, 1) * 2.2 if rnd.random() < .5 else rnd.choice((-1, 1)) * (rnd.uniform(1.5, 1.88) if y < -7.2 else rnd.uniform(.9, 1.7))
+    if abs(x) > (1.88 if y < -7.9 else 4.6 + (y + 8) * -.6 * (y > -5) - (1.4 if y > -4.5 else 0)):
+        continue
+    i = min(NST - 1, int((y + 12) / run))
+    z = (B + rise * (i + 1) if y < -8 else G + .012) + .006
+    a, c = rnd.uniform(0, 6.28), rnd.uniform(.022, .04)
+    u, w = Vector((math.cos(a), math.sin(a), 0)) * c, Vector((-math.sin(a), math.cos(a), 0)) * c * .6
+    o, i = Vector((x, y, z)), len(vs)
+    vs += [o - u, o + w, o + u, o - w]
+    fs.append((i, i + 1, i + 2, i + 3))
+me = bpy.data.meshes.new("散った花びら")
+me.from_pydata(vs, [], fs)
+link("散った花びら", me, "sakura")
 
 # 舞う花びら(3秒でぴったり元に戻る)
 me = bpy.data.meshes.new("花びら")
