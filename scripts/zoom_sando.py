@@ -338,6 +338,9 @@ blob("木立の奥", "shade", [(c, (r * .8,) * 3) for c, r in green], .2, 1.8, 3
 blob("遠い桜の奥", "sakura_in", [(c, (r * .72,) * 3) for c, r in pink], .2, 1.8, 3)
 foliage("木立", "leaf", green, 2400, .10, 1)
 foliage("遠い桜", "sakura", pink, 900, .08, 5)
+hole = [(Vector((5.07, -5.4, G + 4.95)), .55)]  # 右手前の桜に空いた空の穴をふさぐ
+blob("花の奥2", "sakura_in", [(c, (r * .68, r * .68, r * .55)) for c, r in hole], .2, 1.6, 3)
+foliage("桜2", "sakura", hole, 1500, .075, 5)
 extra = []
 for c, r in hills:
     for _ in range(90):
