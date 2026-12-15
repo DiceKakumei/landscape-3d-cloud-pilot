@@ -4,7 +4,7 @@ blender --background --python-exit-code 1 --python scripts/zoom_sando.py -- <出
 
 仕組み: 参道1組(UNIT)を、原点を中心に 1/4 ずつ縮めて入れ子に並べる。原点を見る平行投影カメラの
 表示範囲を LOOP コマで 1/4 にすると、LOOPコマ目が0コマ目と同じ絵になる。
-石段の下端(y=-12, z=-3.6)は、1段手前の踊り場の奥端(y=-3, z=-0.9)のちょうど4倍なので、階段が地続きになる。
+石段の下端(y=-12, z=B)は、1段手前の踊り場の奥端(y=-3, z=G)のちょうど4倍なので、階段が地続きになる。
 ループを壊さない決まり: 光は太陽と発光面だけ(点光源は縮尺で明るさが変わる)、凹凸の深さは縮尺 scl を掛ける、
 模様は部品の座標で決める(Object Info の乱数は段ごとに変わるので使わない)。
 """
@@ -18,8 +18,8 @@ import bpy
 from mathutils import Euler, Matrix, Vector, noise
 
 out, frames, samples, pct = sys.argv[sys.argv.index("--") + 1:][:4]
-LOOP, S, LEVELS, PITCH = 90, 0.25, range(-2, 6), math.radians(7)
-HAZE = (1.0, 0.50, 0.36)
+LOOP, S, LEVELS, PITCH = 90, 0.25, range(-5, 6), math.radians(14)
+HAZE = (1.0, 0.52, 0.42)
 rnd = random.Random(7)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -100,7 +100,7 @@ def material(name, col, rough=0.6, var=0.25, scale=3.0, bump=0.0, top=None, glow
         sh = mx.outputs[0]
     # 奥の段ほど光に溶ける(dep = 段の番号 - ズームの進み)
     fac = N("ShaderNodeMapRange")
-    fac.inputs[1].default_value, fac.inputs[2].default_value, fac.inputs[4].default_value = 0.0, 4.2, 1.0
+    fac.inputs[1].default_value, fac.inputs[2].default_value, fac.inputs[4].default_value = 0.0, 4.6, 1.0
     L(attr("dep"), fac.inputs[0])
     em, mx = N("ShaderNodeEmission"), N("ShaderNodeMixShader")
     em.inputs[0].default_value = (*HAZE, 1)
@@ -111,17 +111,17 @@ def material(name, col, rough=0.6, var=0.25, scale=3.0, bump=0.0, top=None, glow
 
 
 M = dict(
-    red=material("朱", (0.62, 0.045, 0.018), 0.38, 0.22, 2.5, 0.004),
+    red=material("朱", (0.80, 0.060, 0.018), 0.38, 0.15, 2.5, 0.004),
     black=material("黒漆", (0.018, 0.016, 0.022), 0.3, 0.3, 4, 0.002),
     gold=material("金", (0.9, 0.55, 0.16), 0.3, 0.1, 6, metal=1.0),
-    stone=material("石", (0.25, 0.24, 0.28), 0.85, 0.35, 2.2, 0.02),
-    step=material("石段", (0.33, 0.31, 0.35), 0.8, 0.3, 1.7, 0.015),
-    rock=material("岩", (0.10, 0.10, 0.14), 0.9, 0.45, 1.3, 0.05, top=(0.07, 0.13, 0.05)),
+    stone=material("石", (0.23, 0.20, 0.28), 0.85, 0.25, 2.2, 0.02),
+    step=material("石段", (0.58, 0.53, 0.56), 0.8, 0.18, 1.7, 0.015),
+    rock=material("岩", (0.15, 0.13, 0.21), 0.9, 0.4, 1.3, 0.05, top=(0.10, 0.17, 0.08)),
     moss=material("苔", (0.08, 0.15, 0.05), 0.95, 0.45, 2.5, 0.05),
     bark=material("幹", (0.085, 0.05, 0.05), 0.9, 0.4, 5, 0.03),
-    sakura=material("桜", (0.93, 0.50, 0.60), 0.7, 0.12, 1.2, translucent=0.4),
-    sakura_in=material("桜の奥", (0.60, 0.20, 0.32), 0.9, 0.2, 2.0),
-    leaf=material("葉", (0.06, 0.15, 0.07), 0.6, 0.4, 2.0, translucent=0.25),
+    sakura=material("桜", (1.0, 0.66, 0.73), 0.7, 0.08, 1.2, translucent=0.4),
+    sakura_in=material("桜の奥", (0.85, 0.36, 0.48), 0.9, 0.15, 2.0),
+    leaf=material("葉", (0.09, 0.20, 0.10), 0.6, 0.4, 2.0, translucent=0.25),
     straw=material("縄", (0.62, 0.45, 0.22), 0.9, 0.25, 14, 0.01),
     paper=material("紙垂", (0.9, 0.88, 0.86), 0.8, 0.03),
     lamp=material("灯り", (1.0, 0.50, 0.16), 0.6, 0.05, glow=5.0),
@@ -235,29 +235,35 @@ def foliage(name, mat, balls, density, size, petals):
 
 
 # ---------- 参道1組 ----------
-G, GY = -0.9, -7.0  # 踊り場の高さ、鳥居の位置
+B = -2.16  # 石段の下端の高さ
+G, GY = B * S, -7.0  # 踊り場の高さ、鳥居の位置
 
-# 石段14段: (y=-12,z=-3.6) -> (y=-8,z=-0.9)
-NST = 14
-rise, run = 2.7 / NST, 4 / NST
-p = Part("石段", "step", 0.022)
+
+def slope(y):
+    return B + (G - B) * (y + 12) / 4
+
+# 石段10段: (y=-12,z=B) -> (y=-8,z=G)。奥まった蹴上げに、張り出した踏み石を載せる
+NST = 10
+rise, run = (G - B) / NST, 4 / NST
+tread, riser = Part("踏み石", "step", .022), Part("蹴上げ", "stone", .01)
 for i in range(NST):
-    top = -3.6 + rise * (i + 1)
-    j = 0.22 if i % 2 else -0.22  # 1段を4枚の石で組み、目地を段ごとにずらす
-    xs = [-1.9, -0.95 + j, j, 0.95 + j, 1.9]
-    for a, b in zip(xs, xs[1:]):
-        p.box((b - a - .008, run + .05, rise + .12), ((a + b) / 2, -12 + run * (i + .5) - .02, top - (rise + .12) / 2))
-p.done()
+    y, top = -12 + run * i, B + rise * (i + 1)
+    riser.box((3.84, run + .1, rise + .1), (0, y + run / 2 + .05, top - .05 - (rise + .1) / 2))
+    j = -.75 if i % 2 else .6
+    for x0, x1 in ((-1.9, j), (j, 1.9)):
+        tread.box((x1 - x0 - .01, run + .06, .075), ((x0 + x1) / 2, y + run / 2 - .01, top - .0375))
+tread.done()
+riser.done()
 Part("石段の芯", "rock", 0.02).prism(
-    [[(x, -11.95, -3.9), (x, -7.9, -3.9), (x, -7.9, -1.1), (x, -11.95, -3.55)] for x in (-2.0, 2.0)]).done()
+    [[(x, -11.9, B - .3), (x, -7.9, B - .3), (x, -7.9, G - .2), (x, -11.9, B - .05)] for x in (-2.0, 2.0)]).done()
 p = Part("袖石", "stone", 0.04)
 for s in (-1, 1):
-    p.prism([[(s * x, -12.0, -3.9), (s * x, -7.9, -1.3), (s * x, -7.9, G + .16), (s * x, -12.0, -3.6 + .3)] for x in (1.92, 2.26)])
+    p.prism([[(s * x, -12.0, B - .3), (s * x, -7.9, G - .4), (s * x, -7.9, G + .16), (s * x, -12.0, B + .26)] for x in (1.92, 2.26)])
 p.done()
 
 # 踊り場と石畳
 ring = [(-4.9, -7.9), (4.9, -7.9), (5.1, -6.2), (4.2, -4.6), (2.4, -3.4), (1.6, -2.95), (-1.6, -2.95), (-2.4, -3.4), (-4.2, -4.6), (-5.1, -6.2)]
-Part("地面", "moss", 0.08).prism([[(x, y, z) for x, y in ring] for z in (-1.6, G - 0.03)]).done()
+Part("地面", "moss", 0.08).prism([[(x, y, z) for x, y in ring] for z in (G - .7, G - 0.03)]).done()
 p = Part("石畳", "step", 0.02)
 for i, y in enumerate([-8 + .5 * k for k in range(10)]):
     hw = 1.25 if y > -7.4 else 1.9
@@ -267,11 +273,11 @@ for i, y in enumerate([-8 + .5 * k for k in range(10)]):
 p.done()
 
 # 岩
-rocks = [((s * rnd.uniform(1.4, 4.2), rnd.uniform(-7.6, -4.6), rnd.uniform(-3.0, -2.1)), (rnd.uniform(1.3, 1.9), rnd.uniform(1.0, 1.6), rnd.uniform(1.2, 2.4))) for s in (-1, 1) for _ in range(5)]
+rocks = [((s * rnd.uniform(1.4, 4.2), rnd.uniform(-7.6, -4.6), G - rnd.uniform(1.9, 2.5)), (rnd.uniform(1.3, 1.9), rnd.uniform(1.0, 1.5), rnd.uniform(1.1, 1.4))) for s in (-1, 1) for _ in range(5)]
 for s in (-1, 1):
     for i in range(6):
         y = -11.8 + i * .75
-        g = -3.6 + (y + 12) * .675
+        g = slope(y)
         rocks.append(((s * rnd.uniform(2.75, 3.1), y, g - .45), (.7, .65, rnd.uniform(.65, .95))))
         rocks.append(((s * rnd.uniform(3.7, 4.4), y + .2, g - .9), (.95, .8, rnd.uniform(.9, 1.4))))
     for x, y in ((4.7, -7.5), (4.9, -6.2), (4.0, -4.7), (2.5, -3.6)):
@@ -280,10 +286,10 @@ blob("岩", "rock", rocks, 0.38, 1.5)
 
 # 植え込み
 bush = [((s * x, y, z), r) for s in (-1, 1) for x, y, z, r in
-        ((2.75, -11.3, -2.75, .42), (2.95, -10.0, -1.95, .48), (2.8, -8.7, -1.15, .42), (3.6, -9.4, -1.8, .5), (3.75, -7.5, -.75, .45), (2.0, -4.2, -.75, .28), (3.2, -4.9, -.7, .4))]
+        ((2.8, -11.3, slope(-11.3) + .1, .42), (3.0, -10.1, slope(-10.1) + .1, .48), (2.85, -8.9, slope(-8.9) + .1, .42), (3.75, -9.6, slope(-9.6) - .1, .55), (3.9, -7.3, G + .15, .45), (1.95, -4.0, G + .1, .24), (3.1, -4.8, G + .15, .36))]
 blob("植え込みの芯", "leaf", [(c, (r * .75,) * 3) for c, r in bush], .1, 2, 3)
 foliage("植え込み", "leaf", bush, 5200, .06, 1)
-foliage("つつじ", "sakura", bush, 420, .05, 5)
+foliage("つつじ", "sakura", bush, 1300, .05, 5)
 
 # 鳥居
 p = Part("柱", "red", 0.02)
@@ -371,8 +377,9 @@ for s in (-1, 1):
 # 石段のあんどん
 fr, li = Part("あんどんの枠", "black", .006), Part("あんどんの紙", "lamp", .01)
 for s in (-1, 1):
-    for i in (1, 5, 9, 13):
-        x, y, z = s * 2.09, -12 + run * (i + .5), -3.6 + .3 + (run * (i + .5)) * .69
+    for i in (0, 3, 6, 9):
+        x, y = s * 2.09, -12 + run * (i + .5)
+        z = slope(y) + .24
         li.box((.17, .17, .28), (x, y, z + .2))
         for dx in (-.095, .095):
             for dy in (-.095, .095):
@@ -421,13 +428,15 @@ foliage("桜", "sakura", balls, 1500, .075, 5)
 
 # 舞う花びら(3秒でぴったり元に戻る)
 me = bpy.data.meshes.new("花びら")
-me.from_pydata([(0, -1, 0), (.55, -.1, .18), (.3, .9, .05), (0, .7, 0), (-.3, .9, .05), (-.55, -.1, .18)], [], [(0, 1, 2, 3), (0, 3, 4, 5)])
+half = [(0, -1), (.2, -.75), (.42, -.4), (.56, 0), (.58, .35), (.45, .7), (.22, .9), (0, .68)]
+edge = half + [(-x, y) for x, y in half[-2:0:-1]]
+me.from_pydata([(x, y, .9 * x * x + .12 * y * y) for x, y in edge], [], [tuple([i, i + 1, 13 - i, (14 - i) % 14]) for i in range(0, 7)][:6] + [(6, 7, 8)])
 me.materials.append(M["sakura"])
 for i in range(130):
     ob = bpy.data.objects.new("花びら", me)
     UNIT.objects.link(ob)
-    c = (rnd.uniform(-5, 5), rnd.uniform(-12, -4), rnd.uniform(-3, 5.5))
-    ob.scale = (rnd.uniform(.035, .06),) * 3
+    c = (rnd.choice((-1, 1)) * rnd.uniform(.9, 5), rnd.uniform(-12, -4), rnd.uniform(-1.5, 6))
+    ob.scale = (rnd.uniform(.026, .045),) * 3
     ob.rotation_euler = [rnd.uniform(0, 6.28) for _ in range(3)]
     ph = [rnd.uniform(0, 6.28) for _ in range(3)]
     for ax, amp in enumerate((.35, .2, .22)):
@@ -452,9 +461,9 @@ def sun(name, direction, col, power, angle, shadow=True):
     sc.collection.objects.link(ob)
 
 
-sun("主光", (.55, .75, -.65), (1.0, .72, .58), 2.4, .12)
+sun("主光", (.45, .8, -.85), (1.0, .80, .68), 4.2, .12)
 sun("逆光", (-.35, -.8, -.5), (1.0, .42, .40), 3.0, .2)
-sun("正面の補い", (-.2, 1, -.15), (.50, .52, 1.0), .5, .5, False)
+sun("正面の補い", (-.2, 1, -.15), (.80, .70, 1.0), 1.1, .5, False)
 sc.world = bpy.data.worlds.new("空の光")
 sc.world.use_nodes = True
 bg = next(n for n in sc.world.node_tree.nodes if n.type == "BACKGROUND")
@@ -501,14 +510,14 @@ sc.cycles.device, sc.cycles.samples, sc.cycles.use_denoising = "CPU", int(sample
 sc.cycles.seed = 3  # 全コマ同じ種。ループの継ぎ目でノイズの出方もそろう
 sc.cycles.max_bounces = 4
 r.resolution_x, r.resolution_y, r.resolution_percentage, r.fps = 1080, 1920, int(pct), 30
-r.image_settings.file_format = "PNG"
+r.image_settings.file_format, r.dither_intensity = "PNG", 1.0
 sc.view_settings.view_transform = "Standard"
 sc.frame_start, sc.frame_end = 0, LOOP - 1
 
 os.makedirs(out, exist_ok=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.path.join(out, "..", "zoom_sando.blend")), compress=True)
 # 石段の地続きの検査: 下端が、1段手前の踊り場の奥端と重なること
-assert math.isclose(-12 * S, -3.0) and math.isclose(-3.6 * S, G)
+assert math.isclose(slope(-12) * S, slope(-8)) and -12 * S == -3
 for f in map(int, frames.split(",")):
     sc.frame_set(f)
     assert math.isclose(cam.ortho_scale, 10 * S ** (f / LOOP), rel_tol=1e-4), "ドライバーが動いていない"
