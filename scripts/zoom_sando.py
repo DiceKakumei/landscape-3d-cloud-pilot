@@ -336,7 +336,7 @@ for s in (-1, 1):
         t = min(1, (x - 3.6) / 6.5)
         r = rnd.uniform(.6, 1.15) * (.75 + .35 * t)
         c = Vector((s * x, -3.5 + rnd.uniform(-.35, .35), G + .4 + .8 * t + rnd.uniform(-.5, .6) * t))
-        crown = pink if t > .3 and rnd.random() < .55 else green  # 葉の木と桜をまぜる
+        crown = pink if t > .3 and rnd.random() < .55 and not (s < 0 and 11.7 < x < 12.9) else green  # 葉の木と桜をまぜる(左に1本だけ離れて丸い玉に見える桜は葉の木にする)
         low = c - Vector((0, 0, r))
         if crown is pink:
             c = c + Vector((0, -.35, .75))
