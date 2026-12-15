@@ -241,7 +241,7 @@ q.done(lamps=lamps).visible_glossy = False  # 豆電球はガラスの上縁に�
 
 # 屋根・雪・つらら
 ang = math.atan2(RZ - EZ, EW)
-ln = math.hypot(EW, RZ - EZ) + .22
+ln = math.hypot(EW, RZ - EZ) + .17  # 屋根の雪の端(1.575)からはみ出さない長さ
 
 
 def eave(x):
