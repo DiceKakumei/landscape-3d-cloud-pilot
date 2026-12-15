@@ -29,8 +29,6 @@ M.update(
     rock=material("岩", (0.15, 0.13, 0.21), 0.9, 0.4, 1.3, 0.05, top=(0.17, 0.34, 0.12)),
     moss=material("苔", (0.17, 0.33, 0.11), 0.95, 0.45, 2.5, 0.05),
     shade=material("茂みの奥", (0.035, 0.085, 0.045), 0.95, 0.3, 2.5),
-    grove=material("木立", (0.045, 0.10, 0.085), 0.8, 0.4, 2.0, translucent=0.2),
-    grove_in=material("木立の奥", (0.018, 0.035, 0.04), 0.95, 0.3, 2.5),
     bark=material("幹", (0.085, 0.05, 0.05), 0.9, 0.4, 5, 0.03),
     sakura=material("桜", (1.0, 0.66, 0.73), 0.7, 0.08, 1.2, translucent=0.4),
     sakura_in=material("桜の奥", (0.85, 0.36, 0.48), 0.9, 0.15, 2.0),
@@ -323,17 +321,23 @@ for i in range(130):
 
 # 丘の向こうの木立と山。奥の組(x<4)には重ならない所から外側だけに立てる
 # (乱数を使うものは最後に置き、ほかの物の並びを変えない)
-trees = []
+green, pink = [], []
 for s in (-1, 1):
-    x = 5.2
+    x = 4.3  # 内側は低い茂みから始め、奥の組との間をふさぐ
     while x < 30:
-        t = min(1, (x - 5.2) / 5)
-        r, z = rnd.uniform(.75, 1.1), G - .2 + 1.35 * t * (2 - t) + rnd.uniform(-.25, .3)
-        c = Vector((s * x, -3.5 + rnd.uniform(-.3, .3), z))
-        trees += [(c, r), (c + Vector((rnd.uniform(-.2, .2), 0, r * .75)), r * .72), (c - Vector((0, 0, r)), r * 1.15)]
-        x += r * rnd.uniform(.85, 1.25)
-blob("木立の奥", "grove_in", [(c, (r * .85,) * 3) for c, r in trees], .2, 1.8, 3)
-foliage("木立", "grove", trees, 700, .12, 1)
+        t = min(1, (x - 4.3) / 6)
+        r = rnd.uniform(.6, 1.15) * (.75 + .35 * t)
+        c = Vector((s * x, -3.5 + rnd.uniform(-.35, .35), G + .05 + 1.1 * t + rnd.uniform(-.5, .6) * t))
+        crown = pink if t > .3 and rnd.random() < .45 else green  # 葉の木と桜をまぜる
+        crown.append((c, r))
+        for _ in range(int(4 * t + .5)):
+            crown.append((c + Vector((rnd.uniform(-.6, .6), rnd.uniform(-.3, .2), rnd.uniform(.4, .95))) * r, r * rnd.uniform(.5, .75)))
+        green.append((c - Vector((0, 0, r)), r * 1.2))
+        x += r * rnd.uniform(.6, .95)
+blob("木立の奥", "shade", [(c, (r * .8,) * 3) for c, r in green], .2, 1.8, 3)
+blob("遠い桜の奥", "sakura_in", [(c, (r * .72,) * 3) for c, r in pink], .2, 1.8, 3)
+foliage("木立", "leaf", green, 1300, .09, 1)
+foliage("遠い桜", "sakura", pink, 900, .08, 5)
 extra = []
 for c, r in hills:
     for _ in range(90):
@@ -386,7 +390,7 @@ def ridge(name, tone):
     return m
 
 
-for name, tone, y, h, amp, fine in (("奥の山", .80, -2.7, 3.7, 1.1, 0), ("中の山", .62, -2.8, 2.9, .9, .03), ("手前の山", .44, -2.9, 2.2, .7, .10)):
+for name, tone, y, h, amp, fine in (("奥の山", .76, -2.7, 3.7, 1.1, 0), ("中の山", .56, -2.8, 2.9, .9, .03), ("手前の山", .38, -2.9, 2.2, .7, .10)):
     M[name] = ridge(name, tone)
     for s in (-1, 1):
         vs, gs, n = [], [], 1100
