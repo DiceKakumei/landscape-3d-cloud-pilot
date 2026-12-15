@@ -1,4 +1,4 @@
-"""スノードームの家（無限ズーム）。使い方は zoom_sando.py と同じ。1ループ150コマ(5秒)。
+"""スノードームの家（無限ズーム）。使い方は zoom_sando.py と同じ。1ループ150コマ(5秒)以上で使う。
 
 ドームの中の家 → 窓の中の部屋 → 机の上のスノードーム → ... と 1/12 ずつ入れ子になる。
 ドームの中心は y=-0.3 で、次のドーム(1/12)は y=-0.025 = 家の部屋の中に来る。窓は家の正面中央、中心の高さ。
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from zoom_lib import C, M, UNIT, Part, blob, drive, finish, foliage, link, material, rnd, tube, wave
 
 HAZE = (1.0, .60, .28)
-C.update(loop=150, s=1 / 12, haze=HAZE, haze_depth=7.0)
+C.update(s=1 / 12, haze=HAZE, haze_depth=7.0)
 W = wave()
 WARM = ((1.0, .30, .05), (1.0, .80, .42))
 M.update(

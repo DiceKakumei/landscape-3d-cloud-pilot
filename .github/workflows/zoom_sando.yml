@@ -3,7 +3,7 @@ name: Infinite zoom (nested scenes)
 # 題材: scene=sando / library / ship / globe (globe は loop=150)
 # 確認: gh workflow run zoom_sando.yml -f tag=sando-p1
 # 本番: gh workflow run zoom_sando.yml -f tag=sando-v1 -f frames=all -f samples=96 -f pct=100
-# 結果(Release): sheet.png, frames.zip, zoom_${{ inputs.scene }}.blend / 本番は loop.mp4(3秒) と zoom_15s.mp4 も
+# 結果(Release): sheet.png, frames.zip, zoom_${{ inputs.scene }}.blend / 全コマなら loop.mp4(1周) と zoom_15s.mp4(15秒。1周が5秒より長いときは30秒) も
 
 on:
   workflow_dispatch:
@@ -18,6 +18,9 @@ on:
       frames:
         description: 'コマ番号(カンマ区切り)。all = 0-loop'
         default: "0,18,36,54,72,90"
+      aspect:
+        description: '9:16 か 16:9'
+        default: "9:16"
       samples:
         default: "32"
       pct:
@@ -69,7 +72,7 @@ jobs:
           done
           tar -xf b.tar.xz && mv blender-5.0.1-linux-x64 blender
       - run: (sudo apt-get update -qq || true) && sudo apt-get -o Acquire::Retries=5 install -y -qq libegl1 libgl1 libxi6 libxkbcommon0 libsm6
-      - run: ./blender/blender --background --python-exit-code 1 --python scripts/zoom_${{ inputs.scene }}.py -- out/frames "${{ matrix.chunk }}" ${{ inputs.samples }} ${{ inputs.pct }}
+      - run: ./blender/blender --background --python-exit-code 1 --python scripts/zoom_${{ inputs.scene }}.py -- out/frames "${{ matrix.chunk }}" ${{ inputs.samples }} ${{ inputs.pct }} "$LOOP" "${{ inputs.aspect }}"
       - uses: actions/upload-artifact@v4
         with:
           name: part-${{ strategy.job-index }}
@@ -102,7 +105,7 @@ jobs:
           zip -qr frames.zip glow
           if [ "$FRAMES" = all ]; then
             ffmpeg -nostdin -v error -framerate 30 -i glow/%04d.png -frames:v "$LOOP" -c:v libx264 -pix_fmt yuv420p -crf 14 loop.mp4
-            ffmpeg -nostdin -v error -stream_loop $((450 / LOOP - 1)) -i loop.mp4 -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart zoom_15s.mp4
+            ffmpeg -nostdin -v error -stream_loop $(((LOOP > 150 ? 900 : 450) / LOOP - 1)) -i loop.mp4 -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart zoom_15s.mp4
           fi
           gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "$TAG" --notes "zoom_${{ inputs.scene }}" || true
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber $(ls sheet.png frames.zip seam.txt diff.png zoom_${{ inputs.scene }}.blend loop.mp4 zoom_15s.mp4 2>/dev/null)

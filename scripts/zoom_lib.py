@@ -16,8 +16,10 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector, noise
 
-out, frames, samples, pct = sys.argv[sys.argv.index("--") + 1:][:4]
-C = dict(loop=90, s=0.25, haze=(1, 1, 1), haze_depth=4.6, haze_along=False, haze_pow=1.0)  # haze_pow > 1: 手前は澄んだまま、奥で急に溶ける
+out, frames, samples, pct, LOOP, ASPECT = sys.argv[sys.argv.index("--") + 1:][:6]
+WIDE = ASPECT == "16:9"
+VIEW = 12.8 if WIDE else 10  # 画面の長辺に入る範囲
+C = dict(loop=int(LOOP), s=0.25, haze=(1, 1, 1), haze_depth=4.6, haze_along=False, haze_pow=1.0)  # haze_pow > 1: 手前は澄んだまま、奥で急に溶ける
 M = {}
 rnd = random.Random(7)
 
@@ -290,7 +292,7 @@ def finish(name, suns, world, power, sky, levels=range(-5, 6), pitch=0.0):
     co.rotation_euler = (math.pi / 2 - pitch, 0, 0)
     sc.collection.objects.link(co)
     sc.camera = co
-    drive(cam, "ortho_scale", None, f"10*pow({S},frame/{loop})")
+    drive(cam, "ortho_scale", None, f"{VIEW}*pow({S},frame/{loop})")
 
     me = bpy.data.meshes.new("空")
     me.from_pydata([(-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0)], [], [(0, 1, 2, 3)])
@@ -322,7 +324,8 @@ def finish(name, suns, world, power, sky, levels=range(-5, 6), pitch=0.0):
     sc.cycles.device, sc.cycles.samples, sc.cycles.use_denoising = "CPU", int(samples), True
     sc.cycles.seed = 3  # 全コマ同じ種。ループの継ぎ目でノイズの出方もそろう
     sc.cycles.max_bounces = 4
-    r.resolution_x, r.resolution_y, r.resolution_percentage, r.fps = 1080, 1920, int(pct), 30
+    r.resolution_x, r.resolution_y = (1920, 1080) if WIDE else (1080, 1920)
+    r.resolution_percentage, r.fps = int(pct), 30
     r.image_settings.file_format, r.dither_intensity = "PNG", 1.0
     sc.view_settings.view_transform = "Standard"
     sc.frame_start, sc.frame_end = 0, loop - 1
@@ -331,6 +334,6 @@ def finish(name, suns, world, power, sky, levels=range(-5, 6), pitch=0.0):
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.path.join(out, "..", f"{name}.blend")), compress=True)
     for f in map(int, frames.split(",")):
         sc.frame_set(f)
-        assert math.isclose(cam.ortho_scale, 10 * S ** (f / loop), rel_tol=1e-4), "ドライバーが動いていない"
+        assert math.isclose(cam.ortho_scale, VIEW * S ** (f / loop), rel_tol=1e-4), "ドライバーが動いていない"
         r.filepath = os.path.abspath(os.path.join(out, f"{f:04d}.png"))
         bpy.ops.render.render(write_still=True)

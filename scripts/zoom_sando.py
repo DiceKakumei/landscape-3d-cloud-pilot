@@ -1,6 +1,6 @@
 """終わらない参道（無限ズーム）。
 
-blender --background --python-exit-code 1 --python scripts/zoom_sando.py -- <出力先> <コマ 例 0,15,90> <サンプル> <解像度%>
+blender --background --python-exit-code 1 --python scripts/zoom_sando.py -- <出力先> <コマ 例 0,15,90> <サンプル> <解像度%> <1ループのコマ数> <9:16 か 16:9>
 
 仕組みは zoom_lib.py。石段の下端(y=-12, z=B)は、1段手前の踊り場の奥端(y=-3, z=G)のちょうど4倍なので、
 階段が地続きになる。
