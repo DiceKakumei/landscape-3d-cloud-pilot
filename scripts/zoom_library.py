@@ -382,7 +382,7 @@ while len(spots) < 32:
 for i, (x, h) in enumerate(spots):
     ob = bpy.data.objects.new("紙", me)
     UNIT.objects.link(ob)
-    ob.hide_render = i > 1 and abs(x) < 1.25 and h > -.9  # 奥の広間のランプや本の山を隠す位置は描かない(ほかの紙の並びは変えない)
+    ob.hide_render = i > 1 and h > -.9 and abs(x) < (1.45 if h < 1.1 else 1.25)  # 奥の広間のランプや本の山を隠す位置は描かない(ほかの紙の並びは変えない)
     y = fly.uniform(-11, -8.6) if i > 1 else (-9.2, -9.6)[i]
     c = (x, y, (h - y * .174) / .985)
     ob.scale = (fly.uniform(.07, .13) if i > 1 else .10,) * 3
