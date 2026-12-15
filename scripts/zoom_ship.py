@@ -11,17 +11,19 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from zoom_lib import C, M, Part, drive, finish, material, rnd, tube, wave
 
 HAZE = (.62, .93, 1.0)
-C.update(haze=HAZE, haze_depth=4.6, haze_along=True, haze_pow=2.0)
+C.update(haze=HAZE, haze_depth=4.6, haze_along=True, haze_pow=3.0)
 W = wave()
 CY = (.06, .55, 1.0), (.45, .95, 1.0)
 M.update(
     hull=material("外板", (.40, .43, .48), .38, .05, 9, .001, metal=.25),
-    plate=material("濃い板", (.07, .085, .12), .42, .06, 9, .001, metal=.4),
-    base=material("下地", (.018, .022, .032), .55, .1, 9, .003, metal=.3),
+    plate=material("濃い板", (.048, .058, .082), .42, .06, 9, .001, metal=.4),
+    deck=material("床板", (.40, .43, .48), .5, .02, 9, metal=.25),
+    base=material("下地", (.006, .007, .011), .55, .1, 9, .003, metal=.3),
     orange=material("橙の板", (.85, .23, .025), .42, .15, 2, .001),
     steel=material("鋼", (.55, .58, .62), .30, .04, 9, metal=1.0),
     pipe=material("管", (.30, .33, .38), .42, .04, 9, metal=.6),
     cyan=material("青い灯り", (.02, .1, .15), .5, 0, glow=4.0, lamp=CY),
+    core=material("青い灯りの芯", (.1, .2, .25), .5, 0, glow=4.0, lamp=((.95, 1.2, 1.25), (1.0, 1.2, 1.25))),
     white=material("白い灯り", (.3, .35, .4), .5, 0, glow=10.0, lamp=((.56, .66, .72), (.74, .78, .78))),
     warm=material("橙の灯り", (.05, .02, .01), .5, 0, glow=70.0, lamp=((1.0, .36, .07), (1.0, .72, .42)), pulse=True),
     space=material("窓の宇宙", (.01, .012, .05), .06, .9, 1.2),
@@ -64,17 +66,34 @@ for i in range(K):
         if deep:  # 隔壁
             for a, b in ((.005, .048), (.092, .145)):  # 2本の縁の間の溝に、流れる灯りを埋める
                 add("hull", i, j, .03, .97, a, b, .08, .097, .006)
-                for k in range(7):  # ボルト
+                for k in range(7 if a > .05 else 0):  # ボルト。手前の縁は灯りに掛かるので付けない
                     add("pipe", i, j, .10 + .13 * k, .115 + .13 * k, (a + b) / 2 - .007, (a + b) / 2 + .007, .096, .100, .002)
             for k in range(4):
                 u = .04 + .23 * k
-                s = Part("流れる灯り", "warm", .0008 * -at(i, 0), 1).prism([[pt(j, x, at(i, t), h) for x, t in ((u, .054), (u + .215, .054), (u + .215, .086), (u, .086))] for h in (.084, .0885)])
+                s = Part("流れる灯り", "warm", .0008 * -at(i, 0), 1).prism([[pt(j, x, at(i, t), h) for x, t in ((u, .054), (u + .23, .054), (u + .23, .086), (u, .086))] for h in (.084, .0885)])
                 s.done()
             add("cyan", i, j, .25, .75, .165, .185, 0, .06)
+            F, G_ = -.019, -.0225  # 面の位置と、薄い部品の手前の端
+            add("base", i, j, .075, .925, G_, F, .0395, .0425)
+            for u in (.30, .70):
+                add("base", i, j, u - .0025, u + .0025, G_, F, .004, .080)
+            for u0, u1 in ((-.005, .07), (.93, 1.005)):  # 角の補強板
+                add("hull", i, j, u0, u1, -.031, F, .010, .076)
+                for h in (.018, .060):
+                    u = .040 if u0 < .5 else .948
+                    add("pipe", i, j, u, u + .012, -.037, -.029, h, h + .007)
+            for u0, u1 in ((.095, .28), (.72, .905)) if j % 2 else ((.33, .67),):  # 点検ぶた
+                add("hull", i, j, u0, u1, -.029, F, .049, .074)
+                for u in (u0 + .012, u1 - .022):
+                    add("pipe", i, j, u, u + .010, -.034, -.027, .058, .064)
+            if j in (3, 7):
+                add("orange", i, j, .40, .60, G_, F, .054, .060)
+            for k in range(6):
+                add("pipe", i, j, .12 + .15 * k, .131 + .15 * k, -.027, F, .020, .0265)
         else:
             for u in (.335, .665):  # 肋材の継ぎ目とボルト
-                add("base", i, j, u - .004, u + .004, -.012, .082, .040, .0462)
-            for k in range(8):
+                add("base", i, j, u - .004, u + .004, -.004, .072, .040, .0454)
+            for k in (0, 1, 3, 4, 6, 7):
                 add("pipe", i, j, .10 + .112 * k, .113 + .112 * k, .028, .042, .044, .049, .002)
         if j == 5:  # 床
             for u0, u1 in ((.04, .20), (.80, .96)):
@@ -82,11 +101,13 @@ for i in range(K):
             for k in range(9):
                 a, b = (t0 + (.98 - t0) * (k + q) / 9 for q in (0, .82))
                 for u0, u1 in ((.235, .455), (.545, .765)):
-                    add("hull" if (k + i) % 9 else "plate", i, j, u0, u1, a, b, 0, .026, .006)
+                    add("deck" if (k + i) % 9 else "plate", i, j, u0, u1, a, b, 0, .026, .006)
                 if k % 3 == 1:
                     add("cyan", i, j, .488, .512, a, b, .01, .026)
+                    add("core", i, j, .4955, .5045, a + .012, b - .012, .02, .0268)
             for u in (.215, .785):
                 add("cyan", i, j, u - .006, u + .006, t0, .98, 0, .02)
+                add("core", i, j, u - .002, u + .002, t0, .98, .01, .0207)
         elif j == 1:  # 天井: 白い面光源と梁
             for k in (0, 1):
                 a, b = t0 + (.98 - t0) * k / 2 + .02, t0 + (.98 - t0) * (k + 1) / 2 - .02
@@ -128,6 +149,7 @@ for i in range(K):
                         add("steel", i, j, u0 + .25 * w, u0 + .75 * w, a + .3 * (b - a), b - .3 * (b - a), h, h + .01, .01)
     for j, u in ((4, .965), (6, .035), (8, .965), (2, .035)):  # 床と天井の角に沿う光の線
         add("cyan", i, j, u - .010, u + .010, .20 if i in DOOR else .11, .98, 0, .022)
+        add("core", i, j, u - .0035, u + .0035, .20 if i in DOOR else .11, .98, .01, .0227)
 for q in parts.values():
     q.done()
 
@@ -148,5 +170,5 @@ tube("配管の留め", "hull", lines)
 
 finish("zoom_ship", [
     ("正面の弱い光", (.12, 1, -.22), (.80, .90, 1.0), .55, .2),
-    ("補い", (-.1, 1, .1), (.70, .78, 1.0), .10, .5, False),
-], (.14, .22, .50), .05, [(0, HAZE), (.5, HAZE)])
+    ("補い", (-.1, 1, .1), (.70, .78, 1.0), .06, .5, False),
+], (.14, .22, .50), .025, [(0, HAZE), (.5, HAZE)])
