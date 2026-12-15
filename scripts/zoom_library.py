@@ -21,7 +21,7 @@ BOOKS = [(.30, .035, .03), (.04, .10, .09), (.05, .07, .17), (.36, .20, .07), (.
 M.update(
     wood=material("木", (.19, .075, .03), .42, .35, 5, .002, stretch=(1, 1, .12)),
     dark=material("濃い木", (.075, .03, .016), .45, .3, 5, .002, stretch=(1, 1, .12)),
-    floor=material("寄木", (.30, .14, .055), .28, .35, 3, .001, stretch=(.2, 1, 1)),
+    floor=material("寄木", (.30, .14, .055), .55, .35, 3, .001, stretch=(.2, 1, 1)),
     marble=material("大理石", (.62, .52, .42), .3, .15, 1.6, .001),
     carpet=material("絨毯", (.30, .018, .022), .95, .2, 8, .006),
     weave=material("絨毯の柄", (.50, .17, .06), .95, .2, 8),
@@ -30,6 +30,7 @@ M.update(
     face=material("文字盤", (.90, .80, .60), .6, .05),
     leaf=material("葉", (.07, .20, .06), .55, .4, 3, translucent=.25),
     lamp=material("灯り", (.5, .25, .08), .6, .05, glow=42.0),
+    pool=material("光だまり", (.1, .1, .1), .9, 0, glow=15.0),
     **{f"b{i}": material(f"本{i}", c, .6, .3, 7, .001) for i, c in enumerate(BOOKS)},
 )
 
@@ -87,7 +88,7 @@ for i in range(NST):
     ca.box((2.1, .03, rise), (0, y - .075, top - rise / 2))
     rod.cone(.013, .013, 2.2, (0, y - .10, top - rise + .035), (0, math.pi / 2, 0), 16)
 ca.box((2.1, 6.1, .035), (0, -4.95, G + .018))
-st.box((4.5, .5, .05), (0, WY, G + .004)); st.done(); ca.done(); rod.done()  # アーチの下の石の敷居(手前と奥の境目)
+st.done(); ca.done(); rod.done()
 p = Part("絨毯の縁", "gold", .003)
 for s in (-1, 1):
     p.box((.05, 6.1, .039), (s * .95, -4.95, G + .018))
@@ -187,7 +188,7 @@ board.done(); post.done()
 
 books = [Part(f"本{i}", f"b{i}", .006, 1) for i in range(len(BOOKS))]
 band, page = Part("背表紙の金", "gold", .001, 1), Part("横積みの本の紙", "page", .002, 1)
-plants, urns = [], Part("棚の壺", "gold", .01, 2)
+plants, spots, urns = [], [], Part("棚の壺", "gold", .01, 2)
 for z in rows:
     x, hue = -XW, 0
     while x < XW:
@@ -195,8 +196,10 @@ for z in rows:
         w = rnd.uniform(.032, .075)
         if abs(x + w / 2 - near) < .06 + w / 2:  # 棚の柱をまたぐ
             x, hue = near + .062, rnd.randrange(len(BOOKS))
-            if rnd.random() < .09 and not any(in_arch(x + .25, z + q, GAP + .3) for q in (0, H)):  # 棚の一部を飾りに使う
+            if rnd.random() < .09 and not any(in_arch(x + .25, z + q, GAP + .3) for q in (0, H)) \
+                    and all(abs(x - a) > 1.5 or abs(z - b) > 1.9 for a, b in spots):  # 棚の一部を飾りに使う。縦に並べない
                 c = Vector((x + .22, WY + .02, z + .02))
+                spots.append((x, z))
                 urns.cone(.06, .1, .12, c + Vector((0, 0, .06)), seg=24)
                 if rnd.random() < .7:
                     plants += [(c + Vector((0, -.04, .2)), .14), (c + Vector((.08, -.12, .06)), .1)]
@@ -312,6 +315,10 @@ for q in (Part("吊りランプの鎖", "gold", .004).cone(.012, .012, .3, (0, o
     ob = q.done(o, [((0, 0, -.46), .17)] if q.mat == "lamp" else None)
     drive(ob, "rotation_euler", 1, f"0.05*sin({W})")
 
+# 手前の組の吊りランプは、画面ではこの壁の中央上に重なる。そこを照らす光(カメラには映さない)
+ob = Part("光だまり", "pool", .001, 1).cone(.35, .35, .02, (0, WY - 1.7, 5.5), UP, 32).done()
+ob.visible_camera = ob.visible_glossy = False
+
 # 鉢植え
 pots, green = Part("鉢", "gold", .015), []
 for s in (-1, 1):
@@ -328,17 +335,22 @@ me.from_pydata([(u * .7, v, .22 * math.sin(v * 2.2) + .1 * u * v) for v in [-1 +
                [(3 * j + i, 3 * j + i + 1, 3 * j + i + 4, 3 * j + i + 3) for j in range(8) for i in (0, 1)])
 me.shade_smooth()
 me.materials.append(M["page"])
-for _ in range(34):
+for i in range(36):
     ob = bpy.data.objects.new("紙", me)
     UNIT.objects.link(ob)
     c = (rnd.choice((-1, 1)) * rnd.uniform(1.0, 2.7), rnd.uniform(-11, -8.6), rnd.uniform(-1.2, 5))
+    if .8 < abs(c[0]) < 2.1 and abs(c[2] * .985 + c[1] * .174 + 1.4) < .9:  # 本の山の前を通さない
+        c = (math.copysign(2.45, c[0]), *c[1:])
     ob.scale = (rnd.uniform(.07, .13),) * 3
+    if i > 33:  # 寄ったとき絨毯の前を横切る2枚
+        c, ob.scale = ((.62, -9.2, .42), (-.55, -9.6, .02))[i - 34], (.10,) * 3
     ph = [rnd.uniform(0, 6.28) for _ in range(3)]
     ob.rotation_euler = ph
     for ax, amp in enumerate((.25, .15, .3)):
         drive(ob, "location", ax, f"{c[ax]:.4f}+{amp}*sin({W}+{ph[ax]:.3f})")
     drive(ob, "rotation_euler", 2, f"{ph[2]:.3f}+{rnd.choice((-1, 1))}*{W}")
 
+bpy.context.scene.cycles.sample_clamp_indirect = 2  # 間接光の粒を抑える
 finish("zoom_library", [
     ("手前の広間からの光", (.10, 1, -.16), (1.0, .80, .58), 1.15, .06),
     ("補い", (-.2, 1, -.45), (1.0, .74, .55), .22, .5, False),
