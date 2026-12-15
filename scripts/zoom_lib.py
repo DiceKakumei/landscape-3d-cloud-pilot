@@ -17,7 +17,7 @@ import bpy
 from mathutils import Euler, Matrix, Vector, noise
 
 out, frames, samples, pct = sys.argv[sys.argv.index("--") + 1:][:4]
-C = dict(loop=90, s=0.25, haze=(1, 1, 1), haze_depth=4.6)
+C = dict(loop=90, s=0.25, haze=(1, 1, 1), haze_depth=4.6, haze_along=False)
 M = {}
 rnd = random.Random(7)
 
@@ -110,7 +110,12 @@ def material(name, col, rough=0.6, var=0.25, scale=3.0, bump=0.0, top=None, glow
     # 奥の段ほど光に溶ける(dep = 段の番号 - ズームの進み)
     fac = N("ShaderNodeMapRange")
     fac.inputs[1].default_value, fac.inputs[2].default_value, fac.inputs[4].default_value = 0.0, C["haze_depth"], 1.0
-    L(attr("dep"), fac.inputs[0])
+    dep = attr("dep")
+    if C["haze_along"]:  # 奥行きに沿って連続に溶かす(組の境目で段にしない)。y=-12 が組の手前の端
+        xyz = N("ShaderNodeSeparateXYZ")
+        L(N("ShaderNodeNewGeometry").outputs["Position"], xyz.inputs[0])
+        dep = math_("ADD", dep, math_("LOGARITHM", math_("DIVIDE", math_("MULTIPLY", attr("scl"), -12.0), xyz.outputs[1]), 1 / C["s"]))
+    L(dep, fac.inputs[0])
     em, mx = N("ShaderNodeEmission"), N("ShaderNodeMixShader")
     em.inputs[0].default_value = (*C["haze"], 1)
     L(math_("MULTIPLY", fac.outputs[0], N("ShaderNodeLightPath").outputs["Is Camera Ray"]), mx.inputs[0])

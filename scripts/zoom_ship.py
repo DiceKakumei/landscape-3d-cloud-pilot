@@ -11,13 +11,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from zoom_lib import C, M, Part, drive, finish, material, rnd, tube, wave
 
 HAZE = (.50, .85, 1.0)
-C.update(haze=HAZE, haze_depth=4.4)
+C.update(haze=HAZE, haze_depth=4.6, haze_along=True)
 W = wave()
 CY, OR = ((.02, .45, .95), (.45, .95, 1.0)), ((1.0, .22, .02), (1.0, .62, .25))
 M.update(
-    hull=material("外板", (.46, .49, .54), .38, .14, 2, .002, metal=.25),
-    plate=material("濃い板", (.10, .12, .16), .42, .25, 2, .002, metal=.4),
-    base=material("下地", (.022, .027, .038), .55, .3, 3, .003, metal=.3),
+    hull=material("外板", (.40, .43, .48), .38, .05, 9, .001, metal=.25),
+    plate=material("濃い板", (.07, .085, .12), .42, .06, 9, .001, metal=.4),
+    base=material("下地", (.018, .022, .032), .55, .1, 9, .003, metal=.3),
     orange=material("橙の板", (.85, .23, .025), .42, .15, 2, .001),
     steel=material("鋼", (.55, .58, .62), .26, .12, 4, .001, metal=1.0),
     cyan=material("青い灯り", (.02, .1, .15), .5, 0, glow=7.0, lamp=CY),
@@ -85,7 +85,7 @@ for i in range(K):
                 add("plate", i, j, u0, u1, t0, .98, 0, .02, .01)
                 for k in range(6):
                     a = t0 + (.96 - t0) * k / 6
-                    add("steel", i, j, u0 + .03, u1 - .03, a + .02, a + .06, .015, .032)
+                    add("hull", i, j, u0 + .03, u1 - .03, a + .02, a + .06, .015, .032)
         elif j in (3, 7) and i in (1, 4):  # 窓
             add("hull", i, j, .10, .90, t0 + .02, .96, 0, .035, .015)
             add("plate", i, j, .16, .84, t0 + .09, .89, .03, .045, .008)
@@ -128,7 +128,7 @@ tube("配管", "steel", lines)
 for i, sgn, mat in ((0, 1, "cyan"), (3, -1, "warm")):
     y = at(i, .07)
     r = .455 * -y
-    for nm, m, a0, a1, r0, r1, d in (("光の輪", mat, .06, .42, .985, 1.0, .012), ("輪のレール", "steel", -.18, .03, .97, 1.015, .018)):
+    for nm, m, a0, a1, r0, r1, d in (("光の輪", mat, .06, .42, .985, 1.0, .012), ("輪のレール", "plate", -.18, .03, .97, 1.015, .018)):
         p = Part(f"{nm}{i}", m, .0015 * -y, 2)
         for k in range(8):
             p.prism([[(q * r * math.cos(a), y + s * d * -y, q * r * math.sin(a)) for q, s in ((r0, -1), (r1, -1), (r1, 1), (r0, 1))]
@@ -146,4 +146,4 @@ for _ in range(60):
 finish("zoom_ship", [
     ("正面の弱い光", (.12, 1, -.22), (.80, .90, 1.0), .9, .2),
     ("補い", (-.1, 1, .1), (.45, .60, 1.0), .35, .5, False),
-], (.20, .32, .55), .35, [(0, HAZE), (.5, HAZE)])
+], (.16, .26, .50), .24, [(0, HAZE), (.5, HAZE)])

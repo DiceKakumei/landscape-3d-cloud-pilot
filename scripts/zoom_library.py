@@ -24,6 +24,7 @@ M.update(
     floor=material("寄木", (.30, .14, .055), .28, .35, 3, .001, stretch=(.2, 1, 1)),
     marble=material("大理石", (.62, .52, .42), .3, .15, 1.6, .001),
     carpet=material("絨毯", (.30, .018, .022), .95, .2, 8, .006),
+    weave=material("絨毯の柄", (.50, .17, .06), .95, .2, 8),
     gold=material("金", (.95, .58, .18), .28, .1, 6, metal=1.0),
     page=material("紙", (.85, .72, .50), .85, .1, 9),
     face=material("文字盤", (.90, .80, .60), .6, .05),
@@ -83,6 +84,17 @@ st.done(); ca.done(); rod.done()
 p = Part("絨毯の縁", "gold", .003)
 for s in (-1, 1):
     p.box((.05, 6.1, .024), (s * .95, -4.95, G + .007))
+p.done()
+
+# 絨毯の織り柄(ひし形の格子)
+p = Part("絨毯の柄", "weave", .001, 1)
+for i in range(13):
+    for k in range(4):
+        x, y = -.675 + .45 * k, -7.75 + .45 * i
+        for s in (-1, 1):
+            for q in (-1, 1):
+                p.box((.31, .018, .006), (x + s * .1125, y + q * .1125, G + .0165), (0, 0, -s * q * math.pi / 4))
+        p.box((.07, .07, .006), (x, y, G + .0165), (0, 0, math.pi / 4))
 p.done()
 
 # テラスの腰壁と手すり(階段の両脇)
@@ -282,7 +294,7 @@ li.done(lamps=lamps)
 o = (0, WY - .02, SP + AW)
 for q in (Part("吊りランプの鎖", "gold", .004).cone(.012, .012, .3, (0, o[1], o[2] - .13), seg=12).cone(.1, .02, .07, (0, o[1], o[2] - .28), seg=32).cone(.02, .07, .05, (0, o[1], o[2] - .63), seg=32),
           Part("吊りランプ", "lamp", .004, 1).prism([[(r * math.cos(a), o[1] + r * math.sin(a), o[2] - z) for a in [k * math.tau / 32 for k in range(32)]]
-                                                for r, z in ((.05, .31), (.105, .37), (.125, .45), (.105, .54), (.05, .61))])):
+                                                for r, z in [(.045 + .085 * math.sin(math.pi * k / 20) ** .8, .31 + .30 * k / 20) for k in range(21)]])):
     ob = q.done(o, [((0, 0, -.46), .17)] if q.mat == "lamp" else None)
     drive(ob, "rotation_euler", 1, f"0.05*sin({W})")
 
