@@ -94,10 +94,10 @@ def material(name, col, rough=0.6, var=0.25, scale=3.0, bump=0.0, top=None, glow
         seen = math_("ADD", math_("MULTIPLY", g.outputs["Fac"], .55), .75)
         cam_ray = N("ShaderNodeLightPath").outputs["Is Camera Ray"]
         power = math_("ADD", math_("MULTIPLY", cam_ray, seen), math_("MULTIPLY", math_("SUBTRACT", 1.0, cam_ray), glow))
-        if pulse:  # 部品ごとの明るさ ob["lit"]
-            lit = N("ShaderNodeAttribute")
-            lit.attribute_type, lit.attribute_name = "OBJECT", "lit"
-            power = math_("MULTIPLY", power, lit.outputs["Fac"])
+        if pulse:  # 部品ごとの明るさ ob.color[0]
+            lit = N("ShaderNodeSeparateColor")
+            L(N("ShaderNodeObjectInfo").outputs["Color"], lit.inputs[0])
+            power = math_("MULTIPLY", power, lit.outputs[0])
         L(power, bsdf.inputs["Emission Strength"])
     if bump:
         nb = N("ShaderNodeTexNoise")
