@@ -93,7 +93,7 @@ jobs:
           zip -qr frames.zip glow
           if [ "$FRAMES" = all ]; then
             ffmpeg -nostdin -v error -framerate 30 -i glow/%04d.png -frames:v 90 -c:v libx264 -pix_fmt yuv420p -crf 14 loop.mp4
-            ffmpeg -nostdin -v error -stream_loop 4 -framerate 30 -i loop.mp4 -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart sando_15s.mp4
+            ffmpeg -nostdin -v error -stream_loop 4 -i loop.mp4 -c:v libx264 -pix_fmt yuv420p -crf 17 -movflags +faststart sando_15s.mp4
           fi
           gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "$TAG" --notes "zoom_sando" || true
           gh release upload "$TAG" -R "$GITHUB_REPOSITORY" --clobber $(ls sheet.png frames.zip seam.txt diff.png zoom_sando.blend loop.mp4 sando_15s.mp4 2>/dev/null)

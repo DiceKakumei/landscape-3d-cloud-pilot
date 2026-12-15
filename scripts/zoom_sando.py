@@ -28,7 +28,7 @@ UNIT = bpy.data.collections.new("参道1組")  # シーンには直接置かず�
 
 
 # ---------- 材質 ----------
-def material(name, col, rough=0.6, var=0.25, scale=3.0, bump=0.0, top=None, glow=0.0, translucent=0.0, metal=0.0):
+def material(name, col, rough=0.6, var=0.25, scale=3.0, bump=0.0, top=None, glow=0.0, translucent=0.0, metal=0.0, stretch=None):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -62,6 +62,11 @@ def material(name, col, rough=0.6, var=0.25, scale=3.0, bump=0.0, top=None, glow
         return n.outputs[2]
 
     tc = N("ShaderNodeTexCoord").outputs["Object"]
+    if stretch:
+        vm = N("ShaderNodeVectorMath")
+        vm.operation, vm.inputs[1].default_value = "MULTIPLY", stretch
+        L(tc, vm.inputs[0])
+        tc = vm.outputs[0]
     nz = N("ShaderNodeTexNoise")
     nz.inputs["Scale"].default_value, nz.inputs["Detail"].default_value = scale, 6
     L(tc, nz.inputs["Vector"])
@@ -81,8 +86,13 @@ def material(name, col, rough=0.6, var=0.25, scale=3.0, bump=0.0, top=None, glow
     bsdf.inputs["Roughness"].default_value = rough
     bsdf.inputs["Metallic"].default_value = metal
     if glow:
-        bsdf.inputs["Emission Color"].default_value = (*col, 1)
-        bsdf.inputs["Emission Strength"].default_value = glow
+        # 見た目は中心が明るく縁が橙。周りを照らす強さは別に決める
+        g = N("ShaderNodeAttribute")
+        g.attribute_name = "g"
+        L(mix(g.outputs["Fac"], (.95, .27, .04), (1.0, .78, .40)), bsdf.inputs["Emission Color"])
+        seen = math_("ADD", math_("MULTIPLY", g.outputs["Fac"], .55), .75)
+        cam_ray = N("ShaderNodeLightPath").outputs["Is Camera Ray"]
+        L(math_("ADD", math_("MULTIPLY", cam_ray, seen), math_("MULTIPLY", math_("SUBTRACT", 1.0, cam_ray), glow)), bsdf.inputs["Emission Strength"])
     if bump:
         nb = N("ShaderNodeTexNoise")
         nb.inputs["Scale"].default_value, nb.inputs["Detail"].default_value = scale * 5, 8
@@ -111,7 +121,7 @@ def material(name, col, rough=0.6, var=0.25, scale=3.0, bump=0.0, top=None, glow
 
 
 M = dict(
-    red=material("朱", (0.80, 0.060, 0.018), 0.38, 0.15, 2.5, 0.004),
+    red=material("朱", (0.80, 0.060, 0.018), 0.32, 0.07, 2.5, 0.001),
     black=material("黒漆", (0.018, 0.016, 0.022), 0.3, 0.3, 4, 0.002),
     gold=material("金", (0.9, 0.55, 0.16), 0.3, 0.1, 6, metal=1.0),
     stone=material("石", (0.23, 0.20, 0.28), 0.85, 0.25, 2.2, 0.02),
@@ -122,9 +132,9 @@ M = dict(
     sakura=material("桜", (1.0, 0.66, 0.73), 0.7, 0.08, 1.2, translucent=0.4),
     sakura_in=material("桜の奥", (0.85, 0.36, 0.48), 0.9, 0.15, 2.0),
     leaf=material("葉", (0.13, 0.32, 0.13), 0.6, 0.4, 2.0, translucent=0.25),
-    straw=material("縄", (0.62, 0.45, 0.22), 0.9, 0.25, 14, 0.01),
-    paper=material("紙垂", (0.9, 0.88, 0.86), 0.8, 0.03),
-    lamp=material("灯り", (1.0, 0.50, 0.16), 0.6, 0.05, glow=5.0),
+    straw=material("縄", (0.78, 0.58, 0.24), 0.9, 0.35, 45, 0.006, stretch=(.1, 1, 1)),
+    paper=material("紙垂", (1.0, 0.97, 0.93), 0.8, 0.02, translucent=0.3),
+    lamp=material("灯り", (0.5, 0.25, 0.08), 0.6, 0.05, glow=16.0),
 )
 
 
@@ -162,13 +172,23 @@ class Part:
         self.bm.faces.new(vs[-1])
         return self
 
-    def done(self, origin=None):
+    def lantern(self, r, n, h, loc, rot=0.0):
+        """縦に割った角柱(明るさの濃淡を付けるため)"""
+        x, y, z = loc
+        return self.prism([[(x + r * math.cos(rot + k * math.tau / n), y + r * math.sin(rot + k * math.tau / n), z + h * (j / 8 - .5)) for k in range(n)] for j in range(9)])
+
+    def done(self, origin=None, lamps=None):
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
         if origin:
             bmesh.ops.translate(self.bm, verts=self.bm.verts, vec=-Vector(origin))
         me = bpy.data.meshes.new(self.name)
         self.bm.to_mesh(me)
         me.shade_smooth()
+        if lamps:  # [(中心, 高さの半分), ...]
+            at = me.attributes.new("g", "FLOAT", "POINT")
+            for v in me.vertices:
+                c, h = min(lamps, key=lambda q: (Vector(q[0]) - v.co).length)
+                at.data[v.index].value = max(0, 1 - ((v.co.z - c[2]) / h) ** 2)
         ob = link(self.name, me, self.mat)
         ob.location = origin or (0, 0, 0)
         b = ob.modifiers.new("R", "BEVEL")
@@ -264,12 +284,33 @@ p.done()
 # 踊り場と石畳
 ring = [(-4.9, -7.9), (4.9, -7.9), (5.1, -6.2), (4.2, -4.6), (2.4, -3.4), (1.6, -2.95), (-1.6, -2.95), (-2.4, -3.4), (-4.2, -4.6), (-5.1, -6.2)]
 Part("地面", "moss", 0.08).prism([[(x, y, z) for x, y in ring] for z in (G - .7, G - 0.03)]).done()
-p = Part("石畳", "step", 0.02)
-for i, y in enumerate([-8, -7.2, -6.15, -5.1, -4.05]):
-    hw, d = (1.9, .8) if i == 0 else (1.25, 1.05)
-    cuts = [-hw, -hw * (.1 if i % 2 else .45), hw * (.5 if i % 2 else .2), hw]
-    for a, b in zip(cuts, cuts[1:]):
-        p.box((b - a - .014, d - .014, .2), ((a + b) / 2, y + d / 2, G - .1 + rnd.uniform(0, .01)))
+Part("目地", "stone", .02).prism([[(x, y, z) for x, y in ((-1.9, -8), (1.9, -8), (1.9, -7.2), (1.22, -7.2), (1.22, -3), (-1.22, -3), (-1.22, -7.2), (-1.9, -7.2))] for z in (G - .2, G - .014)]).done()
+p = Part("石畳", "step", 0.018)
+
+
+def pave(x0, x1, y0, y1):
+    g = .009
+    p.box((x1 - x0 - 2 * g, y1 - y0 - 2 * g, .2), ((x0 + x1) / 2, (y0 + y1) / 2, G - .1 + rnd.uniform(-.004, .006)))
+
+
+for x0, x1 in ((-1.9, -1.1), (-1.1, -.42), (-.42, .42), (.42, 1.1), (1.1, 1.9)):
+    pave(x0, x1, -8, -7.2)
+for y0, y1 in ((-7.2, -5.5), (-5.5, -4.1), (-4.1, -3)):  # 中央は縦長の敷石
+    pave(-.42, .42, y0, y1)
+for s in (-1, 1):  # 両脇は大小まぜた敷石
+    y = -7.2
+    while y < -3.05:
+        d = min(rnd.uniform(.34, .95), -3 - y)
+        d = -3 - y if -3 - y - d < .3 else d
+        c = rnd.uniform(.68, .95)
+        if d > .6:
+            m_ = rnd.uniform(.4, .6) * d
+            pave(*sorted((s * .42, s * c)), y, y + d)
+            pave(*sorted((s * c, s * rnd.uniform(1.15, 1.32))), y, y + m_)
+            pave(*sorted((s * c, s * rnd.uniform(1.15, 1.32))), y + m_, y + d)
+        else:
+            pave(*sorted((s * .42, s * rnd.uniform(1.12, 1.32))), y, y + d)
+        y += d
 p.done()
 
 # 岩
@@ -284,10 +325,18 @@ for s in (-1, 1):
         rocks.append(((s * x, y, G - .3), (.6, .55, .5)))
 blob("岩", "rock", rocks, 0.38, 1.5)
 
+# 左右へ続く丘。奥の組の輪郭を、手前の鳥居の外まで広げる(下端は踊り場の陰に隠れる)
+hills = [((s * x, y, z - rz), (rx, 2.6, rz)) for s in (-1, 1) for x, y, z, rx, rz in
+         ((6.2, -7.2, G + .15, 2.4, 5.5), (8.6, -6.4, G + .75, 3.0, 6), (12, -5.6, G + .4, 3.6, 6))]
+blob("丘", "moss", hills, .10, 2.2)
+tufts = [((s * (x + rnd.uniform(-.08, .08)), y, G), r) for s in (-1, 1) for x, a, b in ((1.34, -7.1, -3.1), (2.0, -7.9, -7.3)) for y in [a + (b - a) * k / 16 for k in range(17)] for r in [rnd.uniform(.05, .13)]]
+foliage("石畳の縁の草", "leaf", tufts, 9000, .035, 1)
+
 # 植え込み
 bush = [((s * x, y, z), r) for s in (-1, 1) for x, y, z, r in
         ((2.8, -11.3, slope(-11.3) + .1, .42), (3.0, -10.1, slope(-10.1) + .1, .48), (2.85, -8.9, slope(-8.9) + .1, .42), (3.75, -9.6, slope(-9.6) - .1, .55), (3.9, -7.3, G + .15, .45), (1.95, -4.0, G + .1, .24), (3.1, -4.8, G + .15, .36),
-         (2.75, -10.7, slope(-10.7) + .05, .36), (2.7, -9.5, slope(-9.5) + .1, .36), (3.5, -10.9, slope(-10.9), .5), (3.55, -8.6, slope(-8.6) + .1, .48), (4.4, -9.0, slope(-9.0) - .1, .5), (4.3, -10.2, slope(-10.2) - .2, .5), (2.75, -8.1, G + .1, .34), (4.6, -6.6, G + .1, .45))]
+         (2.75, -10.7, slope(-10.7) + .05, .36), (2.7, -9.5, slope(-9.5) + .1, .36), (3.5, -10.9, slope(-10.9), .5), (3.55, -8.6, slope(-8.6) + .1, .48), (4.4, -9.0, slope(-9.0) - .1, .5), (4.3, -10.2, slope(-10.2) - .2, .5), (2.75, -8.1, G + .1, .34), (4.6, -6.6, G + .1, .45),
+         (5.4, -9.0, slope(-9) + .1, .6), (6.2, -8.8, G + .0, .65), (7.2, -8.7, G + .1, .6), (8.3, -8.5, G + .35, .7), (9.6, -8.2, G + .4, .7), (5.2, -10.0, slope(-10) - .1, .6))]
 blob("植え込みの芯", "leaf", [(c, (r * .75,) * 3) for c, r in bush], .1, 2, 3)
 foliage("植え込み", "leaf", bush, 5200, .06, 1)
 foliage("つつじ", "sakura", bush, 1300, .05, 5)
@@ -324,29 +373,43 @@ def beam(name, mat, half, z, h, d0, d1, curve, bev):
 beam("島木", "red", 3.35, G + 4.86, .34, .2, .22, .22, .015)
 beam("笠木", "red", 3.6, G + 5.19, .24, .27, .33, .26, .015)
 beam("笠木の屋根", "black", 3.68, G + 5.43, .11, .38, .34, .28, .02)
-Part("額の枠", "black", .02).box((.62, .12, .86), (0, GY - .27, G + 4.55), (-.14, 0, 0)).done()
-Part("額の縁", "gold", .012).box((.54, .03, .78), (0, GY - .34, G + 4.56), (-.14, 0, 0)).done()
-Part("額の面", "black", .01).box((.46, .03, .70), (0, GY - .36, G + 4.56), (-.14, 0, 0)).done()
-p = Part("額の紋", "gold", .008)  # 桜の紋
+Q = .76  # 額の縮尺
+Part("額の枠", "black", .02).box((.62 * Q, .12, .86 * Q), (0, GY - .27, G + 4.5), (-.14, 0, 0)).done()
+Part("額の縁", "gold", .01).box((.54 * Q, .03, .78 * Q), (0, GY - .34, G + 4.51), (-.14, 0, 0)).done()
+Part("額の面", "black", .01).box((.47 * Q, .03, .71 * Q), (0, GY - .36, G + 4.51), (-.14, 0, 0)).done()
+p = Part("額の紋", "gold", .005)  # 先の割れた花びら5枚
 for j in range(5):
     t = j * math.tau / 5
-    p.cone(.06, .05, .03, (math.sin(t) * .085, GY - .385, G + 4.565 + math.cos(t) * .085), (math.pi / 2, 0, 0), 24)
+    pts = [(0, .012), (.026, .05), (.040, .085), (.030, .118), (.012, .125), (0, .108), (-.012, .125), (-.030, .118), (-.040, .085), (-.026, .05)]
+    p.prism([[(x * math.cos(t) + z * math.sin(t), y, G + 4.515 - x * math.sin(t) + z * math.cos(t)) for x, z in pts] for y in (GY - .365, GY - .392)])
 p.done()
 
 # しめ縄と紙垂
 def rope_at(x):
-    return Vector((x, GY - .3, G + 3.85 - .17 * (1 - (x / 2.1) ** 2)))
+    return Vector((x, GY - .3, G + 3.84 - .12 * (1 - (x / 2.1) ** 2)))
 
 
 tube("しめ縄", "straw", [[(rope_at(x) + Vector((0, math.cos(a), math.sin(a))) * .038 * th, .04 * th)
      for i in range(241) for x in [-2.1 + 4.2 * i / 240] for th in [1.35 - .6 * abs(x) / 2.1]
      for a in [x * 9 + k * math.tau / 3]] for k in range(3)])
+# 両端は柱に2周巻く
+tube("しめ縄の巻き", "straw", [[((s * 2.165 + .262 * math.cos(a) * s, GY - .262 * math.sin(a), G + 3.84 + .085 * (a / math.tau - 1)), .042) for a in [math.pi * (.5 + 4.2 * i / 90) for i in range(91)]] for s in (-1, 1)])
+hair = []
+for _ in range(420):
+    x = rnd.uniform(-2, 2)
+    a, o = rnd.uniform(0, math.tau), rope_at(x)
+    d = Vector((rnd.uniform(.5, 1) * rnd.choice((-1, 1)), .5 * math.cos(a), .5 * math.sin(a)))
+    q = o + Vector((0, math.cos(a), math.sin(a))) * .055
+    hair.append([(q, .0035), (q + d * .05, .003), (q + d * .09 + Vector((0, 0, -.012)), .001)])
+tube("縄の毛羽", "straw", hair)
 vs, fs = [], []
-for x in (-1.35, -.45, .45, 1.35):
-    o = rope_at(x) + Vector((0, -.06, -.05))
+for x in (-1.4, -.62, .62, 1.4):  # 左右交互に折れる4枚。左右で鏡像、付け根は縄の中
+    o, m_ = rope_at(x), math.copysign(1, x)
     for j in range(4):
-        a, i = o + Vector((.045 * j - .07, -.012 * j, -.095 * j)), len(vs)
-        vs += [a, a + Vector((.12, 0, 0)), a + Vector((.135, .01, -.12)), a + Vector((.015, .01, -.12))]
+        k = 1 if j % 2 else -1
+        a, i = o + Vector((m_ * k * .035, -.02 - .03 * (j % 2), -.02 - .105 * j)), len(vs)
+        w, sl = .062, m_ * k * .03
+        vs += [a + Vector((-w - sl, 0, 0)), a + Vector((w - sl, -.02 * k, 0)), a + Vector((w + sl, .035 * k, -.125)), a + Vector((-w + sl, .05 * k, -.125))]
         fs.append((i, i + 1, i + 2, i + 3))
 me = bpy.data.meshes.new("紙垂")
 me.from_pydata(vs, [], fs)
@@ -372,16 +435,18 @@ for s in (-1, 1):
         parts[1].cone(r + .006, r + .006, .012, (o[0], o[1], o[2] + z), seg=48)
     parts[1].cone(.012, .012, .24, (o[0], o[1], o[2] - .08), seg=12)
     for q in parts:
-        ob = q.done(o)
+        ob = q.done(o, [((0, 0, -.53), .36)] if q.mat == "lamp" else None)
         drive(ob, "rotation_euler", 1, f"0.07*sin({W}+{s})")
 
 # 石段のあんどん
+lamps = []
 fr, li = Part("あんどんの枠", "black", .006), Part("あんどんの紙", "lamp", .01)
 for s in (-1, 1):
-    for i in (0, 3, 6, 9):
+    for i in (0, 3, 6):
         x, y = s * 2.09, -12 + run * (i + .5)
         z = slope(y) + .24
-        li.box((.17, .17, .28), (x, y, z + .2))
+        li.lantern(.12, 4, .28, (x, y, z + .2), math.pi / 4)
+        lamps.append(((x, y, z + .2), .15))
         for dx in (-.095, .095):
             for dy in (-.095, .095):
                 fr.box((.025, .025, .38), (x + dx, y + dy, z + .19))
@@ -389,9 +454,10 @@ for s in (-1, 1):
             fr.box((.24, .24, .03), (x, y, z + h))
         fr.cone(.17, .05, .09, (x, y, z + .42), (0, 0, math.pi / 4), 4)
 fr.done()
-li.done()
+li.done(lamps=lamps)
 
 # 石灯籠
+lamps = []
 st, li = Part("石灯籠", "stone", .025), Part("石灯籠の火", "lamp", .01)
 H6 = math.pi / 6
 for s in (-1, 1):
@@ -401,24 +467,24 @@ for s in (-1, 1):
     for k in range(6):
         t = k * math.tau / 6 + H6
         st.box((.06, .06, .42), (x + .23 * math.cos(t), y + .23 * math.sin(t), G + 1.23))
-    li.cone(.2, .2, .38, (x, y, G + 1.22), (0, 0, H6), 6)
+    li.lantern(.2, 6, .38, (x, y, G + 1.22), H6)
+    lamps.append(((x, y, G + 1.22), .2))
 st.done()
-li.done()
+li.done(lamps=lamps)
 
 # 桜
 lines, balls = [], []
-for s in (-1, 1):
-    base = Vector((s * 4.05, -5.6, G - .1))
-    crown = [Vector((s * x, y, z)) for x, y, z in
-             ((3.3, -6.0, 4.75), (4.5, -6.2, 4.2), (5.0, -5.4, 2.9), (3.9, -5.2, 5.5), (2.5, -5.5, 5.35), (4.6, -6.8, 3.2), (3.45, -5.4, 3.35))]
-    crown = [c + Vector([rnd.uniform(-.22, .22) for _ in range(3)]) for c in crown]
-    fork = base + Vector((-s * .25, .05, 2.0))
-    lines.append([(base.lerp(fork, t) + Vector((s * .16 * math.sin(t * 5), .1 * math.sin(t * 4), 0)), .34 - .15 * t + .12 * max(0, .2 - t) * 5) for t in [i / 12 for i in range(13)]])
+for s, x0, y0, z0, k in [(s, *t) for s in (-1, 1) for t in ((4.05, -5.6, G - .1, 1.0), (7.0, -5.0, G + .3, .85), (9.9, -4.6, G + .6, .95))]:
+    base = Vector((s * x0, y0, z0))
+    crown = [base + Vector((s * x, y, z)) * k + Vector([rnd.uniform(-.22, .22) for _ in range(3)]) for x, y, z in
+             ((-.75, -.4, 5.3), (.45, -.6, 4.8), (.95, .2, 3.5), (-.15, .4, 6.1), (-1.55, .1, 5.95), (.55, -1.2, 3.8), (-.6, .2, 3.95))]
+    fork = base + Vector((-s * .25, .05, 2.0)) * k
+    lines.append([(base.lerp(fork, t) + Vector((s * .16 * math.sin(t * 5), .1 * math.sin(t * 4), 0)), k * (.34 - .15 * t + .12 * max(0, .2 - t) * 5)) for t in [i / 12 for i in range(13)]])
     end = lines[-1][-1][0]
     for c in crown:
         bend = Vector((rnd.uniform(-.2, .2), rnd.uniform(-.2, .2), .35))
-        lines.append([(end.lerp(c, t) + bend * math.sin(math.pi * t), .15 * (1 - t) + .03) for t in [i / 12 for i in range(13)]])
-        r = rnd.uniform(.85, 1.1)
+        lines.append([(end.lerp(c, t) + bend * math.sin(math.pi * t), k * .15 * (1 - t) + .03) for t in [i / 12 for i in range(13)]])
+        r = rnd.uniform(.85, 1.1) * k
         balls.append((c, r))
         for _ in range(4):
             d = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, .7))).normalized()
@@ -429,8 +495,8 @@ foliage("桜", "sakura", balls, 1500, .075, 5)
 
 # 散り敷いた花びら
 vs, fs = [], []
-for _ in range(2600):
-    y = rnd.uniform(-12, -3.1)
+for _ in range(3600):
+    y = rnd.uniform(-12, -3.1) if rnd.random() < .75 else -3.04 - abs(rnd.gauss(0, .14))  # 奥の石段の足元に吹き溜まり
     x = rnd.gauss(0, 1) * 2.2 if rnd.random() < .5 else rnd.choice((-1, 1)) * (rnd.uniform(1.5, 1.88) if y < -7.2 else rnd.uniform(.9, 1.7))
     if abs(x) > (1.88 if y < -7.9 else 4.6 + (y + 8) * -.6 * (y > -5) - (1.4 if y > -4.5 else 0)):
         continue
@@ -454,8 +520,9 @@ me.materials.append(M["sakura"])
 for i in range(130):
     ob = bpy.data.objects.new("花びら", me)
     UNIT.objects.link(ob)
-    c = (rnd.choice((-1, 1)) * rnd.uniform(.9, 5), rnd.uniform(-12, -4), rnd.uniform(-1.5, 6))
-    ob.scale = (rnd.uniform(.026, .045),) * 3
+    k = rnd.choices((.03, .05, .085), (5, 4, 2))[0]
+    c = (rnd.choice((-1, 1)) * rnd.uniform(12 * k + .6, 5), rnd.uniform(-12, -4), rnd.uniform(-1.5, 6))
+    ob.scale = (k * rnd.uniform(.85, 1.15),) * 3
     ob.rotation_euler = [rnd.uniform(0, 6.28) for _ in range(3)]
     ph = [rnd.uniform(0, 6.28) for _ in range(3)]
     for ax, amp in enumerate((.35, .2, .22)):
@@ -480,7 +547,7 @@ def sun(name, direction, col, power, angle, shadow=True):
     sc.collection.objects.link(ob)
 
 
-sun("主光", (.45, .8, -.85), (1.0, .80, .68), 4.2, .12)
+sun("主光", (.45, .8, -.85), (1.0, .80, .68), 4.2, .035)
 sun("逆光", (-.35, -.8, -.5), (1.0, .42, .40), 3.0, .2)
 sun("正面の補い", (-.2, 1, -.15), (.80, .70, 1.0), 1.1, .5, False)
 sc.world = bpy.data.worlds.new("空の光")
