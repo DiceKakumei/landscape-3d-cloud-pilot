@@ -77,12 +77,15 @@ for i in range(K):
             add("base", i, j, .075, .925, G_, F, .0395, .0425)
             for u in (.30, .70):
                 add("base", i, j, u - .0025, u + .0025, G_, F, .004, .080)
-            for u0, u1 in ((-.005, .07), (.93, 1.005)):  # 角の補強板
-                add("hull", i, j, u0, u1, -.031, F, .010, .076)
-                for h in (.018, .060):
-                    u = .040 if u0 < .5 else .948
-                    add("pipe", i, j, u, u + .012, -.037, -.029, h, h + .007)
-            for u0, u1 in ((.095, .28), (.72, .905)) if j % 2 else ((.33, .67),):  # 点検ぶた
+            for m in (0, 1):  # 角の補強板。隣の面の板と角の線(u = .873h)で合わせる
+                f = lambda u: 1 - u if m else u
+                ring = ((.873 * .012, .012), (.085, .012), (.105, .030), (.105, .074), (.873 * .074, .074))
+                if ("hull", i) not in parts:
+                    parts["hull", i] = Part(f"hull{i}", "hull", .0022 * -at(i, .5), 2)
+                parts["hull", i].prism([[pt(j, f(u), at(i, t), h) for u, h in ring] for t in (F, -.029)])
+                for u, h in ((.045, .020), (.088, .060)):
+                    add("pipe", i, j, *sorted((f(u), f(u + .012))), -.035, -.027, h, h + .007)
+            for u0, u1 in ((.125, .28), (.72, .875)) if j % 2 else ((.33, .67),):  # 点検ぶた
                 add("hull", i, j, u0, u1, -.029, F, .049, .074)
                 for u in (u0 + .012, u1 - .022):
                     add("pipe", i, j, u, u + .010, -.034, -.027, .058, .064)
