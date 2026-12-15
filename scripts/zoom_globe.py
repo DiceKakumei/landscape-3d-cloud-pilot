@@ -21,7 +21,7 @@ W = wave()
 WARM = ((1.0, .30, .05), (1.0, .80, .42))
 M.update(
     snow=material("雪", (.80, .87, .98), .8, .05, 4, .006),
-    roofsnow=material("軒の雪", (.55, .73, 1.0), .85, .03, 1.5),
+    roofsnow=material("軒の雪", (.50, .75, 1.0), .85, .03, 1.5, glow=.1, lamp=((0, .03, .14), (0, .03, .14))),
     topsnow=material("屋根の雪", (.46, .76, 1.0), .85, .03, 1.5, glow=.1, lamp=((0, .06, .33), (0, .06, .33))),  # 真上から暖色が当たり砂に見えるので、青みを足す
     ice=material("氷", (.70, .85, 1.0), .15, .05),
     log=material("丸太", (.30, .135, .055), .7, .35, 7, .008, stretch=(.12, 1, 1)),
@@ -62,7 +62,7 @@ def glass(N, L):
     """中は素通し、縁だけ白く光る。屈折はさせない(中の景色がずれて入れ子が合わなくなる)"""
     lw, pw, tr, gl, em, a, b, o = (N(f"ShaderNode{t}") for t in ("LayerWeight", "Math", "BsdfTransparent", "BsdfGlossy", "Emission", "MixShader", "MixShader", "OutputMaterial"))
     pw.operation, pw.inputs[1].default_value = "POWER", 5.0
-    gl.inputs["Roughness"].default_value = .18
+    gl.inputs["Roughness"].default_value = .05
     em.inputs[0].default_value, em.inputs[1].default_value = (.75, .88, 1, 1), .75
     a.inputs[0].default_value = .7
     for x, y in ((lw.outputs["Facing"], pw.inputs[0]), (gl.outputs[0], a.inputs[1]), (em.outputs[0], a.inputs[2]),
@@ -236,7 +236,8 @@ for k, x in enumerate(gar):
     if k % 4 == 0:
         ball(q, (x, FY - .196, sag(x) - .012), .012, 8, 1.3)
         lamps.append(((x, FY - .196, sag(x) - .012), .018))
-p.done(); q.done(lamps=lamps)
+p.done()
+q.done(lamps=lamps).visible_glossy = False  # 豆電球はガラスの上縁に点線のように映るので、映り込みから外す
 
 # 屋根・雪・つらら
 ang = math.atan2(RZ - EZ, EW)
@@ -258,22 +259,22 @@ nx, ny, vs = 140, 80, []
 edge = lambda d: math.sqrt(max(0, 1 - (1 - min(1, d / .13)) ** 2))
 for j in range(ny + 1):
     for k in range(nx + 1):
-        x, y = 1.60 * math.sin((k / nx - .5) * math.pi), -.145 + 1.26 * math.sin((j / ny - .5) * math.pi)
+        x, y = 1.575 * math.sin((k / nx - .5) * math.pi), -.145 + 1.26 * math.sin((j / ny - .5) * math.pi)
         hill = .030 * math.sin(3.1 * x + 1.3 * y + .6) + .022 * math.sin(5.3 * x - 2.7 * y + 2) + .014 * math.sin(8.7 * x + 4.1 * y)
-        e = edge(1.60 - abs(x)) * edge(1.26 - abs(y + .145))
+        e = edge(1.575 - abs(x)) * edge(1.26 - abs(y + .145))
         top = RZ + .07 - (RZ - EZ) / EW * (abs(x) * (1 - e) + math.hypot(x, .14) * e)
         vs.append((x, y, top + e * (.20 + hill)))
 grid_mesh("屋根の雪", "topsnow", vs, [(j * (nx + 1) + k, j * (nx + 1) + k + 1, (j + 1) * (nx + 1) + k + 1, (j + 1) * (nx + 1) + k) for j in range(ny) for k in range(nx)])
 tube("棟木", "dark", [[((0, FY - .25, RZ + .03), .05), ((0, BY + .13, RZ + .03), .05)]])
-lump, er = [], random.Random(11)
+lump, er = [], random.Random(23)
 for s in (-1, 1):  # 大きさと間隔をばらし、重ねてつなげる
     x = .04
     while x < 1.50:
         rx = er.uniform(.09, .25)
         cx = min(x + rx * .5, 1.60 - rx)
-        lump.append(((s * cx, FY - .25, eave(cx) + er.uniform(.105, .14)), (rx, .085, .065 + .16 * rx)))
+        lump.append(((s * cx, FY - .25, eave(cx) + er.uniform(.105, .14)), (rx, .085, (.065 + .16 * rx) * er.uniform(.8, 1.25))))
         x += rx * er.uniform(.55, .95)
-    lump.append(((s * 1.50, FY - .25, eave(1.50) + .075), (.13, .085, .085)))  # 屋根板の角を丸く包む
+    lump += [((s * 1.40, FY - .25, eave(1.40) + .11), (.17, .085, .10)), ((s * 1.50, FY - .25, eave(1.50) + .085), (.13, .085, .085))]  # 屋根板の角を丸く包み、上の雪とつなぐ
 blob("軒の雪だまり", "roofsnow", lump, .06, 2.0, 4)
 p = Part("つらら", "ice", .002, 1)
 for s in (-1, 1):
@@ -287,7 +288,7 @@ for k in range(7):
     for q in (-1, 0, 1):
         p.box((.118 if q else (.16 if k % 2 else .09), .36, .088), ((.62 + .125 * q * (1.1 if k % 2 else .9)), 0, 1.16 + .096 * k))
 p.done()
-blob("煙突の雪", "topsnow", [((.62, 0, 1.83), (.24, .22, .06))], .15, 2, 4)
+blob("煙突の雪", "roofsnow", [((.62, 0, 1.83), (.24, .22, .06))], .15, 2, 4)
 # 妻の丸窓
 Part("丸窓の枠", "dark", .01).cone(.17, .17, .07, (0, FY - .02, 1.06), UP, 48).done()
 Part("丸窓", "lamp", .002, 1).cone(.125, .125, .03, (0, FY - .055, 1.06), UP, 48).done(lamps=[((0, FY - .05, 1.0), .22)])
@@ -312,7 +313,7 @@ for s in (-1, 1):
         c = (s * x, FY - .29, eave(x) - .05 - .025 * (k % 2))
         ball(p, c, .018, 8, 1.35)
         lamps.append((c, .026))
-p.done(lamps=lamps)
+p.done(lamps=lamps).visible_glossy = False
 tube("軒の電線", "coal", [[((c[0], c[1], c[2] + .022), .004) for c in sorted(q[0] for q in lamps)]])
 
 
@@ -358,7 +359,7 @@ blob("街灯の雪", "snow", [((lx, ly, GZ + .885), (.06, .06, .022))], .1, 2, 3
 
 # 物の根元に寄った雪
 drift = []
-for x, y, r, h in ((lx, ly, .13, .085), (sx, sy, .22, .055), (1.62, -.75, .32, .10), (-1.68, -.35, .32, .10), (1.36, -1.38, .24, .09), (-1.62, .75, .30, .10), (1.70, .7, .30, .10)):
+for x, y, r, h in ((lx, ly, .12, .12), (sx, sy, .22, .055), (1.62, -.75, .32, .10), (-1.68, -.35, .32, .10), (1.36, -1.38, .24, .09), (-1.62, .75, .30, .10), (1.70, .7, .30, .10)):
     drift.append(((x, y, GZ - .02), (r, r, h)))
 for k in range(13):
     x = -1.3 + 2.6 * k / 12
@@ -387,7 +388,7 @@ for _ in range(450):
         a, q = rnd.uniform(0, math.tau), 2.2 * math.sqrt(rnd.random())
         x, y = q * math.cos(a), Y0 + q * math.sin(a)
     else:  # 屋根の上の空。屋根に降りて消える
-        x, y, a = back.uniform(-1.55, 1.55), back.uniform(-1.0, .6), back.uniform(0, math.tau)
+        x, y, a = -1.55 + 3.1 * (_ * .618034 % 1), back.uniform(-1.0, .6), back.uniform(0, math.tau)
         q = math.hypot(x, y - Y0)
     if _ >= 330:
         pass
@@ -471,10 +472,10 @@ for zz in (.475, .13):
             ball(p, (x, BY - .065, z - .012), .0085, 8, 1.3)
             lamps.append(((x, BY - .065, z - .012), .013))
 tube("電飾の線", "dark", wires)
-p.done(lamps=lamps)
+p.done(lamps=lamps).visible_glossy = False
 
 cy = bpy.context.scene.cycles
-cy.sample_clamp_indirect = 2  # 間接光の粒を抑える
+cy.sample_clamp_direct, cy.sample_clamp_indirect = 4, 2  # 間接光の粒を抑える
 cy.caustics_reflective = cy.caustics_refractive = False  # 照り返しの筋がコマごとに形を変えるので出さない
 finish("zoom_globe", [
     ("窓辺の光", (.5, .9, -.8), (1.0, .82, .66), 1.2, .08, False),
