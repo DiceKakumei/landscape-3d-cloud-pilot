@@ -273,7 +273,7 @@ for s in (-1, 1):  # 大きさと間隔をばらし、重ねてつなげる
         cx = min(x + rx * .5, 1.60 - rx)
         lump.append(((s * cx, FY - .25, eave(cx) + er.uniform(.105, .14)), (rx, .085, .065 + .16 * rx)))
         x += rx * er.uniform(.55, .95)
-    lump.append(((s * 1.53, FY - .25, eave(1.53) + .055), (.11, .085, .12)))  # 屋根板の角を丸く包む
+    lump.append(((s * 1.50, FY - .25, eave(1.50) + .075), (.13, .085, .085)))  # 屋根板の角を丸く包む
 blob("軒の雪だまり", "roofsnow", lump, .06, 2.0, 4)
 p = Part("つらら", "ice", .002, 1)
 for s in (-1, 1):
