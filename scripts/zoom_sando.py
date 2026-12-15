@@ -479,7 +479,7 @@ for s, x0, y0, z0, k in [(s, *t) for s in (-1, 1) for t in ((4.05, -5.6, G - .1,
     crown = [base + Vector((s * x, y, z)) * k + Vector([rnd.uniform(-.22, .22) for _ in range(3)]) for x, y, z in
              ((-.75, -.4, 5.3), (.45, -.6, 4.8), (.95, .2, 3.5), (-.15, .4, 6.1), (-1.55, .1, 5.95), (.55, -1.2, 3.8), (-.6, .2, 3.95))]
     fork = base + Vector((-s * .25, .05, 2.0)) * k
-    lines.append([(base.lerp(fork, t) + Vector((s * .16 * math.sin(t * 5), .1 * math.sin(t * 4), 0)), k * (.34 - .15 * t + .12 * max(0, .2 - t) * 5)) for t in [i / 12 for i in range(13)]])
+    lines.append([(base - Vector((0, 0, 2.2)), .5 * k)] + [(base.lerp(fork, t) + Vector((s * .16 * math.sin(t * 5), .1 * math.sin(t * 4), 0)), k * (.34 - .15 * t + .12 * max(0, .2 - t) * 5)) for t in [i / 12 for i in range(13)]])
     end = lines[-1][-1][0]
     for c in crown:
         bend = Vector((rnd.uniform(-.2, .2), rnd.uniform(-.2, .2), .35))
