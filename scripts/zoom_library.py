@@ -6,6 +6,7 @@
 """
 import math
 import os
+import random
 import sys
 
 import bpy
@@ -363,25 +364,35 @@ me.from_pydata([(u * .7, v, .13 * math.sin(v * 2.2) + .05 * u * v) for v in [-1 
                [(3 * j + i, 3 * j + i + 1, 3 * j + i + 4, 3 * j + i + 3) for j in range(8) for i in (0, 1)])
 me.shade_smooth()
 me.materials.append(M["sheet"])
-for i in range(36):
+fly, spots = random.Random(11), [(.06, -1.19), (-.55, -1.65)]  # 画面での位置(横, 高さ)。先頭の2枚は、寄ったとき絨毯の前を横切る
+
+
+def clear(x, h):
+    """灯り・時計・アーチの脚・手すり子・石段の前を避け、ほかの紙とも離す"""
+    ok = (.6 < x < 1.4 and -.1 < h < 1.0) or (.85 < x < 4.6 and 2.6 < h < 3.4) or (2.6 < x < 4.6 and 1.3 < h < 3.4) \
+        or (3.35 < x < 4.4 and -.4 < h < 1.3) or (3.2 < x < 4.7 and -3.2 < h < -2.4)
+    return ok and all(math.hypot(x * side - p, h - q) > .75 for p, q in spots)
+
+
+while len(spots) < 32:
+    side = 1 if len(spots) % 2 else -1
+    x, h = fly.uniform(.6, 4.7), fly.uniform(-3.2, 3.4)
+    if clear(x, h):
+        spots.append((x * side, h))
+for i, (x, h) in enumerate(spots):
     ob = bpy.data.objects.new("紙", me)
     UNIT.objects.link(ob)
-    c = (rnd.choice((-1, 1)) * rnd.uniform(1.0, 2.7), rnd.uniform(-11, -8.6), rnd.uniform(-1.2, 5))
-    sy = c[2] * .985 + c[1] * .174  # 画面での高さ
-    if sy < -.05:  # 石段・本の山・親柱の灯りの前を通さず、外側の羽目板の前へ
-        c = (math.copysign(3.15 + .18 * (i % 9), c[0]), *c[1:])
-    elif abs(c[0]) > 2.1 and sy < 1.1:  # 壁の灯りの前を通さない
-        c = (math.copysign(1.75, c[0]), *c[1:])
-    ob.scale = (rnd.uniform(.07, .13),) * 3
-    if i > 33:  # 寄ったとき絨毯の前を横切る2枚
-        c, ob.scale = ((.06, -9.2, .42), (-.55, -9.6, .02))[i - 34], (.10,) * 3
+    y = fly.uniform(-11, -8.6) if i > 1 else (-9.2, -9.6)[i]
+    c = (x, y, (h - y * .174) / .985)
+    ob.scale = (fly.uniform(.07, .13) if i > 1 else .10,) * 3
     ph = [rnd.uniform(0, 6.28) for _ in range(3)]
     ob.rotation_euler = ph
-    for ax, amp in enumerate((.25 if i != 34 else .10, .15, .3)):
+    for ax, amp in enumerate((.25 if i else .10, .15, .3)):
         drive(ob, "location", ax, f"{c[ax]:.4f}+{amp}*sin({W}+{ph[ax]:.3f})")
     drive(ob, "rotation_euler", 2, f"{ph[2]:.3f}+{rnd.choice((-1, 1))}*{W}")
 
 bpy.context.scene.cycles.sample_clamp_indirect = 2  # 間接光の粒を抑える
+bpy.context.scene.cycles.caustics_reflective = False  # 金具の照り返しが1コマだけの白い点になる
 finish("zoom_library", [
     ("手前の広間からの光", (.02, 1, -.16), (1.0, .80, .58), 1.15, .06),
     ("補い", (-.2, 1, -.45), (1.0, .74, .55), .22, .5, False),
