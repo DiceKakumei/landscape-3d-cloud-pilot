@@ -28,8 +28,6 @@ M.update(
     step=material("石段", (0.58, 0.53, 0.56), 0.8, 0.18, 1.7, 0.015),
     rock=material("岩", (0.15, 0.13, 0.21), 0.9, 0.4, 1.3, 0.05, top=(0.17, 0.34, 0.12)),
     moss=material("苔", (0.17, 0.33, 0.11), 0.95, 0.45, 2.5, 0.05),
-    shade=material("茂みの奥", (0.025, 0.105, 0.050), 0.95, 0.3, 2.5),
-    bark=material("幹", (0.085, 0.05, 0.05), 0.9, 0.4, 5, 0.03),
     sakura=material("桜", (1.0, 0.66, 0.73), 0.7, 0.08, 1.2, translucent=0.4),
     sakura_in=material("桜の奥", (0.85, 0.36, 0.48), 0.9, 0.15, 2.0),
     leaf=material("葉", (0.13, 0.32, 0.13), 0.6, 0.4, 2.0, translucent=0.25),
@@ -40,6 +38,8 @@ M.update(
 
 C["haze"] = (0.85, 0.45, 0.56)  # 木立だけ霞を紫寄りに。緑に橙の霞が混ざると枯れ木の色になる
 M.update(
+    shade=material("茂みの奥", (0.025, 0.105, 0.050), 0.95, 0.3, 2.5),
+    bark=material("幹", (0.085, 0.05, 0.05), 0.9, 0.4, 5, 0.03),
     grove=material("木立", (0.085, 0.24, 0.17), 0.7, 0.4, 1.2, translucent=0.25),
     grove_in=material("木立の奥", (0.045, 0.12, 0.085), 0.95, 0.3, 2.5),
 )
@@ -292,6 +292,7 @@ for s, x0, y0, z0, k, sway, turn in TREES:
 for s in (-1, 1):  # 隣り合う木の間に枝と空の穴がのぞかないよう花で埋める
     for x, y, z, r in ((5.5, -5.5, 3.3, .75), (5.75, -5.3, 4.1, .9), (6.1, -5.5, 2.75, .62), (8.5, -5.1, 3.7, .85), (8.4, -5.0, 4.6, .9)):
         balls.append((Vector((s * x + rnd.uniform(-.15, .15), y, G + z + rnd.uniform(-.2, .2))), r))
+trunks = lines[::8]  # 1本につき幹1+枝7
 tube("幹", "bark", lines)
 blob("花の奥", "sakura_in", [(c, (r * .68, r * .68, r * .55)) for c, r in balls], .2, 1.6, 3)
 foliage("桜", "sakura", balls, 1500, .075, 5)
@@ -345,7 +346,7 @@ for s in (-1, 1):
         low = c - Vector((0, 0, r))
         if crown is pink:
             c = c + Vector((0, -.9, .9))
-            stems.append([(low.lerp(c, i / 8) + Vector((.06 * math.sin(i), -(1.2 * r + .15) * (1 - i / 8), 0)), .13 - .006 * i) for i in range(9)])
+            stems.append([(low.lerp(c, max(i, 0) / 8) + Vector((.06 * math.sin(i), -(1.2 * r + .15) * (1 - max(i, 0) / 8), .2 * min(i, 0))), .13 - .006 * i) for i in range(-7, 9)])  # i<0 は根元から真下へ。地面まで届かせる
         crown.append((c, r))
         for _ in range(int(4 * t + .5)):
             crown.append((c + Vector((rnd.uniform(-.6, .6), rnd.uniform(-.3, .2), rnd.uniform(.4, .95))) * r, r * rnd.uniform(.5, .75)))
@@ -356,7 +357,17 @@ blob("木立の奥", "grove_in", [(c, (r * .7, r * .7, r * .52)) for c, r in gre
 blob("遠い桜の奥", "sakura_in", [(c, (r * .68, r * .68, r * .52)) for c, r in pink], .2, 1.8, 3)
 foliage("木立", "grove", green, 1900, .125, 1)
 tube("遠い桜の幹", "bark", stems)
-foliage("遠い桜", "sakura", pink, 1500, .08, 5)
+
+
+def on_trunk(p):
+    """手前の幹の表面に刺さる花"""
+    for ln in trunks:
+        q, r = min(ln, key=lambda v: abs(v[0].z - p.z))
+        if abs(p.x - q.x) < r + .08 and p.y < q.y + r:
+            return True
+
+
+foliage("遠い桜", "sakura", pink, 1500, .08, 5, on_trunk)
 hole = [(Vector((5.07, -5.4, G + 4.95)), .55), (Vector((6.35, -5.7, G + 3.35)), .6), (Vector((7.3, -5.3, G + 3.2)), .5), (Vector((5.9, -5.7, G + 2.2)), .5)]  # 右の桜の、空の穴と枝の切れ端をふさぐ
 blob("花の奥2", "sakura_in", [(c, (r * .68, r * .68, r * .55)) for c, r in hole], .2, 1.6, 3)
 foliage("桜2", "sakura", hole, 2600, .075, 5)
@@ -435,6 +446,11 @@ for name, tone, y, h, amp, fine in (("奥の山", .76, -2.7, 3.7, 1.1, 0), ("中
             setattr(ob, f"visible_{a}", False)
 
 assert math.isclose(slope(-12) * S, slope(-8)) and -12 * S == -3  # 石段が地続き
+# 左の低い桜の丸い輪郭を崩す3つと、右の桜の枝の切れ端をふさぐ1つ
+puff = [(Vector((-5.05, -4.3, G + 1.95)), .42), (Vector((-6.15, -4.4, G + 1.9)), .40), (Vector((-5.4, -4.5, G + 2.25)), .42), (Vector((6.62, -5.7, G + 2.88)), .45)]
+blob("花の奥3", "sakura_in", [(c, (r * .68, r * .68, r * .55)) for c, r in puff], .2, 1.6, 3)
+foliage("桜3", "sakura", puff, 2600, .075, 5)
+
 finish("zoom_sando", [
     ("主光", (.45, .8, -.85), (1.0, .80, .68), 4.2, .035),
     ("逆光", (-.35, -.8, -.5), (1.0, .42, .40), 3.0, .2),

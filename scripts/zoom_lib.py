@@ -228,8 +228,8 @@ def blob(name, mat, items, amp, freq, sub=5):
     return link(name, me, mat)
 
 
-def foliage(name, mat, balls, density, size, petals):
-    """球のまわりに花(花びら5枚)か葉(1枚)をまく。"""
+def foliage(name, mat, balls, density, size, petals, skip=None):
+    """球のまわりに花(花びら5枚)か葉(1枚)をまく。skip(点) が真の所には置かない"""
     vs, fs = [], []
     for c, r in balls:
         c = Vector(c)
@@ -241,6 +241,8 @@ def foliage(name, mat, balls, density, size, petals):
             a = nrm.orthogonal().normalized()
             b = nrm.cross(a)
             s, ph = size * rnd.uniform(0.7, 1.25), rnd.uniform(0, 6.28)
+            if skip and skip(p):
+                continue
             for j in range(petals):
                 t = ph + j * math.tau / petals
                 u, w = a * math.cos(t) + b * math.sin(t), -a * math.sin(t) + b * math.cos(t)
