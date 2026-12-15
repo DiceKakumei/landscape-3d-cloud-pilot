@@ -18,6 +18,7 @@ from zoom_lib import C, M, UNIT, Part, blob, drive, finish, foliage, link, mater
 S, PITCH, HAZE = 0.25, math.radians(14), (1.0, 0.52, 0.42)
 C.update(haze=HAZE, haze_pow=1.25)
 W = wave()
+SKY = [(0, HAZE), (.06, HAZE), (.17, (.72, .20, .27)), (.30, (.22, .075, .25)), (.42, (.115, .045, .19)), (.56, (.062, .030, .145)), (.72, (.040, .022, .110)), (.95, (.028, .016, .085))]  # 中心からの距離ごとの空の色
 
 M.update(
     red=material("朱", (0.80, 0.060, 0.018), 0.32, 0.07, 2.5, 0.001),
@@ -28,8 +29,8 @@ M.update(
     rock=material("岩", (0.15, 0.13, 0.21), 0.9, 0.4, 1.3, 0.05, top=(0.17, 0.34, 0.12)),
     moss=material("苔", (0.17, 0.33, 0.11), 0.95, 0.45, 2.5, 0.05),
     shade=material("茂みの奥", (0.035, 0.085, 0.045), 0.95, 0.3, 2.5),
-    ridge=material("遠い林", (0.075, 0.042, 0.17), 1.0, 0.2, 1.5),
-    ridge_far=material("遠い山", (0.11, 0.055, 0.25), 1.0, 0.1, 0.8),
+    grove=material("木立", (0.045, 0.10, 0.085), 0.8, 0.4, 2.0, translucent=0.2),
+    grove_in=material("木立の奥", (0.018, 0.035, 0.04), 0.95, 0.3, 2.5),
     bark=material("幹", (0.085, 0.05, 0.05), 0.9, 0.4, 5, 0.03),
     sakura=material("桜", (1.0, 0.66, 0.73), 0.7, 0.08, 1.2, translucent=0.4),
     sakura_in=material("桜の奥", (0.85, 0.36, 0.48), 0.9, 0.15, 2.0),
@@ -122,19 +123,6 @@ for c, r in hills:
 foliage("丘の葉", "leaf", cover, 1500, .085, 1)
 foliage("丘の花", "sakura", [q for q in cover if noise.noise(q[0] * .9) > .08], 620, .06, 5)
 
-# 丘の向こうの林と山。奥の組(x<4)には重ならない所から外側だけに立てる
-for name, mat, y, h, amp, fine in (("遠い山", "ridge_far", -3.3, 2.6, 1.5, 0), ("遠い林", "ridge", -3.6, 1.2, .7, .22)):
-    for s in (-1, 1):
-        vs, n = [], 1100
-        for i in range(n + 1):
-            x = 4.4 + 60 * i / n
-            top = h + amp * noise.noise(Vector((x * .28, 5 * s, h))) + fine * abs(noise.noise(Vector((x * 3.1, s, 0)))) * 2 + fine * noise.noise(Vector((x * 9, s, 3)))
-            t = min(1, (x - 4.4) / 13)
-            t = t * t * (3 - 2 * t)  # 内側の端は茂みの陰まで下げ、切り口を見せない
-            vs += [(s * x, y, G - 30), (s * x, y, G - 1.6 + (top + 1.6) * t)]
-        me = bpy.data.meshes.new(name)
-        me.from_pydata(vs, [], [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(n)])
-        link(name, me, mat)
 tufts = [((s * (x + rnd.uniform(-.08, .08)), y, G), r) for s in (-1, 1) for x, a, b in ((1.34, -7.1, -3.1), (2.0, -7.9, -7.3)) for y in [a + (b - a) * k / 16 for k in range(17)] for r in [rnd.uniform(.05, .13)]]
 foliage("石畳の縁の草", "leaf", tufts, 9000, .035, 1)
 
@@ -273,20 +261,20 @@ li.done(lamps=lamps)
 
 # 桜
 lines, balls = [], []
-TREES = ((-1, 4.05, -5.6, G - .1, 1.0, .16, 5.0), (-1, 7.0, -5.0, G + .3, .85, -.12, 4.2), (-1, 9.9, -4.6, G + .6, .95, .16, 5.0),
+TREES = ((-1, 4.45, -5.0, G - .1, 1.0, .16, 5.0), (-1, 7.0, -5.0, G + .3, .85, -.12, 4.2), (-1, 9.9, -4.6, G + .6, .95, .16, 5.0),
          (1, 4.25, -5.4, G - .05, .90, -.13, 3.9), (1, 6.9, -5.0, G + .3, 1.0, .18, 4.6), (1, 10.1, -4.6, G + .6, .85, -.14, 5.2))
 for s, x0, y0, z0, k, sway, turn in TREES:
     base = Vector((s * x0, y0, z0))
     crown = [base + Vector((s * x, y, z)) * k + Vector([rnd.uniform(-.22, .22) for _ in range(3)]) for x, y, z in
              ((-.75, -.4, 5.3), (.45, -.6, 4.8), (.95, .2, 3.5), (-.15, .4, 6.1), (-1.55, .1, 5.95), (.55, -1.2, 3.8), (-.6, .2, 3.95))]
     fork = base + Vector((-s * .25, .05, 2.0)) * k
-    lines.append([(base - Vector((0, 0, 2.2)), .5 * k)] + [(base.lerp(fork, t) + Vector((s * sway * math.sin(t * turn), .1 * math.sin(t * 4), 0)), k * (.34 - .15 * t + .12 * max(0, 1 - t * 4) ** 2)) for t in [i / 36 for i in range(37)]])
+    lines.append([(base - Vector((0, 0, 2.2)), .62 * k)] + [(base.lerp(fork, t) + Vector((s * sway * math.sin(t * turn), .1 * math.sin(t * 4), 0)) * (1 - (1 - t) ** 3), k * (.34 - .12 * t + .05 * max(0, 4 * t - 3) + .12 * max(0, 1 - t * 4) ** 2)) for t in [i / 36 for i in range(37)]])
     end = lines[-1][-1][0]
     for c in crown:
         bend = Vector((rnd.uniform(-.2, .2), rnd.uniform(-.2, .2), .35))
-        lines.append([(end.lerp(c, t) + bend * math.sin(math.pi * t), k * .15 * (1 - t) + .03) for t in [i / 30 for i in range(31)]])
+        lines.append([(end.lerp(c, t) + bend * math.sin(math.pi * t), k * .19 * (1 - t) ** 1.4 + .03) for t in [i / 30 for i in range(31)]])
         r = rnd.uniform(.85, 1.1) * k
-        balls += [(c, r), (end.lerp(c, .72) + bend * .77, .5 * k)]  # 枝先が黒くのぞかないよう花で包む
+        balls += [(c, r), (end.lerp(c, .72) + bend * .77, .5 * k), (end.lerp(c, .5) + bend, .42 * k)]  # 枝先が黒くのぞかないよう花で包む
         for _ in range(4):
             d = Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, .7))).normalized()
             balls.append((c + d * r * .85, r * rnd.uniform(.42, .6)))
@@ -333,10 +321,94 @@ for i in range(130):
         drive(ob, "location", ax, f"{c[ax]:.4f}+{amp}*sin({W}+{ph[ax]:.3f})")
     drive(ob, "rotation_euler", 0, f"{ph[0]:.3f}+{rnd.choice((-1, 1))}*{W}")
 
+# 丘の向こうの木立と山。奥の組(x<4)には重ならない所から外側だけに立てる
+# (乱数を使うものは最後に置き、ほかの物の並びを変えない)
+trees = []
+for s in (-1, 1):
+    x = 5.2
+    while x < 30:
+        t = min(1, (x - 5.2) / 5)
+        r, z = rnd.uniform(.75, 1.1), G - .2 + 1.35 * t * (2 - t) + rnd.uniform(-.25, .3)
+        c = Vector((s * x, -3.5 + rnd.uniform(-.3, .3), z))
+        trees += [(c, r), (c + Vector((rnd.uniform(-.2, .2), 0, r * .75)), r * .72), (c - Vector((0, 0, r)), r * 1.15)]
+        x += r * rnd.uniform(.85, 1.25)
+blob("木立の奥", "grove_in", [(c, (r * .85,) * 3) for c, r in trees], .2, 1.8, 3)
+foliage("木立", "grove", trees, 700, .12, 1)
+extra = []
+for c, r in hills:
+    for _ in range(90):
+        d = Vector((rnd.gauss(0, 1), -abs(rnd.gauss(0, 1)), rnd.gauss(.7, .6))).normalized()
+        extra.append((Vector(c) + Vector((d.x * r[0], d.y * r[1], d.z * r[2])), rnd.uniform(.3, .6)))
+foliage("丘の葉2", "leaf", extra, 1500, .085, 1)
+
+
+def ridge(name, tone):
+    """真後ろの空の色を tone 倍した山。どの向き・どの段でも空になじむ。裾ほど明るい"""
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    N, L = (lambda t: nt.nodes.new("ShaderNode" + t)), nt.links.new
+
+    def calc(op, *v):
+        q = N("Math")
+        q.operation = op
+        for i, x in enumerate(v):
+            if hasattr(x, "links"):
+                L(x, q.inputs[i])
+            else:
+                q.inputs[i].default_value = x
+        return q
+    cr, ln = N("VectorMath"), N("VectorMath")
+    cr.operation, ln.operation = "CROSS_PRODUCT", "LENGTH"
+    cr.inputs[1].default_value = (0, math.cos(PITCH), -math.sin(PITCH))  # 視線。外積の長さ = 画面の中心からの距離
+    L(N("NewGeometry").outputs["Position"], cr.inputs[0])
+    L(cr.outputs[0], ln.inputs[0])
+    d = calc("DIVIDE", ln.outputs["Value"], 10.0)
+    dr = d.inputs[1].driver_add("default_value").driver
+    dr.type, dr.expression = "SCRIPTED", f"10*pow({S},frame/{C['loop']})"
+    ramp = N("ValToRGB")
+    L(d.outputs[0], ramp.inputs[0])
+    for i, (pos, c) in enumerate(SKY):
+        el = ramp.color_ramp.elements[i] if i < 2 else ramp.color_ramp.elements.new(pos)
+        el.position, el.color = pos, (*c, 1)
+    g, nz = N("Attribute"), N("TexNoise")
+    g.attribute_name = "g"
+    nz.inputs["Scale"].default_value, nz.inputs["Detail"].default_value = 2.2, 5
+    L(N("TexCoord").outputs["Object"], nz.inputs["Vector"])
+    foot = calc("MULTIPLY", calc("SUBTRACT", 1.0, g.outputs["Fac"]).outputs[0], .25)
+    mottle = calc("MULTIPLY", calc("SUBTRACT", nz.outputs[0], .5).outputs[0], .35 * (1 - tone))
+    k = calc("ADD", calc("ADD", foot.outputs[0], mottle.outputs[0]).outputs[0], tone)
+    em, out_ = N("Emission"), N("OutputMaterial")
+    L(ramp.outputs[0], em.inputs[0])
+    L(k.outputs[0], em.inputs[1])
+    L(em.outputs[0], out_.inputs[0])
+    return m
+
+
+for name, tone, y, h, amp, fine in (("奥の山", .80, -2.7, 3.7, 1.1, 0), ("中の山", .62, -2.8, 2.9, .9, .03), ("手前の山", .44, -2.9, 2.2, .7, .10)):
+    M[name] = ridge(name, tone)
+    for s in (-1, 1):
+        vs, gs, n = [], [], 1100
+        for i in range(n + 1):
+            x = 4.4 + 60 * i / n
+            top = h + amp * noise.noise(Vector((x * .28, 5 * s, h))) + fine * (2 * abs(noise.noise(Vector((x * 3.1, s, 0)))) + noise.noise(Vector((x * 9, s, 3))))
+            t = min(1, (x - 4.4) / 13)
+            t = t * t * (3 - 2 * t)  # 内側の端は茂みの陰まで下げ、切り口を見せない
+            z = G - 1.6 + (top + 1.6) * t
+            vs += [(s * x, y, G - 30), (s * x, y, z - 2.2), (s * x, y, z)]
+            gs += [0, 0, 1]
+        me = bpy.data.meshes.new(name)
+        me.from_pydata(vs, [], [(3 * i + q, 3 * i + 3 + q, 3 * i + 4 + q, 3 * i + 1 + q) for i in range(n) for q in (0, 1)])
+        me.attributes.new("g", "FLOAT", "POINT").data.foreach_set("value", gs)
+        ob = link(name, me, name)
+        for a in ("diffuse", "glossy", "transmission", "shadow"):  # 背景なので、周りを照らさない
+            setattr(ob, f"visible_{a}", False)
+
 assert math.isclose(slope(-12) * S, slope(-8)) and -12 * S == -3  # 石段が地続き
 finish("zoom_sando", [
     ("主光", (.45, .8, -.85), (1.0, .80, .68), 4.2, .035),
     ("逆光", (-.35, -.8, -.5), (1.0, .42, .40), 3.0, .2),
     ("正面の補い", (-.2, 1, -.15), (.80, .70, 1.0), 1.1, .5, False),
 ], (.30, .22, .55), .55,
-    [(0, HAZE), (.06, HAZE), (.17, (.72, .20, .27)), (.30, (.22, .075, .25)), (.42, (.115, .045, .19)), (.56, (.062, .030, .145)), (.72, (.040, .022, .110)), (.95, (.028, .016, .085))], pitch=PITCH)
+    SKY, pitch=PITCH)
