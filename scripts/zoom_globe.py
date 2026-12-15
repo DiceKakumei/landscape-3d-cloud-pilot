@@ -20,17 +20,18 @@ W = wave()
 WARM = ((1.0, .30, .05), (1.0, .80, .42))
 M.update(
     snow=material("雪", (.80, .87, .98), .8, .05, 4, .006),
-    flake=material("雪片", (.8, .9, 1.0), .8, 0, glow=.5, lamp=((.80, .90, 1.0), (1.0, 1.0, 1.0))),
+    roofsnow=material("屋根の雪", (.50, .68, 1.0), .85, .04, 1.5, .03),
     ice=material("氷", (.70, .85, 1.0), .15, .05),
     log=material("丸太", (.30, .135, .055), .7, .35, 7, .008, stretch=(.12, 1, 1)),
     wood=material("木", (.36, .17, .07), .5, .3, 8, .003, stretch=(.15, 1, 1)),
-    dark=material("濃い木", (.10, .04, .02), .4, .3, 8, .002, stretch=(.15, 1, 1)),
+    dark=material("濃い木", (.10, .04, .02), .65, .3, 8, .002, stretch=(.15, 1, 1)),
     red=material("赤", (.55, .03, .025), .55, .15, 5, .002),
     green=material("壁紙", (.085, .17, .125), .85, .12, 6),
     plaster=material("漆喰", (.62, .46, .30), .9, .12, 5, .004),
     fir=material("もみの木", (.03, .12, .06), .7, .4, 5, translucent=.1),
     stone=material("石", (.30, .28, .30), .85, .3, 6, .01),
     gold=material("金", (.95, .60, .20), .25, .1, 6, metal=1.0),
+    stripe=material("壁紙の縞", (.60, .40, .15), .7, .1, 6),
     cream=material("陶器", (.85, .78, .66), .25, .04),
     cocoa=material("ココア", (.16, .06, .025), .3, .1),
     page=material("紙", (.85, .76, .58), .85, .1, 9),
@@ -39,7 +40,8 @@ M.update(
     carrot=material("人参", (.95, .30, .03), .6, .1),
     lamp=material("灯り", (.4, .2, .06), .6, .05, glow=14.0, lamp=WARM),
     flame=material("炎", (.4, .2, .06), .6, 0, glow=160.0, lamp=((1.0, .34, .05), (1.0, .88, .55))),
-    moonlight=material("月明かり", (.1, .1, .1), .9, 0, glow=5.0, lamp=((.66, .80, 1.0), (.66, .80, 1.0))),
+    moonlight=material("月明かり", (.1, .1, .1), .9, 0, glow=3.6, lamp=((.66, .80, 1.0), (.66, .80, 1.0))),
+    waxtop=material("火に近いろう", (.90, .70, .45), .55, 0, glow=.8, lamp=((1.0, .50, .16), (1.0, .62, .26))),
     wax=material("ろう", (.90, .80, .64), .55, .04, translucent=.35),
     glaze=material("釉薬", (.07, .17, .22), .10, .12, 5),
     ceiling=material("天井の灯り", (.8, .6, .4), .6, 0, glow=3.4, lamp=WARM),
@@ -79,7 +81,18 @@ def night(N, L):
         L(x, y)
 
 
-M["glass"], M["night"] = custom("ガラス", glass), custom("夜空", night)
+def flake(N, L):
+    """縁へ行くほど透ける雪片"""
+    lw, sb, pw, tr, em, mx, o = (N(f"ShaderNode{t}") for t in ("LayerWeight", "Math", "Math", "BsdfTransparent", "Emission", "MixShader", "OutputMaterial"))
+    sb.operation, sb.inputs[0].default_value = "SUBTRACT", 1.0
+    pw.operation, pw.inputs[1].default_value = "POWER", 1.4
+    em.inputs[0].default_value = (.82, .90, 1, 1)
+    for x, y in ((lw.outputs["Facing"], sb.inputs[1]), (sb.outputs[0], pw.inputs[0]), (pw.outputs[0], mx.inputs[0]),
+                 (tr.outputs[0], mx.inputs[1]), (em.outputs[0], mx.inputs[2]), (mx.outputs[0], o.inputs[0])):
+        L(x, y)
+
+
+M["glass"], M["night"], M["flake"] = custom("ガラス", glass), custom("夜空", night), custom("雪片", flake)
 Y0, R = -.3, 2.5  # ドームの中心と半径
 GZ = -1.0  # 雪の地面
 UP = (math.pi / 2, 0, 0)
@@ -170,7 +183,7 @@ for k in range(21):
     h = (RZ - EZ) * (1 - abs(x) / EW)
     p.box((.112, .06, h), (x, FY + .03, EZ + h / 2 - .02))
 p.done()
-Part("妻壁の裏板", "dark", .004, 1).prism([[(-EW + .1, y, EZ - .05), (EW - .1, y, EZ - .05), (0, y, RZ - .02)] for y in (FY + .055, FY + .085)]).done()
+Part("妻壁の裏板", "dark", .004, 1).prism([[(-EW + .1, y, EZ - .05), (EW - .1, y, EZ - .05), (EW - .1, y, EZ + .093), (0, y, RZ + .03), (-EW + .1, y, EZ + .093)] for y in (FY + .055, FY + .085)]).done()
 # 部屋の内側: 正面は窓のまわりだけ壁にする
 iy, zc, zh = FY + .11, (EZ + GZ + .3) / 2, EZ - GZ + .3
 p = Part("部屋の正面の壁", "plaster", .004, 2)
@@ -181,7 +194,7 @@ p = Part("部屋の壁紙", "green", .004, 2).box((2 * HX, .04, zh), (0, BY, zc)
 for s in (-1, 1):
     p.box((.04, BY - iy, zh), (s * (HX - .07), (BY + iy) / 2, zc))
 p.done()
-p = Part("壁紙の縞", "gold", .0005, 1)
+p = Part("壁紙の縞", "stripe", .0005, 1)
 for k in range(41):
     p.box((.004, .003, 1.3), (-.6 + .03 * k, BY - .021, .1))
 p.done()
@@ -238,7 +251,7 @@ def eave(x):
     return RZ - abs(x) * (RZ - EZ) / EW
 
 
-for nm, mat, off, th, bev, ex in (("屋根", "dark", 0, .07, .012, 0), ("屋根の雪", "snow", .10, .15, .065, .03)):
+for nm, mat, off, th, bev, ex in (("屋根", "dark", 0, .07, .012, 0), ("屋根の雪", "roofsnow", .10, .15, .065, .03)):
     p = Part(nm, mat, bev)
     for s in (-1, 1):
         c = Vector((s * EW / 2, (FY + BY) / 2 - .06, (RZ + EZ) / 2 + .04)) + Vector((s * math.sin(ang), 0, math.cos(ang))) * off + Vector((s * math.cos(ang), 0, -math.sin(ang))) * .09
@@ -295,7 +308,7 @@ def tree(x, y, h, w):
     leaves, snow = [], []
     for k in range(6):
         f = k / 5
-        rr, zz = w * (.40 * (1 - f) + .07), z + .25 + (h - .3) * f
+        rr, zz = w * (.40 * (1 - f) + .07), z + .14 + (h - .19) * f
         for q in range(int(22 * (1 - f) + 7)):
             a, d = q * math.tau / int(22 * (1 - f) + 7) + k, rnd.uniform(.72, 1)
             at = lambda m, up: Vector((x + rr * m * math.cos(a), y + rr * m * math.sin(a), zz + up))
@@ -330,8 +343,8 @@ blob("街灯の雪", "snow", [((lx, ly, GZ + .885), (.06, .06, .022))], .1, 2, 3
 
 # 物の根元に寄った雪
 drift = []
-for x, y, r in ((lx, ly, .085), (sx, sy, .22), (1.72, -.75, .17), (-1.78, -.35, .18), (1.45, -1.45, .13), (-1.62, .75, .17), (1.70, .7, .17)):
-    drift.append(((x, y, GZ - .02), (r, r, .055)))
+for x, y, r, h in ((lx, ly, .13, .085), (sx, sy, .22, .055), (1.72, -.75, .32, .10), (-1.78, -.35, .32, .10), (1.45, -1.45, .24, .09), (-1.62, .75, .30, .10), (1.70, .7, .30, .10)):
+    drift.append(((x, y, GZ - .02), (r, r, h)))
 for k in range(13):
     x = -1.3 + 2.6 * k / 12
     if abs(x - dx) > .26:
@@ -342,21 +355,27 @@ ob = Part("月明かり", "moonlight", .001, 1).cone(.5, .5, .01, (-.75, -2.05, 
 ob.visible_camera = ob.visible_glossy = ob.visible_transmission = False
 
 # 降る雪: 1ループで上から下へ1回。端で大きさが0になるので継ぎ目が出ない
-me = bpy.data.meshes.new("雪片")
-bm = bmesh.new()
-bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1)
-bm.to_mesh(me)
-me.shade_smooth()
-me.materials.append(M["flake"])
+flakes = []
+for k in range(3):
+    me = bpy.data.meshes.new("雪片")
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=3, radius=1)
+    for v in bm.verts:
+        v.co *= 1 + .28 * math.sin(2.3 * v.co.x + 1.7 * k) * math.cos(2.9 * v.co.z + k) + .12 * math.sin(5 * v.co.z + 4 * v.co.x + 2 * k)
+    bm.to_mesh(me)
+    me.shade_smooth()
+    me.materials.append(M["flake"])
+    flakes.append(me)
 for _ in range(330):
     a, q = rnd.uniform(0, math.tau), 2.2 * math.sqrt(rnd.random())
     x, y = q * math.cos(a), Y0 + q * math.sin(a)
     if FY - .35 < y < BY + .2 and abs(x) < HX + .3:  # 家の中には降らせない
         continue
-    if y < FY and abs(x) < .95:  # ズームの正面は空ける(大写しの雪玉が横切らない)
+    if y < FY and abs(x) < 1.25:  # ズームの正面は空ける(大写しの雪玉が横切らない)
         continue
-    top, f0, s = math.sqrt((R * .95) ** 2 - q * q), rnd.random(), rnd.choice((.005, .007, .009, .012)) * rnd.uniform(.85, 1.15)
-    ob = bpy.data.objects.new("雪片", me)
+    top, f0, s = math.sqrt((R * .95) ** 2 - q * q), rnd.random(), rnd.choice((.006, .009, .012, .017)) * rnd.uniform(.85, 1.15)
+    ob = bpy.data.objects.new("雪片", flakes[_ % 3])
+    ob.rotation_euler, ob.visible_shadow = (a, 2 * a, 3 * a), False
     UNIT.objects.link(ob)
     u = f"({f0:.3f}+frame/{C['loop']}-floor({f0:.3f}+frame/{C['loop']}))"
     drive(ob, "location", 0, f"{x:.4f}+.06*sin({W}+{a:.3f})")
@@ -390,7 +409,7 @@ for w, d, h, c, a in ((.19, .14, .030, "red", .1), (.175, .13, .026, "blue", -.1
     Part("机の本の紙", "page", .001).box((w * .96, d * .94, h - .006), (x, y, z + h / 2), (0, 0, a)).done()
     z += h
 # マグカップ
-mx, my = .232, -.12
+mx, my = .305, -.12
 Part("マグ", "glaze", .001, 2).prism([[(mx + q * math.cos(a), my + q * math.sin(a), tz + h) for a in [k * math.tau / 48 for k in range(48)]] for q, h in ((.034, 0), (.040, .004), (.041, .085), (.0375, .086), (.0365, .075))]).done()
 Part("ココア", "cocoa", .0005, 1).cone(.0366, .0366, .002, (mx, my, tz + .0775), seg=48).done()
 p = Part("マシュマロ", "cream", .002)
@@ -400,10 +419,11 @@ p.done()
 tube("マグの取っ手", "glaze", [[((mx + .038 + .030 * math.sin(t), my - .01, tz + .045 + .026 * math.cos(t)), .006) for t in [math.pi * k / 14 for k in range(15)]]])
 # ろうそく
 lamps, fl = [], Part("炎", "flame", .0005, 1)
-for x, y, h, up in ((-.265, .04, .09, .09), (.236, .20, .17, 0), (.292, .15, .11, 0)):
+for x, y, h, up in ((-.265, .04, .09, .09), (.236, .20, .17, 0), (-.235, -.10, .065, 0)):
     z = tz + up
     Part("燭台", "gold", .002).cone(.030, .034, .008, (x, y, z + .004), seg=40).done()
     Part("ろうそく", "wax", .002).cone(.016, .015, h, (x, y, z + .008 + h / 2), seg=32).done()
+    Part("ろうそくの上", "waxtop", .002).cone(.0163, .0163, .018, (x, y, z + h), seg=32).done()
     c = (x, y, z + h + .030)
     fl.prism([[(x + q * math.cos(a), y + q * math.sin(a), c[2] + d) for a in [k * math.tau / 16 for k in range(16)]] for q, d in ((.002, -.02), (.0075, -.010), (.0082, 0), (.005, .014), (.001, .027))])
     lamps.append(((c[0], c[1], c[2] - .004), .026))
@@ -413,7 +433,7 @@ twig = [(Vector((s * (.10 + .022 * k), -.27 + .010 * k + rnd.uniform(-.01, .01),
 foliage("机の枝", "fir", twig, 130000, .016, 1)
 p = Part("机の赤い実", "red", .0005, 1)
 for c, _ in twig[::2]:
-    ball(p, (c.x + .006, c.y - .016, tz + .016), .0075, 8)
+    ball(p, (c.x + .006, c.y - .038, tz + .0075), .0075, 8)
 p.done()
 # 奥の壁の電飾
 lamps, p, wires = [], Part("部屋の電飾", "bulbs", .0003, 1), []
@@ -429,6 +449,7 @@ for zz in (.475, .13):
 tube("電飾の線", "dark", wires)
 p.done(lamps=lamps)
 
+bpy.context.scene.cycles.sample_clamp_indirect = 2  # 間接光の粒を抑える
 finish("zoom_globe", [
     ("窓辺の光", (.5, .9, -.8), (1.0, .82, .66), 1.2, .08, False),
     ("雪明かり", (-.6, .7, -.5), (.45, .62, 1.0), .6, .3, False),
