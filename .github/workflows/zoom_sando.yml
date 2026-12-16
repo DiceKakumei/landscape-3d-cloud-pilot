@@ -33,6 +33,7 @@ env:
   TAG: ${{ inputs.tag }}
   FRAMES: ${{ inputs.frames }}
   LOOP: ${{ inputs.loop }}
+  PCT: ${{ inputs.pct }}
 
 jobs:
   prep:
@@ -46,7 +47,7 @@ jobs:
           import json, os
           f = os.environ["FRAMES"]
           f = [str(i) for i in range(int(os.environ["LOOP"]) + 1)] if f == "all" else f.split(",")
-          n = min(len(f), 18)
+          n = min(len(f), 36 if int(os.environ["PCT"]) >= 100 else 18)  # 1080pは1コマ約18分。18分割だと350分を超えうる
           print("chunks=" + json.dumps([",".join(f[i::n]) for i in range(n)]))
           E
 
