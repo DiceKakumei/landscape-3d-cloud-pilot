@@ -14,79 +14,95 @@ from mathutils import Vector, Matrix, noise
 
 PI = math.pi
 V = Vector
-MB = None
+BODY = None   # 体のすべての筒(bmesh)。最後にボクセルで1つに融合する
+NR = 24       # 断面の点の数
 
 
-def mb_start():
-    global MB
-    d = bpy.data.metaballs.new("body_mb"); d.resolution = 0.012; d.render_resolution = 0.012; d.threshold = 0.1
-    o = bpy.data.objects.new("body_mb", d); L.sc().collection.objects.link(o); MB = d
-    return o
+def ring_at(c, X, Y, w, df, db=None, n=NR):
+    """中心c、横X・前Y方向の楕円の輪。前(+Y方向)の奥行きdf、後ろdb"""
+    db = df if db is None else db
+    return [c + X * (w * math.cos(2 * PI * k / n)) + Y * ((df if math.sin(2 * PI * k / n) > 0 else db) * math.sin(2 * PI * k / n)) for k in range(n)]
 
 
-def ell(c, sx, sy, sz, rot=(0, 0, 0), neg=False, stiff=2.0):
-    e = MB.elements.new(type="ELLIPSOID"); e.co = c; e.size_x, e.size_y, e.size_z = sx, sy, sz
-    e.rotation = (Matrix.Rotation(rot[2], 4, "Z") @ Matrix.Rotation(rot[1], 4, "Y") @ Matrix.Rotation(rot[0], 4, "X")).to_quaternion(); e.radius = 1.0; e.stiffness = stiff; e.use_negative = neg
-    return e
+def loft(rings):
+    """輪の列を筒にし、両端を扇で閉じる(ボクセルで組み直すので三角形でよい)"""
+    R = [[BODY.verts.new(p) for p in r] for r in rings]; n = len(R[0])
+    for a, b in zip(R, R[1:]):
+        for k in range(n): BODY.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]))
+    for r, rev in ((R[0], True), (R[-1], False)):
+        c = BODY.verts.new(sum((v.co for v in r), V()) / n)
+        for k in range(n):
+            f = (c, r[k], r[(k + 1) % n]); BODY.faces.new(f[::-1] if rev else f)
 
 
-def cap(a, b, r, stiff=2.0, neg=False):
-    """a→b のカプセル(半径r)"""
-    a, b = V(a), V(b); d = b - a
-    e = MB.elements.new(type="CAPSULE"); e.co = (a + b) / 2; e.size_x = d.length / 2; e.radius = r; e.stiffness = stiff; e.use_negative = neg
-    e.rotation = d.to_track_quat("X", "Z")
-    return e
+def stack(rows):
+    """水平の輪を積む: rows=[(z, yc, 半幅, 前の奥行き, 後ろの奥行き)]。顔・前は-Y"""
+    loft([ring_at(V((0, yc, z)), V((1, 0, 0)), V((0, -1, 0)), w, df, db) for z, yc, w, df, db in rows])
 
 
-def limb(pts, rs, stiff=2.0):
-    """折れ線に沿って太さの変わるカプセルを並べる(途中を細かく分けて太さを補間)"""
-    P = [V(p) for p in pts]
+def limb(pts, rs, n=NR):
+    """道に沿って太さの変わる丸い筒。途中は滑らかに補間"""
+    P = [V(p) for p in pts]; out = []
+    K = 6
     for i in range(len(P) - 1):
-        for k in range(3):
-            t0, t1 = k / 3, (k + 1) / 3
-            a, b = P[i].lerp(P[i + 1], t0), P[i].lerp(P[i + 1], t1)
-            r = rs[i] + (rs[i + 1] - rs[i]) * (t0 + t1) / 2
-            cap(a, b, r, stiff)
+        for k in range(K + (1 if i == len(P) - 2 else 0)):
+            t = k / K; out.append((P[i].lerp(P[i + 1], t), rs[i] + (rs[i + 1] - rs[i]) * t))
+    rings = []
+    for j, (p, r) in enumerate(out):
+        T = (out[min(j + 1, len(out) - 1)][0] - out[max(j - 1, 0)][0]).normalized()
+        X = T.cross(V((0, 1, 0)) if abs(T.y) < 0.9 else V((1, 0, 0))).normalized(); Y = X.cross(T)
+        rings.append(ring_at(p, X, Y, r, r))
+    loft(rings)
+
+
+def blob(c, sx, sy, sz):
+    """楕円体(筋肉のふくらみ・ひざ・かかと)"""
+    c = V(c); rows = []
+    for i in range(9):
+        t = -1 + 2 * i / 8; k = math.sqrt(max(1e-4, 1 - t * t))
+        rows.append(ring_at(c + V((0, 0, t * sz)), V((1, 0, 0)), V((0, -1, 0)), sx * k, sy * k))
+    loft(rows)
 
 
 def body():
-    o = mb_start()
-    # 胴: 骨盤・腹・胸・肩。少し猫背(胸が前、肩が前へ落ちる)
-    ell((0, 0.0, 0.96), 0.15, 0.10, 0.11)
-    ell((0, -0.01, 1.08), 0.135, 0.095, 0.12)
-    ell((0, -0.02, 1.24), 0.165, 0.11, 0.13)
-    ell((0, 0.0, 1.36), 0.20, 0.10, 0.07, rot=(0.15, 0, 0))
-    for s in (-1, 1):   # 臀部
-        ell((s * 0.07, 0.04, 0.9), 0.08, 0.07, 0.08)
-    # 頭: 首がなく、胸から直接つながる大きな魚の頭。前へ突き出る
-    ell((0, -0.07, 1.58), 0.125, 0.155, 0.12, rot=(-0.12, 0, 0))
-    ell((0, -0.04, 1.47), 0.13, 0.12, 0.09)                     # のど(首のかわり)
-    ell((0, -0.15, 1.53), 0.10, 0.09, 0.07, rot=(-0.3, 0, 0))   # 口先・あご
-    ell((0, -0.02, 1.68), 0.08, 0.10, 0.05)                     # 頭頂の盛り上がり
+    global BODY
+    BODY = bmesh.new()
+    # 胴: 骨盤→腰→胸→肩→のど(首は無く、のどがそのまま頭になる)。やや猫背で、上ほど前へ
+    stack([(0.84, 0.01, 0.10, 0.08, 0.08), (0.88, 0.01, 0.145, 0.095, 0.11), (0.95, 0.0, 0.155, 0.10, 0.115),
+           (1.03, -0.005, 0.14, 0.095, 0.095), (1.10, -0.01, 0.13, 0.095, 0.09), (1.18, -0.015, 0.145, 0.105, 0.095),
+           (1.26, -0.02, 0.162, 0.115, 0.10), (1.33, -0.025, 0.178, 0.11, 0.10), (1.39, -0.025, 0.19, 0.095, 0.095),
+           (1.43, -0.03, 0.16, 0.10, 0.09), (1.47, -0.04, 0.15, 0.12, 0.085)])
+    # 頭: 魚の頭。前へ大きく突き出し、頭頂は低く丸い。口は1.52の高さで横に広い
+    stack([(1.45, -0.04, 0.15, 0.12, 0.085), (1.50, -0.06, 0.148, 0.155, 0.085), (1.545, -0.07, 0.142, 0.175, 0.085),
+           (1.59, -0.07, 0.135, 0.17, 0.085), (1.64, -0.06, 0.12, 0.15, 0.08), (1.68, -0.05, 0.095, 0.12, 0.07),
+           (1.71, -0.04, 0.06, 0.08, 0.05), (1.725, -0.035, 0.02, 0.03, 0.02)])
     for s in (-1, 1):
-        ell((s * 0.105, -0.10, 1.62), 0.055, 0.06, 0.055)       # 目の土台(横に張り出す)
-        ell((s * 0.10, -0.03, 1.5), 0.05, 0.07, 0.06)           # えらぶた
-    # 口: 下がり口の溝(負のカプセル)
-    for s in (-1, 1):
-        cap((0, -0.235, 1.515), (s * 0.085, -0.19, 1.48), 0.012, stiff=3.0, neg=True)
-    # 鼻の穴
-    for s in (-1, 1):
-        ell((s * 0.025, -0.225, 1.585), 0.008, 0.012, 0.006, neg=True, stiff=4.0)
-    # えら: 首の横に3本の切れ込み
+        blob((s * 0.118, -0.12, 1.625), 0.045, 0.05, 0.045)      # 目の土台(横に張り出す)
+        blob((s * 0.13, 0.0, 1.38), 0.075, 0.075, 0.06)          # 肩の丸み
+        blob((s * 0.09, 0.05, 0.9), 0.08, 0.07, 0.08)            # 尻
+        # 脚: ももは太く、すねは細く長い。ひざは少し前
+        limb([(s * 0.095, 0.02, 0.93), (s * 0.105, -0.01, 0.72), (s * 0.11, -0.025, 0.52), (s * 0.105, 0.0, 0.3), (s * 0.1, 0.03, 0.09)],
+             [0.085, 0.07, 0.05, 0.045, 0.032])
+        blob((s * 0.11, -0.03, 0.52), 0.05, 0.05, 0.055)          # ひざ
+        blob((s * 0.105, 0.025, 0.33), 0.045, 0.05, 0.08)         # ふくらはぎ
+        limb([(s * 0.1, 0.04, 0.06), (s * 0.105, -0.04, 0.03), (s * 0.11, -0.13, 0.025)], [0.035, 0.035, 0.03])   # 足の甲
+        # 腕: 肩の中から出て、長く、手首はももの中ほど
+        limb([(s * 0.15, 0.0, 1.38), (s * 0.24, 0.02, 1.26), (s * 0.29, 0.03, 1.12), (s * 0.325, 0.01, 0.98), (s * 0.345, -0.015, 0.85)],
+             [0.055, 0.048, 0.038, 0.034, 0.027])
+        blob((s * 0.25, 0.015, 1.25), 0.05, 0.05, 0.07)          # 二の腕
+        limb([(s * 0.345, -0.015, 0.86), (s * 0.355, -0.025, 0.76)], [0.03, 0.026])   # 手のひら
+    # 唇: 下がった口の上下2本(厚い)
+    for dz, r in ((0.012, 0.013), (-0.012, 0.015)):
+        pts = []
+        for i in range(13):
+            x = -0.11 + 0.22 * i / 12; u = min(0.999, abs(x) / 0.142)
+            pts.append((x, -0.07 - 0.172 * math.sqrt(1 - u * u) + 0.012, 1.53 + dz - 0.035 * u * u))
+        limb(pts, [r] * len(pts))
+    # えら: 首の横の3本の盛り上がった縁
     for s in (-1, 1):
         for i in range(3):
-            y = -0.05 + i * 0.035
-            cap((s * 0.135, y, 1.53 - i * 0.01), (s * 0.13, y + 0.01, 1.44 - i * 0.01), 0.008, stiff=4.0, neg=True)
-    # 脚: 細く長い。ひざは少し外、かかとは高い
-    for s in (-1, 1):
-        limb([(s * 0.1, 0.01, 0.92), (s * 0.115, -0.02, 0.52), (s * 0.105, 0.03, 0.1)], [0.085, 0.058, 0.04])
-        ell((s * 0.115, -0.03, 0.52), 0.05, 0.05, 0.055)      # ひざ
-        ell((s * 0.11, -0.06, 0.04), 0.06, 0.11, 0.03, rot=(0.1, 0, s * 0.15))   # 足の甲(長い)
-    # 腕: 長く、手首はももの中ほど
-    for s in (-1, 1):
-        limb([(s * 0.2, 0.0, 1.4), (s * 0.29, 0.03, 1.12), (s * 0.34, -0.01, 0.86)], [0.05, 0.038, 0.03])
-        ell((s * 0.35, -0.02, 0.8), 0.035, 0.022, 0.055, rot=(0, s * 0.15, 0))   # 手のひら
-    return o
+            y = -0.06 + i * 0.035
+            limb([(s * 0.148, y, 1.545), (s * 0.152, y + 0.012, 1.49), (s * 0.145, y + 0.02, 1.44)], [0.008, 0.01, 0.007])
 
 
 def fingers(s, base, dirs, lens, r0, bm_claw, bm_web):
@@ -94,7 +110,7 @@ def fingers(s, base, dirs, lens, r0, bm_claw, bm_web):
     tips = []
     for d, ln in zip(dirs, lens):
         d = V(d).normalized(); p0 = V(base); mid = p0 + d * ln * 0.5 + V((0, -0.008, 0)); tip = p0 + d * ln
-        limb([p0, mid, tip], [r0, r0 * 0.8, r0 * 0.5], stiff=2.5)
+        limb([p0, mid, tip], [r0, r0 * 0.8, r0 * 0.5], n=12)
         tips.append((p0, mid, tip, d))
         cone(bm_claw, tip, d, r0 * 0.55, ln * 0.22)
     # 水かき: 隣の指の間を、指の8割の所までつなぐ薄い膜(四角形の格子)
@@ -183,14 +199,12 @@ def eyes():
     return objs
 
 
-def skin_mesh(mb):
-    """メタボール→メッシュ→ボクセル→鱗の凹凸→頂点色"""
-    dg = bpy.context.evaluated_depsgraph_get()
-    me = bpy.data.meshes.new_from_object(mb.evaluated_get(dg))
+def skin_mesh(_):
+    """筒の集まり→ボクセルで1つの面に融合→鱗の凹凸→頂点色"""
+    me = bpy.data.meshes.new("deep_one"); BODY.to_mesh(me); BODY.free()
     o = bpy.data.objects.new("deep_one", me); L.sc().collection.objects.link(o)
-    bpy.data.objects.remove(mb)
     bpy.context.view_layer.objects.active = o; o.select_set(True)
-    me.remesh_voxel_size = 0.006; me.remesh_voxel_adaptivity = 0.0
+    me.remesh_voxel_size = 0.005; me.remesh_voxel_adaptivity = 0.0
     bpy.ops.object.voxel_remesh()
     sm = o.modifiers.new("smooth", "CORRECTIVE_SMOOTH"); sm.iterations = 6; sm.smooth_type = "LENGTH_WEIGHTED"
     bpy.ops.object.modifier_apply(modifier="smooth")
@@ -207,15 +221,15 @@ def skin_mesh(mb):
     for p in me.polygons: p.use_smooth = True
     # 頂点色
     ca = me.color_attributes.new("Col", "BYTE_COLOR", "POINT")
-    G1, G2, BEL, GILL, LIP = V((0.07, 0.10, 0.075)), V((0.12, 0.16, 0.11)), V((0.42, 0.42, 0.34)), V((0.55, 0.16, 0.16)), V((0.38, 0.30, 0.28))
+    G1, G2, BEL, GILL, LIP = V((0.07, 0.10, 0.075)), V((0.12, 0.16, 0.11)), V((0.33, 0.34, 0.27)), V((0.55, 0.16, 0.16)), V((0.38, 0.30, 0.28))
     for v in me.vertices:
         p = v.co; n = v.normal
         c = G1.lerp(G2, max(0, min(1, 0.5 + 0.9 * noise.noise(p * 14))))
         front = max(0.0, -n.y) * (1 - min(1, abs(p.x) / 0.16))
         if 0.82 < p.z < 1.52: c = c.lerp(BEL, min(1, front * 1.6))          # 腹・胸・のど
         if p.z > 1.52 and p.y < -0.17: c = c.lerp(BEL * 0.85, 0.5)           # 口先
-        if abs(abs(p.x) - 0.135) < 0.03 and -0.07 < p.y < 0.06 and 1.42 < p.z < 1.55 and abs(n.x) > 0.5: c = c.lerp(GILL, 0.85)   # えら
-        if abs(p.z - 1.505) < 0.018 and p.y < -0.16: c = c.lerp(LIP, 0.6)    # 口の溝
+        if abs(abs(p.x) - 0.15) < 0.03 and -0.08 < p.y < 0.05 and 1.42 < p.z < 1.56 and abs(n.x) > 0.5: c = c.lerp(GILL, 0.85)   # えら
+        if abs(p.z - 1.53 + 0.035 * min(1, abs(p.x) / 0.142) ** 2) < 0.007 and p.y < -0.12: c = V((0.03, 0.02, 0.02))   # 口の合わせ目
         if n.y > 0.4 and p.z > 0.9: c = c * 0.8                              # 背は濃い
         ca.data[v.index].color = (*c, 1)
     m = bpy.data.materials.new("skin"); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]
