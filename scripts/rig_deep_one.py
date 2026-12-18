@@ -2,7 +2,7 @@
 深きものども(Meshy製 assets/deep_one_meshy.glb)を、色直し → 四角形にリメッシュ → 色を焼き付け → 骨を入れる。
 ユーザー指定(2026-12-18): Meshyの形で良い。テクスチャだけ直し、リメッシュとリギングをする。
 色: 元絵(灰緑色・白い腹・ぬめる肌)に寄せて、Meshyの白っぽい色を暗い灰緑へ。明るい所(腹)は明るいまま残す。
-リメッシュ: voxel(穴ふさぎ) → 重複点の除去 → QuadriFlow(retopo_quadriflow.py と同じ落とし穴の対策) → Cyclesで元の色を焼く。
+リメッシュ: voxel 10mm(四角形の格子になる) → 非多様体と切れ端の除去 → Cyclesで元の色を焼く。QuadriFlowはこの形で動かなかったので使わない。
 骨: 体の断面の重心から関節の位置を求めて置き、自動の重み(ARMATURE_AUTO)。腕を上げる・ひざを曲げる・頭を回すポーズで撮って確かめる。
 座標: 足元の中心が原点、+Z=上、顔は-Y、キャラの右手は-X。身長1.75m。
 実行: gh workflow run model.yml -f script=rig_deep_one -f tag=deepone-rig-v1
@@ -15,7 +15,6 @@ import mdl_lib as L
 from mathutils import Vector as V
 
 PI = math.pi
-TARGET_FACES = 24000
 TEX = 2048
 
 
@@ -61,7 +60,7 @@ def remesh(src):
     o = src.copy(); o.data = src.data.copy(); L.sc().collection.objects.link(o); o.name = "deep_one"
     for x in L.sc().objects: x.select_set(x == o)
     bpy.context.view_layer.objects.active = o
-    o.data.remesh_voxel_size = 0.006; bpy.ops.object.voxel_remesh()
+    o.data.remesh_voxel_size = 0.010; bpy.ops.object.voxel_remesh()
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.mesh.remove_doubles(threshold=0.0001); bpy.ops.mesh.dissolve_degenerate(threshold=0.0001)
     for i in range(4):   # 細い爪・水かきが触れ合う所の非多様体を消して穴をふさぐ(QuadriFlowは非多様体を受け付けない)
@@ -83,11 +82,9 @@ def remesh(src):
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.normals_make_consistent(inside=False)
     bpy.ops.mesh.select_all(action="DESELECT"); bpy.ops.mesh.select_non_manifold()
     print("NONMANIFOLD left", sum(1 for v in bmesh.from_edit_mesh(o.data).verts if v.select)); bpy.ops.object.mode_set(mode="OBJECT")
-    nv = len(o.data.polygons)
-    bpy.ops.object.quadriflow_remesh(mode="FACES", target_faces=TARGET_FACES, use_mesh_symmetry=False, use_preserve_sharp=False,
-                                     use_preserve_boundary=False, smooth_normals=True)
-    nq = len(o.data.polygons); print("REMESH voxel", nv, "quadriflow", nq)
-    assert nq != nv, "QuadriFlowが動かなかった"
+    # QuadriFlowは、select_non_manifoldで0でも「多様体でない」と言って動かなかった(2026-12-18、2回)。
+    # ボクセルの出力はそれだけで四角形の格子なので、粒(10mm)で面の数を決めて使う。
+    q = sum(1 for p in o.data.polygons if len(p.vertices) == 4); print("REMESH faces", len(o.data.polygons), "quads", q)
     for p in o.data.polygons: p.use_smooth = True
     # UVを作り、元の色を焼き付ける
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
