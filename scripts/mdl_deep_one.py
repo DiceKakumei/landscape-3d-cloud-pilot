@@ -77,7 +77,7 @@ def body():
            (1.59, -0.07, 0.135, 0.17, 0.085), (1.64, -0.06, 0.12, 0.15, 0.08), (1.68, -0.05, 0.095, 0.12, 0.07),
            (1.71, -0.04, 0.06, 0.08, 0.05), (1.725, -0.035, 0.02, 0.03, 0.02)])
     for s in (-1, 1):
-        blob((s * 0.118, -0.12, 1.625), 0.045, 0.05, 0.045)      # 目の土台(横に張り出す)
+        blob((s * 0.125, -0.115, 1.625), 0.06, 0.065, 0.06)      # 目の土台(横に張り出す)
         blob((s * 0.13, 0.0, 1.38), 0.075, 0.075, 0.06)          # 肩の丸み
         blob((s * 0.09, 0.05, 0.9), 0.08, 0.07, 0.08)            # 尻
         # 脚: ももは太く、すねは細く長い。ひざは少し前
@@ -90,7 +90,8 @@ def body():
         limb([(s * 0.15, 0.0, 1.38), (s * 0.24, 0.02, 1.26), (s * 0.29, 0.03, 1.12), (s * 0.325, 0.01, 0.98), (s * 0.345, -0.015, 0.85)],
              [0.055, 0.048, 0.038, 0.034, 0.027])
         blob((s * 0.25, 0.015, 1.25), 0.05, 0.05, 0.07)          # 二の腕
-        limb([(s * 0.345, -0.015, 0.86), (s * 0.355, -0.025, 0.76)], [0.03, 0.026])   # 手のひら
+        limb([(s * 0.345, -0.015, 0.86), (s * 0.355, -0.025, 0.74)], [0.032, 0.03])   # 手のひら
+        blob((s * 0.355, -0.025, 0.78), 0.05, 0.025, 0.055)       # 手のひらを平たく広く
     # 唇: 下がった口の上下2本(厚い)
     for dz, r in ((0.012, 0.013), (-0.012, 0.015)):
         pts = []
@@ -159,9 +160,9 @@ def cone(bm, base, d, r, ln, n=8):
 def hands_feet(bm_claw, bm_web):
     for s in (-1, 1):
         # 手: 4本の長い指。手のひらは体の外側を向かず、内側(太もも側)を向く
-        base = V((s * 0.355, -0.025, 0.76))
+        base = V((s * 0.355, -0.025, 0.745))
         dirs = [(s * 0.25, -0.35, -1), (s * 0.1, -0.12, -1), (s * -0.02, 0.05, -1), (s * -0.12, 0.2, -1)]
-        fingers(s, base, dirs, [0.13, 0.16, 0.155, 0.12], 0.011, bm_claw, bm_web)
+        fingers(s, base, dirs, [0.19, 0.23, 0.22, 0.17], 0.015, bm_claw, bm_web)
         # 足: 4本の長い指が前へ扇状
         fb = V((s * 0.11, -0.13, 0.03))
         dirs = [(s * 0.55, -1, -0.12), (s * 0.18, -1, -0.12), (s * -0.12, -1, -0.12), (s * -0.42, -1, -0.12)]
@@ -186,17 +187,21 @@ def eyes():
     eye_m, _ = L.principled("eye", (0.62, 0.6, 0.32), rough=0.08, coat=1.0)
     pup_m, _ = L.principled("pupil", (0.01, 0.01, 0.01), rough=0.05, coat=1.0)
     for s in (-1, 1):
-        c = V((s * 0.128, -0.125, 1.625)); d = V((s * 0.75, -0.62, 0.12)).normalized()
-        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=0.042)
+        c = V((s * 0.15, -0.13, 1.63)); d = V((s * 0.8, -0.58, 0.12)).normalized()
+        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=0.06)
         bmesh.ops.translate(bm, verts=bm.verts, vec=c)
         o = L.obj_from_bm(f"eye_{'R' if s < 0 else 'L'}", bm, [eye_m], subsurf=1); objs.append(o)
-        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=12, radius=0.016)
+        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=12, radius=0.022)
         bmesh.ops.scale(bm, vec=(0.45, 0.45, 1.2), verts=bm.verts)
         R = d.to_track_quat("Y", "Z").to_matrix().to_4x4()
         bmesh.ops.transform(bm, matrix=R, verts=bm.verts)
-        bmesh.ops.translate(bm, verts=bm.verts, vec=c + d * 0.036)
+        bmesh.ops.translate(bm, verts=bm.verts, vec=c + d * 0.053)
         objs.append(L.obj_from_bm(f"pupil_{'R' if s < 0 else 'L'}", bm, [pup_m], subsurf=1))
     return objs
+
+
+def sm01(a, b, x):
+    x = max(0.0, min(1.0, (x - a) / (b - a))); return x * x * (3 - 2 * x)
 
 
 def skin_mesh(_):
@@ -206,7 +211,7 @@ def skin_mesh(_):
     bpy.context.view_layer.objects.active = o; o.select_set(True)
     me.remesh_voxel_size = 0.005; me.remesh_voxel_adaptivity = 0.0
     bpy.ops.object.voxel_remesh()
-    sm = o.modifiers.new("smooth", "CORRECTIVE_SMOOTH"); sm.iterations = 6; sm.smooth_type = "LENGTH_WEIGHTED"
+    sm = o.modifiers.new("smooth", "CORRECTIVE_SMOOTH"); sm.iterations = 14; sm.smooth_type = "LENGTH_WEIGHTED"
     bpy.ops.object.modifier_apply(modifier="smooth")
     # 鱗: ボロノイの縁で少し凹ませる(腹・顔は弱く)
     tex = bpy.data.textures.new("scales", "VORONOI"); tex.noise_scale = 0.018; tex.distance_metric = "DISTANCE"
@@ -221,15 +226,16 @@ def skin_mesh(_):
     for p in me.polygons: p.use_smooth = True
     # 頂点色
     ca = me.color_attributes.new("Col", "BYTE_COLOR", "POINT")
-    G1, G2, BEL, GILL, LIP = V((0.07, 0.10, 0.075)), V((0.12, 0.16, 0.11)), V((0.33, 0.34, 0.27)), V((0.55, 0.16, 0.16)), V((0.38, 0.30, 0.28))
+    G1, G2, BEL, GILL, LIP = V((0.045, 0.065, 0.05)), V((0.08, 0.11, 0.075)), V((0.24, 0.25, 0.19)), V((0.55, 0.16, 0.16)), V((0.38, 0.30, 0.28))
     for v in me.vertices:
         p = v.co; n = v.normal
         c = G1.lerp(G2, max(0, min(1, 0.5 + 0.9 * noise.noise(p * 14))))
-        front = max(0.0, -n.y) * (1 - min(1, abs(p.x) / 0.16))
-        if 0.82 < p.z < 1.52: c = c.lerp(BEL, min(1, front * 1.6))          # 腹・胸・のど
+        a = math.atan2(-(p.y + 0.02), abs(p.x) + 1e-6)                      # 胴の中心から見た前向きの角度(位置だけで決める=ブロック状にならない)
+        sz = sm01(0.8, 0.9, p.z) * (1 - sm01(1.5, 1.56, p.z))
+        if abs(p.x) < 0.2: c = c.lerp(BEL, sm01(0.55, 1.15, a) * sz)        # 腹・胸・のど
         if p.z > 1.52 and p.y < -0.17: c = c.lerp(BEL * 0.85, 0.5)           # 口先
         if abs(abs(p.x) - 0.15) < 0.03 and -0.08 < p.y < 0.05 and 1.42 < p.z < 1.56 and abs(n.x) > 0.5: c = c.lerp(GILL, 0.85)   # えら
-        if abs(p.z - 1.53 + 0.035 * min(1, abs(p.x) / 0.142) ** 2) < 0.007 and p.y < -0.12: c = V((0.03, 0.02, 0.02))   # 口の合わせ目
+        if abs(p.z - 1.53 + 0.035 * min(1, abs(p.x) / 0.142) ** 2) < 0.004 and p.y < -0.12: c = c.lerp(V((0.12, 0.05, 0.05)), 0.7)   # 口の合わせ目
         if n.y > 0.4 and p.z > 0.9: c = c * 0.8                              # 背は濃い
         ca.data[v.index].color = (*c, 1)
     m = bpy.data.materials.new("skin"); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]
