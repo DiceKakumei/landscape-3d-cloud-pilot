@@ -64,7 +64,25 @@ def remesh(src):
     o.data.remesh_voxel_size = 0.006; bpy.ops.object.voxel_remesh()
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.mesh.remove_doubles(threshold=0.0001); bpy.ops.mesh.dissolve_degenerate(threshold=0.0001)
-    bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.object.mode_set(mode="OBJECT")
+    for i in range(4):   # 細い爪・水かきが触れ合う所の非多様体を消して穴をふさぐ(QuadriFlowは非多様体を受け付けない)
+        bpy.ops.mesh.select_all(action="DESELECT"); bpy.ops.mesh.select_non_manifold()
+        bm = bmesh.from_edit_mesh(o.data); bad = sum(1 for v in bm.verts if v.select); print("NONMANIFOLD", i, bad)
+        if not bad: break
+        bpy.ops.mesh.delete(type="VERT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.fill_holes(sides=0)
+        bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.mesh.remove_doubles(threshold=0.0001)
+    bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.separate(type="LOOSE"); bpy.ops.object.mode_set(mode="OBJECT")
+    parts = [x for x in L.sc().objects if x.type == "MESH" and x.name.startswith("deep_one")]
+    o = max(parts, key=lambda x: len(x.data.polygons))
+    for x in parts:   # 小さな切れ端は捨て、残りは1つに
+        if x is not o and len(x.data.polygons) < 300: bpy.data.objects.remove(x)
+    keep = [x for x in L.sc().objects if x.type == "MESH" and x.name.startswith("deep_one")]
+    for x in L.sc().objects: x.select_set(x in keep)
+    bpy.context.view_layer.objects.active = o
+    if len(keep) > 1: bpy.ops.object.join()
+    o.name = "deep_one"
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.mesh.select_all(action="DESELECT"); bpy.ops.mesh.select_non_manifold()
+    print("NONMANIFOLD left", sum(1 for v in bmesh.from_edit_mesh(o.data).verts if v.select)); bpy.ops.object.mode_set(mode="OBJECT")
     nv = len(o.data.polygons)
     bpy.ops.object.quadriflow_remesh(mode="FACES", target_faces=TARGET_FACES, use_mesh_symmetry=False, use_preserve_sharp=False,
                                      use_preserve_boundary=False, smooth_normals=True)
