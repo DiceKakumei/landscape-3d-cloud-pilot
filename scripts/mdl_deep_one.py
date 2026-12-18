@@ -19,7 +19,7 @@ MB = None
 
 def mb_start():
     global MB
-    d = bpy.data.metaballs.new("body_mb"); d.resolution = 0.012; d.render_resolution = 0.012; d.threshold = 0.6
+    d = bpy.data.metaballs.new("body_mb"); d.resolution = 0.012; d.render_resolution = 0.012; d.threshold = 0.1
     o = bpy.data.objects.new("body_mb", d); L.sc().collection.objects.link(o); MB = d
     return o
 
@@ -207,7 +207,7 @@ def skin_mesh(mb):
     for p in me.polygons: p.use_smooth = True
     # 頂点色
     ca = me.color_attributes.new("Col", "BYTE_COLOR", "POINT")
-    G1, G2, BEL, GILL, LIP = V((0.20, 0.27, 0.21)), V((0.29, 0.36, 0.27)), V((0.66, 0.66, 0.58)), V((0.55, 0.16, 0.16)), V((0.38, 0.30, 0.28))
+    G1, G2, BEL, GILL, LIP = V((0.07, 0.10, 0.075)), V((0.12, 0.16, 0.11)), V((0.42, 0.42, 0.34)), V((0.55, 0.16, 0.16)), V((0.38, 0.30, 0.28))
     for v in me.vertices:
         p = v.co; n = v.normal
         c = G1.lerp(G2, max(0, min(1, 0.5 + 0.9 * noise.noise(p * 14))))
