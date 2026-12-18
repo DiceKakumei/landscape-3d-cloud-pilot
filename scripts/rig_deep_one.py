@@ -52,7 +52,7 @@ def recolor(o):
     px[..., :3] = out; img.pixels[:] = px.ravel(); img.update()
     for m in o.data.materials:
         b = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
-        if b: b.inputs["Roughness"].default_value = 0.35; b.inputs["Coat Weight"].default_value = 0.5; b.inputs["Coat Roughness"].default_value = 0.1
+        if b: b.inputs["Roughness"].default_value = 0.5; b.inputs["Coat Weight"].default_value = 0.15; b.inputs["Coat Roughness"].default_value = 0.25
     print("RECOLOR", img.name, w, h)
 
 
@@ -68,7 +68,7 @@ def remesh(src):
         bm = bmesh.from_edit_mesh(o.data); bad = sum(1 for v in bm.verts if v.select); print("NONMANIFOLD", i, bad)
         if not bad: break
         bpy.ops.mesh.delete(type="VERT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.fill_holes(sides=0)
-        bpy.ops.mesh.quads_convert_to_tris(); bpy.ops.mesh.remove_doubles(threshold=0.0001)
+        bpy.ops.mesh.remove_doubles(threshold=0.0001)
     bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.separate(type="LOOSE"); bpy.ops.object.mode_set(mode="OBJECT")
     parts = [x for x in L.sc().objects if x.type == "MESH" and x.name.startswith("deep_one")]
     o = max(parts, key=lambda x: len(x.data.polygons))
@@ -92,7 +92,7 @@ def remesh(src):
     img = bpy.data.images.new("deep_one_col", TEX, TEX); o.data.materials.clear()
     m = bpy.data.materials.new("deep_one_skin"); m.use_nodes = True; nt = m.node_tree; b = nt.nodes["Principled BSDF"]
     tn = nt.nodes.new("ShaderNodeTexImage"); tn.image = img; nt.links.new(tn.outputs["Color"], b.inputs["Base Color"])
-    b.inputs["Roughness"].default_value = 0.35; b.inputs["Coat Weight"].default_value = 0.5; b.inputs["Coat Roughness"].default_value = 0.1
+    b.inputs["Roughness"].default_value = 0.5; b.inputs["Coat Weight"].default_value = 0.15; b.inputs["Coat Roughness"].default_value = 0.25
     o.data.materials.append(m); nt.nodes.active = tn
     s = L.sc(); s.render.engine = "CYCLES"; s.cycles.samples = 1; s.cycles.device = "CPU"
     bk = s.render.bake; bk.use_selected_to_active = True; bk.cage_extrusion = 0.02; bk.max_ray_distance = 0.05; bk.margin = 8
@@ -113,7 +113,7 @@ def joints(o):
     J = {"hips": torso(0.95), "spine": torso(1.12), "chest": torso(1.3), "neck": torso(1.44), "head": torso(1.5)}
     J["top"] = V((0, J["head"].y - 0.04, 1.75))
     for s, n in ((-1, "R"), (1, "L")):
-        arm = s * P[:, 0] > 0.22
+        arm = (s * P[:, 0] > 0.22) & (P[:, 2] > 0.55)   # 足の指を拾わないよう、腰より上だけ
         J[f"sh.{n}"] = V((s * 0.17, J["chest"].y, 1.37))
         J[f"el.{n}"] = cen(arm & band(1.08, 0.03))
         J[f"wr.{n}"] = cen(arm & band(0.86, 0.03))
