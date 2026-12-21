@@ -23,7 +23,7 @@ COLS = 15  # 元は14。看板とスライダーの段が両方まるごと入�
 T, OY = W / COLS, .16
 R = random.Random(11)
 
-C.update(s=1 / S, haze=(1.0, .86, .60), haze_depth=9.0, haze_pow=3.0)
+C.update(s=1 / S, haze=(1.0, .86, .60), haze_depth=1e6, haze_pow=3.0)  # 霞は段ごとに変わり、1枚から切り出すと継ぎ目でずれるので使わない
 M.update(
     tile=material("白い釉薬", (.80, .83, .82), .13, .05, 1.1, .0010),
     slab=material("看板の釉薬", (.84, .85, .81), .13, .04, 1.1, .0010),
@@ -31,9 +31,9 @@ M.update(
     deep=material("濃い青", (.011, .036, .185), .16, .45, 5),
     mid=material("中の青", (.085, .17, .42), .16, .30, 4),
     pale=material("薄い青", (.36, .47, .67), .16, .18, 3),
-    ebony=material("黒檀", (.030, .017, .011), .22, .35, 9, .002),
-    gilt=material("金箔", (.85, .52, .15), .26, .15, 7, .002, metal=1.0),
-    brass=material("真鍮", (.78, .52, .18), .30, .12, 6, .001, metal=1.0, stretch=(.1, 1, 6)),
+    ebony=material("黒檀", (.026, .016, .012), .18, .25, 9, .002),
+    gilt=material("金箔", (.92, .58, .17), .26, .12, 7, .002, metal=.8),
+    brass=material("真鍮", (.93, .63, .22), .28, .06, 6, .0006, metal=.6, stretch=(.2, 1, 8)),
     ink=material("刻み", (.035, .02, .006), .5, .1),
     lamp=material("灯り", (.9, .7, .4), .5, 0, glow=5.0, lamp=((1.0, .80, .46), (1.0, .80, .46))),
 )
@@ -272,7 +272,20 @@ for r, c in cells:
     v = (q[0], max(q[1], 0), q[2], min(q[3], H))
     a, b = R.uniform(-.007, .007), R.uniform(-.007, .007)
     cx, cy = c * T + T / 2, OY + r * T + T / 2
-    for x0, y0, x1, y1 in minus(v, hole):
+    parts = minus(v, hole)
+    if len(parts) == 2:  # 額縁の角にかかるタイル。2枚に割ると目地が1本余るので、L字の1枚にする
+        hx, hy = (hole[0] if hole[0] > v[0] else hole[2]), (hole[1] if hole[1] > v[1] else hole[3])
+        x0, y0, x1, y1 = v[0] + G, v[1] + G, v[2] - G, v[3] - G
+        L6 = []
+        for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+            if hole[0] < x < hole[2] and hole[1] < y < hole[3]:
+                L6 += [(hx, y), (hx, hy), (x, hy)] if (x > hx) != (y > hy) else [(x, hy), (hx, hy), (hx, y)]
+            else:
+                L6.append((x, y))
+        lean = lambda x, y, d: P(x, y, d) + Vector((0, (x - cx) * b + (y - cy) * a, 0))
+        tiles.prism([[lean(x, y, d) for x, y in L6] for d in (0, -.08)])
+        continue
+    for x0, y0, x1, y1 in parts:
         o = P((x0 + x1) / 2, (y0 + y1) / 2) - P(cx, cy)
         loc = P((x0 + x1) / 2, (y0 + y1) / 2, -.04) + Vector((0, o.x * b - o.z * a, 0))
         tiles.box((x1 - x0 - 2 * G, .08, y1 - y0 - 2 * G), loc, (a, 0, b))
@@ -387,9 +400,10 @@ bulb.box((lamp[2] - lamp[0] - .2, .05, .02), P(W / 2, ly + .058, .29))
 bulb.done()
 
 font = bpy.data.fonts.load(os.path.join(HERE, "fonts", "imfell", "IMFeENit28P.ttf"))
+digit = bpy.data.fonts.load(os.path.join(HERE, "fonts", "oldstandard", "OldStandard-Regular.ttf"))  # 看板の字体は 1 が I に見える
 
 
-def text(name, body, size, x, y, d, mat):
+def text(name, body, size, x, y, d, mat, font=font):
     cu = bpy.data.curves.new(name, "FONT")
     cu.body, cu.font, cu.size, cu.extrude = body, font, size, .0008
     cu.align_x, cu.align_y = "CENTER", "CENTER"
@@ -398,7 +412,7 @@ def text(name, body, size, x, y, d, mat):
 
 
 text("看板の文字", "Type over me. Every copy changes.", .43, W / 2, (slabs[0][1] + slabs[0][3]) / 2, .0085, "deep")
-text("番号", "N\u00ba 1", .30, px, py, .0465, "ink")
+text("番号", "N\u00ba 1", .30, px, py, .0465, "ink", digit)
 
 finish("zoom_droste", [("窓の光", (.50, .70, -.62), (1.0, .965, .90), 2.9, .05)], (.80, .88, 1.0), .42,
        sky=[(0, (.99, .90, .70)), (1, (.99, .90, .70))], levels=range(-2, 12))
