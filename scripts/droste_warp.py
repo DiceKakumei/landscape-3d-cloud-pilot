@@ -2,11 +2,13 @@
 
 python droste_warp.py 原版.png 出力.mp4 --wind 0   # ひねりなし
 python droste_warp.py 原版.png 出力.mp4 --wind 1   # Escher風。整数だけが継ぎ目なし(2 は元作品の初期値)
+python droste_warp.py 帯のフォルダ 原版.png --join    # 並列で描いた 1000〜1007.png を1枚にする
 python droste_warp.py --check                      # 数式の自己検査
 式は元作品のシェーダと同じ: z = (1, -wind*L/2pi) * log(q) - t*L、はみ出したら 1/S ずつ内側へ折り返す。
 """
 import argparse
 import math
+import pathlib
 import subprocess
 
 import cv2
@@ -56,10 +58,17 @@ if __name__ == "__main__":
     p.add_argument("--laps", type=int, default=4)
     p.add_argument("--size", default="960x540")
     p.add_argument("--still", type=float, help="この t(0〜1)の1枚だけ png で出す")
+    p.add_argument("--join", action="store_true")
     p.add_argument("--check", action="store_true")
     o = p.parse_args()
     if o.check:
         raise SystemExit(check())
+    if o.join:
+        fs = [next(pathlib.Path(o.src).rglob(f"{1000 + k}.png")) for k in range(8)]
+        img = [cv2.imdecode(np.fromfile(f, np.uint8), cv2.IMREAD_COLOR) for f in fs]
+        n = img[0].shape[0] // 8
+        cv2.imencode(".png", np.vstack([a[k * n:(k + 1) * n] for k, a in enumerate(img)]))[1].tofile(o.out)
+        raise SystemExit
     img = cv2.imdecode(np.fromfile(o.src, np.uint8), cv2.IMREAD_COLOR)  # 日本語のパスでも読める
     w, h = map(int, o.size.split("x"))
     ss = 4 if o.wind == 0 else 3  # 原版は出力の4倍幅。間引くと継ぎ目で鮮明さが跳ぶ

@@ -9,10 +9,11 @@ import random
 import sys
 
 import bpy
-from mathutils import Euler, Matrix, Vector
+from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import zoom_lib
 from zoom_lib import C, M, Part, finish, link, material
 
 S = 2.2
@@ -414,5 +415,13 @@ def text(name, body, size, x, y, d, mat, font=font):
 text("看板の文字", "Type over me. Every copy changes.", .43, W / 2, (slabs[0][1] + slabs[0][3]) / 2, .0085, "deep")
 text("番号", "N\u00ba 1", .30, px, py, .0465, "ink", digit)
 
+# コマ番号 1000〜1007 は「0コマ目を横8本の帯に分けた k 本目」。4Kの原版を8ジョブで並列に描く(つなぐのは droste_warp.py --join)
+band = int(zoom_lib.frames) - 1000 if zoom_lib.frames.isdigit() and int(zoom_lib.frames) >= 1000 else None
+if band is not None:
+    zoom_lib.frames, r = "0", bpy.context.scene.render
+    r.use_border, r.border_min_x, r.border_max_x = True, 0, 1
+    r.border_max_y, r.border_min_y = min(1, 1 - band / 8 + .015), max(0, 1 - (band + 1) / 8 - .015)  # ノイズ除去の端を捨てる分だけ重ねる
 finish("zoom_droste", [("窓の光", (.50, .70, -.62), (1.0, .965, .90), 2.9, .05)], (.80, .88, 1.0), .42,
        sky=[(0, (.99, .90, .70)), (1, (.99, .90, .70))], levels=range(-2, 12))
+if band is not None:
+    os.replace(os.path.join(zoom_lib.out, "0000.png"), os.path.join(zoom_lib.out, f"{1000 + band}.png"))
