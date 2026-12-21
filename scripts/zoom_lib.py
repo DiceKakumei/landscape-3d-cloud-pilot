@@ -332,7 +332,7 @@ def finish(name, suns, world, power, sky, levels=range(-5, 6), pitch=0.0):
     sc.cycles.device, sc.cycles.samples, sc.cycles.use_denoising = "CPU", int(samples), True
     sc.cycles.seed = 3  # 全コマ同じ種。ループの継ぎ目でノイズの出方もそろう
     sc.cycles.max_bounces = 4
-    r.resolution_x, r.resolution_y = (1920, 1080) if WIDE else (1080, 1920)
+    r.resolution_x, r.resolution_y = (1920, C.get("height", 1080)) if WIDE else (1080, 1920)
     r.resolution_percentage, r.fps = int(pct), 30
     r.image_settings.file_format, r.dither_intensity = "PNG", 1.0
     sc.view_settings.view_transform = "Standard"

@@ -32,9 +32,10 @@ HOURS = [
     ((.50, .70, -.62), (.45, .58, 1.0), .16, (.20, .28, .62), .10, 24.0),   # ランプの夜
     ((-.70, .60, -.40), (1.0, .72, .62), 1.7, (.72, .74, .98), .40, 5.0),   # 朝
 ]
-HOUR = 0
+HOUR = ILLUST = 0
 if zoom_lib.frames.isdigit():
     HOUR, code = divmod(int(zoom_lib.frames), 100000)
+    ILLUST, HOUR = divmod(HOUR, 10)  # 100万の位が1ならイラスト調
     zoom_lib.frames = str(code)
 aim, sun_col, sun_pow, sky_col, sky_pow, lamp_pow = HOURS[HOUR]
 
@@ -435,6 +436,10 @@ if band is not None:
     zoom_lib.frames, r = "0", bpy.context.scene.render
     r.use_border, r.border_min_x, r.border_max_x = True, 0, 1
     r.border_max_y, r.border_min_y = min(1, 1 - band / BANDS + .015), max(0, 1 - (band + 1) / BANDS - .015)  # ノイズ除去の端を捨てる分だけ重ねる
+if ILLUST:
+    import zoom_illust
+    C["height"] = 1260  # 壁の下端まで入れる(droste_spin.py は壁1枚の範囲だけから切り出す)
+    zoom_illust.setup(bpy.context.scene, 1920 * int(zoom_lib.pct) / 100)
 finish("zoom_droste", [("窓の光", aim, sun_col, sun_pow, .05)], sky_col, sky_pow,
        sky=[(0, (.99, .90, .70)), (1, (.99, .90, .70))], levels=range(-2, 12))
 if band is not None:

@@ -32,11 +32,26 @@ def load(folder):
         fs = sorted((f for f in pathlib.Path(folder).rglob("*.png") if int(f.stem) // 100000 == k), key=lambda f: int(f.stem))
         n = int(fs[0].stem) % 100000 // 1000
         assert len(fs) == n, f"時間帯{k}: 帯が {len(fs)}/{n}"
+        bands = []
         for i, f in enumerate(fs):
             a = cv2.imdecode(np.fromfile(f, np.uint8), cv2.IMREAD_COLOR)
             h = a.shape[0] // n
-            out.append(a[i * h:(i + 1) * h].copy())
+            bands.append(a[i * h:(i + 1) * h].copy())
+        out.append(nest(np.vstack(bands)))
     return np.vstack(out)
+
+
+def nest(a):
+    """額縁の中を、その絵自身の 1/S で置き換える。画面上の太さで描いた線や筆あとも、これで完全な入れ子になる"""
+    h, w = a.shape[:2]
+    assert h / w > 2 * BOTTOM, "原版の縦が足りない(壁の下端が切れている)"
+    cx, cy = w / 2 - .5, h / 2 - .5
+    x0, x1 = (int(round(cx + s * LEFT / S * w)) for s in (-1, 1))
+    y0, y1 = int(round(cy - TOP / S * w)), int(round(cy + BOTTOM / S * w))
+    for _ in range(9):
+        small = cv2.warpAffine(cv2.GaussianBlur(a, (0, 0), .75), np.float32([[1 / S, 0, cx - cx / S], [0, 1 / S, cy - cy / S]]), (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+        a[y0:y1, x0:x1] = small[y0:y1, x0:x1]
+    return a
 
 
 @functools.lru_cache(16)
@@ -53,10 +68,10 @@ def look(lr, th0, sec, wind):
     th = raw + wind * PHI
     m, ang = np.exp(lr - a * th - t * L), th + a * lr
     u, v = m * np.cos(ang), m * np.sin(ang)
-    level = np.floor(-np.log(np.maximum(np.maximum(np.abs(u) / LEFT, -v / TOP), v / BOTTOM) + 1e-12) / L)
-    room = -np.log(np.maximum(np.abs(u) / .499, np.abs(v) / (.499 * H / W)) + 1e-12) / L
+    room = -np.log(np.maximum(np.maximum(np.abs(u) / LEFT, -v / TOP), v / BOTTOM) + 1e-12) / L
+    level = np.floor(room)
     fine = (math.log(math.hypot(1, a)) - a * th) / L - t
-    k = S ** np.floor(np.minimum(room, 1e-4 - fine) + 1e-6)
+    k = S ** np.floor(np.minimum(room, 1e-4 - fine))
     return u * k, v * k, np.mod(level + wind * raw / math.tau, HOURS)  # 切れ目では level と raw の跳びが打ち消し合う
 
 
