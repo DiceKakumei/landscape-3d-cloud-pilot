@@ -72,7 +72,7 @@ jobs:
             curl -fL --retry 3 -o b.tar.xz "$u/Blender5.0/blender-5.0.1-linux-x64.tar.xz" && xz -t b.tar.xz && break
           done
           tar -xf b.tar.xz && mv blender-5.0.1-linux-x64 blender
-      - run: (sudo apt-get update -qq || true) && sudo apt-get -o Acquire::Retries=5 install -y -qq libegl1 libgl1 libxi6 libxkbcommon0 libsm6
+      - run: (sudo apt-get update -qq || true) && sudo apt-get -o Acquire::Retries=5 install -y -qq libegl1 libgl1 libgl1-mesa-dri libxi6 libxkbcommon0 libsm6
       - run: ./blender/blender --background --python-exit-code 1 --python scripts/zoom_${{ inputs.scene }}.py -- out/frames "${{ matrix.chunk }}" ${{ inputs.samples }} ${{ inputs.pct }} "$LOOP" "${{ inputs.aspect }}"
       - uses: actions/upload-artifact@v4
         with:

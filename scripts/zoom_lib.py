@@ -328,7 +328,7 @@ def finish(name, suns, world, power, sky, levels=range(-5, 6), pitch=0.0):
 
     # ---------- 描画 ----------
     r = sc.render
-    r.engine = "CYCLES"
+    r.engine = C.get("engine", "CYCLES")
     sc.cycles.device, sc.cycles.samples, sc.cycles.use_denoising = "CPU", int(samples), True
     sc.cycles.seed = 3  # 全コマ同じ種。ループの継ぎ目でノイズの出方もそろう
     sc.cycles.max_bounces = 4

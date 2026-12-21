@@ -72,6 +72,14 @@ bpy.ops.wm.open_mainfile(filepath=blend)
 sc, r = bpy.context.scene, bpy.context.scene.render
 assert look.look_node(sc), "保存して開き直すと消える"
 r.engine = "BLENDER_EEVEE"
-bpy.ops.illust_look.toggle(); bpy.ops.illust_look.toggle()
+bpy.ops.illust_look.toggle()
+look = sys.modules["bl_ext.user_default.illust_look"]
+wires = lambda: {(m.name, l.from_node.name, l.to_node.name) for m in bpy.data.materials for l in m.node_tree.links}
+was = wires()
+bpy.ops.illust_look.toggle()
+assert wires() != was and look.painted(), "材質に塗りが入らない"
+bpy.ops.illust_look.toggle()
+assert wires() == was, "オフにしても材質が元に戻らない"
+bpy.ops.illust_look.toggle()
 shot("2_イラスト調_EEVEE.png")
 print("OK: 入れる・オン・オフ・初期値・保存して開き直す")
