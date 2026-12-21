@@ -105,5 +105,5 @@ jobs:
         run: |
           command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           ls p/part_*.mkv | sed "s/.*/file '&'/" > list.txt; wc -l list.txt
-          ffmpeg -v error -f concat -safe 0 -i list.txt -c:v libx264 -preset slow -pix_fmt yuv420p -crf 19 -maxrate 9M -bufsize 18M -movflags +faststart droste.mp4
+          ffmpeg -v error -f concat -safe 0 -i list.txt -c:v libx264 -preset slow -pix_fmt yuv420p -crf 17 -maxrate 16M -bufsize 32M -x264-params ipratio=1.1:pbratio=1.1 -movflags +faststart droste.mp4
           gh release create "${{ inputs.tag }}" -R "$GITHUB_REPOSITORY" --title "${{ inputs.tag }}" --notes "droste_spin wind=${{ inputs.wind }}" droste.mp4
