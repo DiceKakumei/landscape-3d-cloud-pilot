@@ -437,9 +437,10 @@ if band is not None:
     r.use_border, r.border_min_x, r.border_max_x = True, 0, 1
     r.border_max_y, r.border_min_y = min(1, 1 - band / BANDS + .015), max(0, 1 - (band + 1) / BANDS - .015)  # ノイズ除去の端を捨てる分だけ重ねる
 if ILLUST:
-    import zoom_illust
+    sys.path.insert(0, os.path.join(HERE, "..", "addons"))
+    import illust_look
     C["height"] = 1260  # 壁の下端まで入れる(droste_spin.py は壁1枚の範囲だけから切り出す)
-    zoom_illust.setup(bpy.context.scene, 1920 * int(zoom_lib.pct) / 100)
+    illust_look.enable(bpy.context.scene, **{"太い線の段差": .011 / 70, "細い線の段差": .0015 / 70})  # 平行投影のカメラが70離れている
 finish("zoom_droste", [("窓の光", aim, sun_col, sun_pow, .05)], sky_col, sky_pow,
        sky=[(0, (.99, .90, .70)), (1, (.99, .90, .70))], levels=range(-2, 12))
 if band is not None:

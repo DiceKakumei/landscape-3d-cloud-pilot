@@ -1,0 +1,10 @@
+schema_version = "1.0.0"
+id = "illust_look"
+version = "1.0.0"
+name = "Illust Look"
+tagline = "Render any scene as an illustration with compositor nodes"
+maintainer = "DiceKakumei"
+type = "add-on"
+blender_version_min = "5.0.0"
+license = ["SPDX:GPL-3.0-or-later"]
+tags = ["Compositing", "Render"]
