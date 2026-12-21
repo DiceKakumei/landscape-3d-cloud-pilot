@@ -71,7 +71,7 @@ if __name__ == "__main__":
     if o.check:
         raise SystemExit(check())
     if o.join:
-        fs = sorted(pathlib.Path(o.src).rglob("*.png"))  # 番号は 帯の数*1000 + 何本目
+        fs = sorted(pathlib.Path(o.src).rglob("*.png"), key=lambda f: int(f.stem))  # 番号は 帯の数*1000 + 何本目
         img = [cv2.imdecode(np.fromfile(f, np.uint8), cv2.IMREAD_COLOR) for f in fs]
         assert len(img) == int(fs[0].stem) // 1000, "帯が足りない"
         n = img[0].shape[0] // len(img)
