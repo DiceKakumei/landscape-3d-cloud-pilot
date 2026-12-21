@@ -37,7 +37,7 @@ def part(name, f):
     bm = bmesh.new(); f(bm); return L.obj_from_bm(name, bm, subsurf=0)
 
 
-ring = lambda r, n, a=.055: (lambda t: r * (1 + a * abs(math.sin(PI * n * t)) - a / 2))   # 環状のしわ
+ring = lambda r, n, a=.17: (lambda t: r * (1 + a * abs(math.sin(PI * n * t)) - a / 2))   # 環状のしわ
 HEAD = V((0, -.10, 1.50))
 
 
@@ -53,9 +53,9 @@ def cone(bm):
 
 
 def limbs(bm):
-    tube(bm, [(0, .02, .92), (0, .10, 1.10), (0, .09, 1.28), (0, -.02, 1.42), HEAD], ring(.055, 22), n=140)          # 首
-    for s in (-1, 1): tube(bm, [(s * .04, 0, .92), (s * .17, -.02, 1.10), (s * .36, -.07, 1.16), (s * .50, -.15, 1.04), (s * .53, -.23, .90)], ring(.052, 26), n=160)   # はさみの肢
-    tube(bm, [(.0, -.03, .90), (.05, -.16, 1.04), (.09, -.30, 1.02), (.10, -.40, .90)], ring(.05, 18), n=120)       # ラッパの肢
+    tube(bm, [(0, .02, .92), (0, .10, 1.10), (0, .09, 1.28), (0, -.02, 1.42), HEAD], ring(.060, 15), n=140)          # 首
+    for s in (-1, 1): tube(bm, [(s * .04, 0, .92), (s * .17, -.02, 1.10), (s * .36, -.07, 1.16), (s * .50, -.15, 1.04), (s * .53, -.23, .90)], ring(.056, 18), n=160)   # はさみの肢
+    tube(bm, [(.0, -.03, .90), (.05, -.16, 1.04), (.09, -.30, 1.02), (.10, -.40, .90)], ring(.053, 12), n=120)       # ラッパの肢
 
 
 def claws(bm):
@@ -71,7 +71,9 @@ def globe(bm):
     ball(bm, HEAD, .118, (1.05, 1, .95))
     for a in (-52, 0, 52):   # まぶたの輪
         c = HEAD + V((math.sin(math.radians(a)) * 1.05, -math.cos(math.radians(a)), .05)) * .108; d = (c - HEAD).normalized(); u = V((0, 0, 1)); x = d.cross(u).normalized(); y = x.cross(d)
-        pts = [c + (x * math.cos(t) + y * math.sin(t)) * .040 for t in (2 * PI * i / 12 for i in range(13))]; tube(bm, pts, lambda t: .012, n=48, segs=10, side=tuple(d))
+        ys = 1 if y.z > 0 else -1
+        pts = [c + (x * math.cos(t) + y * ys * math.sin(t) * (.62 if math.sin(t) > 0 else .9)) * .040 + d * (.012 if math.sin(t) > 0 else 0) for t in (2 * PI * i / 12 for i in range(13))]
+        tube(bm, pts, lambda t: .013 + .010 * max(0, math.sin(2 * PI * t)), n=48, segs=10, side=tuple(d))
 
 
 def trumpets(bm):   # 薄いので、ボクセルに通さない
@@ -124,26 +126,27 @@ def body():
     for v, n, nm in zip(o.data.vertices, N, names):   # しわ: 円錐は横に走る不規則なひだ、ほかは細かいうろこ
         p = v.co; f = noise.noise(p * 26) ; s = noise.noise(p * 60)
         if nm == "cone":
-            w = 1 - abs(math.sin(PI * (p.z * 15 + 1.1 * noise.noise(p * 3.2) + .45 * noise.noise(p * 9)))) ** .6
-            g = -w; d = -.017 * w * min(1, p.z / .10 + .3) + .005 * f + .0022 * s
+            w = 1 - abs(math.sin(PI * (p.z * 21 + 2.0 * noise.noise(p * 3.2) + .9 * noise.noise(p * 8)))) ** .6
+            cr = max(0, 1 - abs(noise.noise(V((p.x * 9, p.y * 9, p.z * 2.2)))) * 7); g = -max(w, cr * .8); d = (-.015 * w * (.5 + noise.noise(p * 5) + .5) - .010 * cr) * min(1, p.z / .10 + .3) + .008 * f + .003 * s
+        elif nm == "globe": cr = max(0, 1 - abs(noise.noise(p * 13)) * 6); g = -cr; d = .022 * noise.noise(p * 7) + .006 * f - .006 * cr
         else: g = f * .6; d = .0025 * f + .0014 * s if nm != "claw" else .0012 * f
         G.append(g); v.co = p + n * d
 
     def col(p, i):
         n, g = names[i], G[i]; k = noise.noise(p * 4.5 + V((3, 1, 7))) * .9 + .5; q = noise.noise(p * 11) * .5 + .5; sp = noise.noise(p * 48)
-        c = mix(mix((104, 128, 112), (128, 104, 146), k), (86, 142, 150), q * q * .8)
-        if n == "cone": c = mix(c, (34, 34, 46), max(0, -g) ** 1.2 * .85); c = mix(c, (150, 140, 118), max(0, .14 - p.z) * 4)
-        if n == "limb": c = mix(c, (150, 146, 140), .25); c = mix(c, (50, 46, 60), max(0, -g) * .5)
-        if n == "claw": c = mix((150, 104, 66), (74, 44, 40), max(0, min(1, (.82 - p.z) / .22)) + g * .3)
-        if n == "globe": c = mix((206, 172, 84), (138, 104, 48), .35 - g + .3 * (q - .5))
-        return mix(c, (225, 225, 210) if sp > 0 else (20, 20, 28), abs(sp) * .22)
+        c = mix(mix((66, 78, 62), (74, 54, 82), k), (44, 80, 84), q * q * .7)
+        if n == "cone": c = mix(c, (14, 13, 20), max(0, -g) ** 1.2 * .9); c = mix(c, (96, 78, 66), max(0, .14 - p.z) * 4)
+        if n == "limb": c = mix(c, (98, 86, 84), .25); c = mix(c, (18, 16, 24), max(0, -g) * .7)
+        if n == "claw": c = mix((96, 66, 44), (30, 18, 20), max(0, min(1, (.82 - p.z) / .22)) + g * .3)
+        if n == "globe": c = mix((158, 128, 58), (58, 34, 22), .15 - g * .8 + .9 * (q - .5))
+        return mix(c, (170, 170, 150) if sp > 0 else (8, 8, 12), abs(sp) * .28)
     paint_obj(o, col); print("BODY", len(o.data.polygons)); return o
 
 
 if __name__ == "__main__":
     outdir, samples, width = L.args(); os.makedirs(outdir, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True)
     o = body(); thin = []
-    for n, f, c in (("trumpet", trumpets, (168, 34, 30)), ("stalk", lambda b: stalks(b, 0), (140, 142, 146)), ("flower", lambda b: stalks(b, 1), (196, 186, 190)), ("feeler", feelers, (92, 136, 84))):
+    for n, f, c in (("trumpet", trumpets, (130, 18, 20)), ("stalk", lambda b: stalks(b, 0), (92, 92, 98)), ("flower", lambda b: stalks(b, 1), (120, 98, 112)), ("feeler", feelers, (52, 82, 46))):
         x = part(n, f); paint_obj(x, lambda p, i, c=c: mix(c, (30, 14, 20), .25 + .6 * noise.noise(p * 30))); thin.append(x)
     for x in L.sc().objects: x.select_set(x is o or x in thin)
     bpy.context.view_layer.objects.active = o; bpy.ops.object.join(); o.data.materials.clear()
@@ -159,6 +162,7 @@ if __name__ == "__main__":
     px = np.array(img.pixels[:]).reshape(-1, 4)[:, :3]; assert px.max() > .2, "色の焼き付けに失敗"
     e = part("eyes", eyes); e.data.materials.append(L.principled("eye", lin((14, 10, 16)), rough=.08, coat=1)[0])
     lo, hi = L.bounds([o, e]); print("DIMS", [round(x, 3) for x in hi - lo], "low", round(lo.z, 3), "faces", len(o.data.polygons))
+    s.view_settings.exposure = -1.3
     L.render_six([o, e], outdir, samples, width, flip=True, aspect=4 / 3, dist=3.2)
     for x in s.objects: x.select_set(x in (o, e))
     bpy.context.view_layer.objects.active = o
