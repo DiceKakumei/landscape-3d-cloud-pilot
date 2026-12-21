@@ -24,6 +24,20 @@ COLS = 15  # 元は14。看板とスライダーの段が両方まるごと入�
 T, OY = W / COLS, .16
 R = random.Random(11)
 
+# 時間帯: (太陽の向き, 色, 強さ, 空の色, 強さ, ランプ)。コマ番号の10万の位で選ぶ。段ごとに変えるのは droste_warp.py
+HOURS = [
+    ((.50, .70, -.62), (1.0, .965, .90), 2.9, (.80, .88, 1.0), .42, 5.0),   # 真昼
+    ((.80, .52, -.42), (1.0, .56, .22), 3.3, (1.0, .74, .52), .27, 5.0),    # 夕方
+    ((.60, .70, -.50), (.52, .50, .95), .75, (.36, .42, .88), .36, 9.0),    # 日暮れ
+    ((.50, .70, -.62), (.45, .58, 1.0), .16, (.20, .28, .62), .10, 24.0),   # ランプの夜
+    ((-.70, .60, -.40), (1.0, .72, .62), 1.7, (.72, .74, .98), .40, 5.0),   # 朝
+]
+HOUR = 0
+if zoom_lib.frames.isdigit():
+    HOUR, code = divmod(int(zoom_lib.frames), 100000)
+    zoom_lib.frames = str(code)
+aim, sun_col, sun_pow, sky_col, sky_pow, lamp_pow = HOURS[HOUR]
+
 C.update(s=1 / S, haze=(1.0, .86, .60), haze_depth=1e6, haze_pow=3.0)  # 霞は段ごとに変わり、1枚から切り出すと継ぎ目でずれるので使わない
 M.update(
     tile=material("白い釉薬", (.80, .83, .82), .13, .05, 1.1, .0010),
@@ -36,7 +50,7 @@ M.update(
     gilt=material("金箔", (.92, .58, .17), .26, .12, 7, .002, metal=.8),
     brass=material("真鍮", (.93, .63, .22), .28, .06, 6, .0006, metal=.6, stretch=(.2, 1, 8)),
     ink=material("刻み", (.035, .02, .006), .5, .1),
-    lamp=material("灯り", (.9, .7, .4), .5, 0, glow=5.0, lamp=((1.0, .80, .46), (1.0, .80, .46))),
+    lamp=material("灯り", (.9, .7, .4), .5, 0, glow=lamp_pow, lamp=((1.0, .80, .46), (1.0, .80, .46))),
 )
 
 
@@ -421,7 +435,7 @@ if band is not None:
     zoom_lib.frames, r = "0", bpy.context.scene.render
     r.use_border, r.border_min_x, r.border_max_x = True, 0, 1
     r.border_max_y, r.border_min_y = min(1, 1 - band / BANDS + .015), max(0, 1 - (band + 1) / BANDS - .015)  # ノイズ除去の端を捨てる分だけ重ねる
-finish("zoom_droste", [("窓の光", (.50, .70, -.62), (1.0, .965, .90), 2.9, .05)], (.80, .88, 1.0), .42,
+finish("zoom_droste", [("窓の光", aim, sun_col, sun_pow, .05)], sky_col, sky_pow,
        sky=[(0, (.99, .90, .70)), (1, (.99, .90, .70))], levels=range(-2, 12))
 if band is not None:
-    os.replace(os.path.join(zoom_lib.out, "0000.png"), os.path.join(zoom_lib.out, f"{BANDS * 1000 + band}.png"))
+    os.replace(os.path.join(zoom_lib.out, "0000.png"), os.path.join(zoom_lib.out, f"{HOUR * 100000 + BANDS * 1000 + band}.png"))
