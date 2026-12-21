@@ -115,7 +115,7 @@ for i, (kind, col) in enumerate(kinds):
     nt.links.new(b.outputs[0], end.inputs["Surface"])
     ob.data.materials.append(m)
     trees.append((nt, b))
-sc.camera.location.z = 2.6
+sc.camera.location = (0, -15, 4.2)
 r.resolution_x, r.resolution_y = 1280, 420
 shot("3_ノード前_EEVEE.png")
 r.engine = "CYCLES"
@@ -123,7 +123,8 @@ shot("5_ノード前_Cycles.png")
 for nt, b in trees:
     n = look.add_paint(nt, b.outputs[0])
     assert n.inputs["Shader"].links[0].from_node == b and n.outputs[0].links[0].to_node.type == "OUTPUT_MATERIAL", "つなぎ方が違う"
-trees[2][0].nodes[-1].inputs["金属の照り"].default_value = 1
+auto = lambda i, k: next(n for n in trees[i][0].nodes if n.type == "GROUP").inputs[k].default_value
+assert auto(2, "金属の照り") == auto(3, "そのまま通す") == auto(5, "そのまま通す") == 1 and auto(1, "そのまま通す") == 0, "種類ごとの初期値が違う"
 shot("6_ノード後_Cycles.png")
 r.engine = "BLENDER_EEVEE"
 shot("4_ノード後_EEVEE.png")

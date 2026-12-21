@@ -48,13 +48,14 @@ SLIDERS = {
 }
 
 
-# 「イラスト塗り」ノードのつまみ。名前: (初期値, 最大, 説明)。最後の1つ以外は、パネルから全部の材質をまとめて変えられる
+# 「イラスト塗り」ノードのつまみ。名前: (初期値, 最大, 説明)。最初の4つは、パネルから全部の材質をまとめて変えられる
 PAINT_SLIDERS = {
     "明るさの基準": (.8, 10, "日なたの明るさ。影だらけになるなら下げ、影が出ないなら上げる"),
     "影になる割合": (.6, 1, "基準の何倍より暗い所を影にするか"),
     "影の暗さ": (.5, 1, "影の段をどれだけ暗くするか"),
     "仕上がりの明るさ": (.9, 10, "日なたを塗る明るさ"),
     "金属の照り": (0.0, 1, "映り込みを3段の明るさに分ける。金属は1、ふつうの物は0"),
+    "そのまま通す": (0.0, 1, "1で塗り分けない。光る物・ガラスのように、当たる光で明るさが決まらない物に使う"),
 }
 SHARED = list(PAINT_SLIDERS)[:4]
 
@@ -227,7 +228,8 @@ def build_paint():
     base, finish = calc("MAXIMUM", I["明るさの基準"], 1e-4), I["仕上がりの明るさ"]
 
     # 白い面に当たる光を測り、段に分ける
-    v = value(node("ShaderNodeShaderToRGB", {0: node("ShaderNodeBsdfDiffuse", {"Color": (1, 1, 1, 1)}).outputs[0]}).outputs[0])
+    light = node("ShaderNodeShaderToRGB", {0: node("ShaderNodeBsdfDiffuse", {"Color": (1, 1, 1, 1)}).outputs[0]}).outputs
+    v = value(light["Color"])
     tone = calc("DIVIDE", v, base)
     band = calc("SUBTRACT", 1.0, calc("MULTIPLY", calc("SUBTRACT", 1.0, step(tone, I["影になる割合"])), I["影の暗さ"]))
     band = calc("ADD", band, calc("MULTIPLY", step(tone, 1.5), .35))
@@ -239,6 +241,7 @@ def build_paint():
     own = value(seen["Color"])
     # 光より明るく見えている所(発光・照り返し)まで持ち上げない
     gain = calc("MINIMUM", calc("DIVIDE", lit, v), calc("MAXIMUM", 1.0, calc("DIVIDE", lit, own)))
+    gain = calc("ADD", gain, calc("MULTIPLY", calc("SUBTRACT", 1.0, gain), I["そのまま通す"]))
     fill = scale(seen["Color"], gain)
     # 金属は映り込みの明るさを3段に
     s = calc("DIVIDE", own, base)
@@ -247,8 +250,11 @@ def build_paint():
     paint = node("ShaderNodeEmission", {0: mix(I["金属の照り"], fill, metal)}).outputs[0]
     hole = node("ShaderNodeBsdfTransparent", {0: scale((1, 1, 1), calc("SUBTRACT", 1.0, seen["Alpha"]))}).outputs[0]  # 透けている分
     paint = node("ShaderNodeAddShader", {0: paint, 1: hole}).outputs[0]
-    # Cycles では Shader to RGB が何も返さないので、元のシェーダーをそのまま通す
-    works = calc("GREATER_THAN", calc("ADD", v, own), 3e-4)
+    # Cycles には Shader to RGB が無く、つないだ先は「つないでいないときの値」になる。それを0にしておき、0なら元のシェーダーを通す
+    works = node("ShaderNodeMath", {1: .5}, operation="GREATER_THAN")
+    works.inputs[0].default_value = 0
+    g.links.new(light["Alpha"], works.inputs[0])
+    works = works.outputs[0]
     g.links.new(node("ShaderNodeMixShader", {0: works, 1: I["Shader"], 2: paint}).outputs[0], node("NodeGroupOutput").inputs[0])
     return g
 
@@ -268,6 +274,13 @@ def add_paint(nt, source=None):
             n.inputs["金属の照り"].default_value = m.default_value
             if m.is_linked:
                 nt.links.new(m.links[0].from_socket, n.inputs["金属の照り"])
+            e = b.inputs["Emission Strength"]
+            if e.is_linked or e.default_value > 0 or b.inputs["Transmission Weight"].default_value > .5:
+                n.inputs["そのまま通す"].default_value = 1
+        elif b.type in {"EMISSION", "BSDF_GLASS", "BSDF_REFRACTION", "BSDF_TRANSPARENT"}:
+            n.inputs["そのまま通す"].default_value = 1
+        elif b.type in {"BSDF_GLOSSY", "BSDF_ANISOTROPIC"}:
+            n.inputs["金属の照り"].default_value = 1
     return n
 
 

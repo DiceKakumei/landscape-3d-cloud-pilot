@@ -38,6 +38,8 @@ if zoom_lib.frames.isdigit():
     ILLUST, HOUR = divmod(HOUR, 10)  # 100万の位が1ならイラスト調
     zoom_lib.frames = str(code)
 aim, sun_col, sun_pow, sky_col, sky_pow, lamp_pow = HOURS[HOUR]
+if ILLUST and HOUR == 3:
+    sun_pow, sky_pow = .42, .26  # 塗りが平らになる分、夜の壁は明るめでないと絵柄が読めない
 
 C.update(s=1 / S, haze=(1.0, .86, .60), haze_depth=1e6, haze_pow=3.0)  # 霞は段ごとに変わり、1枚から切り出すと継ぎ目でずれるので使わない
 M.update(
@@ -440,18 +442,7 @@ if ILLUST:
     sys.path.insert(0, os.path.join(HERE, "..", "addons"))
     import illust_look
     C["height"] = 1260  # 壁の下端まで入れる(droste_spin.py は壁1枚の範囲だけから切り出す)
-    sc = bpy.context.scene
-    C["engine"] = sc.render.engine = "BLENDER_EEVEE"
-    sc.eevee.taa_render_samples = 32
-    # EEVEE では光る形が周りを照らさないので、ランプの所に面光源を置く
-    li = bpy.data.lights.new("ランプの光", "AREA")
-    li.shape, li.size, li.size_y, li.color, li.energy = "RECTANGLE", lamp[2] - lamp[0] - .2, .05, (1.0, .72, .36), 7.0 if HOUR == 3 else 1.5
-    ob = bpy.data.objects.new("ランプの光", li)
-    ob.location, ob.rotation_euler = P(W / 2, ly + .09, .29), (.5, 0, 0)
-    sc.collection.objects.link(ob)  # 段ごとに置くと、小さい段ほど強く照らして中心が明るくなる。原版に使うのは等倍の段だけ
-    # 壁の日なたの明るさ = 太陽(壁への傾き/π) + 空
-    base = sun_pow * max(sun_col) * Vector(aim).normalized().y / math.pi + sky_pow * max(sky_col)
-    illust_look.enable(sc, **{"明るさの基準": base, "仕上がりの明るさ": (1.0, 1.0, .62, .36, .95)[HOUR], "太い線の段差": .035 / 70, "細い線の段差": .0015 / 70, "角の線": 6})  # 平行投影のカメラが70離れている
+    illust_look.enable(bpy.context.scene, **{"太い線の段差": .035 / 70, "細い線の段差": .0015 / 70, "角の線": 6})  # 平行投影のカメラが70離れている
 finish("zoom_droste", [("窓の光", aim, sun_col, sun_pow, .05)], sky_col, sky_pow,
        sky=[(0, (.99, .90, .70)), (1, (.99, .90, .70))], levels=range(-2, 12))
 if band is not None:
