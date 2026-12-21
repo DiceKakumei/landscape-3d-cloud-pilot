@@ -7,6 +7,7 @@ python droste_warp.py --check                      # 数式の自己検査
 式は元作品のシェーダと同じ: z = (1, -wind*L/2pi) * log(q) - t*L、はみ出したら 1/S ずつ内側へ折り返す。
 """
 import argparse
+import functools
 import math
 import pathlib
 import subprocess
@@ -17,10 +18,15 @@ import numpy as np
 S, L = 2.2, math.log(2.2)
 
 
-def source(w, h, t, wind, ss, phi=.7):
-    """出力の画素 → 原版の位置(中心が0、画面の横幅が1)。y は下向き"""
+@functools.lru_cache(1)
+def polar(w, h, wind, ss, phi=.7):
     x, y = np.meshgrid((np.arange(w * ss) + .5) / (w * ss) - .5, ((np.arange(h * ss) + .5) / (h * ss) - .5) * h / w)
-    lr, th = .5 * np.log(x * x + y * y + 1e-18), np.arctan2(y, x) + wind * phi
+    return (.5 * np.log(x * x + y * y + 1e-18)).astype(np.float32), (np.arctan2(y, x) + wind * phi).astype(np.float32)
+
+
+def source(w, h, t, wind, ss):
+    """出力の画素 → 原版の位置(中心が0、画面の横幅が1)。y は下向き"""
+    lr, th = polar(w, h, wind, ss)
     a = -wind * L / math.tau
     m, ang = np.exp(lr - a * th - t * L), th + a * lr
     u, v = m * np.cos(ang), m * np.sin(ang)
@@ -42,7 +48,7 @@ def check():
         a, b = (np.stack(source(320, 180, t, wind, 1)) for t in (0, 1))
         r = np.log(np.hypot(*a) / np.hypot(*b)) / L  # 1周後は、段がちょうど整数だけずれる
         turn = np.abs(np.angle((a[0] + 1j * a[1]) / (b[0] + 1j * b[1])))
-        assert np.abs(r - np.round(r)).max() < 1e-6 and turn.max() < 1e-6, wind
+        assert np.abs(r - np.round(r)).max() < 1e-4 and turn.max() < 1e-4, wind
         # 左の切れ目(偏角±pi)の上下で、同じ所を見ているか
         n = a[0][89:91, :150] + 1j * a[1][89:91, :150]
         q = np.log(np.abs(n[0] / n[1])) / L
