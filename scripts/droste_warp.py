@@ -2,7 +2,7 @@
 
 python droste_warp.py 原版.png 出力.mp4 --wind 0   # ひねりなし
 python droste_warp.py 原版.png 出力.mp4 --wind 1   # Escher風。整数だけが継ぎ目なし(2 は元作品の初期値)
-python droste_warp.py 帯のフォルダ 原版.png --join    # 並列で描いた 1000〜1007.png を1枚にする
+python droste_warp.py 帯のフォルダ 原版.png --join    # 並列で描いた帯 を1枚にする
 python droste_warp.py --check                      # 数式の自己検査
 式は元作品のシェーダと同じ: z = (1, -wind*L/2pi) * log(q) - t*L、はみ出したら 1/S ずつ内側へ折り返す。
 """
@@ -30,10 +30,11 @@ def source(w, h, t, wind, ss):
     a = -wind * L / math.tau
     m, ang = np.exp(lr - a * th - t * L), th + a * lr
     u, v = m * np.cos(ang), m * np.sin(ang)
-    # 原版の外に出た分だけ内側の同じ絵へ。段数は整数なので絵は変わらない
-    over = np.maximum(np.abs(u) / .499, np.abs(v) / (.499 * h / w))
-    k = S ** -np.ceil(np.log(np.maximum(over, 1)) / L - 1e-9)
-    return u * k, v * k
+    # 段を整数だけずらしても絵は同じ。原版からはみ出さず、細かさが足りる段を選ぶ(甘い段を混ぜると、継ぎ目や境界で鮮明さが跳ぶ)
+    room = -np.log(np.maximum(np.abs(u) / .499, np.abs(v) / (.499 * h / w)) + 1e-12) / L
+    fine = math.log(math.hypot(1, a)) / L + (-a * th - t * L) / L  # 出力1画素が原版の何画素か(S を底とする対数。0 = 原版の幅/出力の幅)
+    k = np.floor(np.minimum(room, 1e-4 - fine) + 1e-6)
+    return u * S ** k, v * S ** k
 
 
 def frame(img, w, h, t, wind, ss):
@@ -70,14 +71,15 @@ if __name__ == "__main__":
     if o.check:
         raise SystemExit(check())
     if o.join:
-        fs = [next(pathlib.Path(o.src).rglob(f"{1000 + k}.png")) for k in range(8)]
+        fs = sorted(pathlib.Path(o.src).rglob("*.png"))  # 番号は 帯の数*1000 + 何本目
         img = [cv2.imdecode(np.fromfile(f, np.uint8), cv2.IMREAD_COLOR) for f in fs]
-        n = img[0].shape[0] // 8
+        assert len(img) == int(fs[0].stem) // 1000, "帯が足りない"
+        n = img[0].shape[0] // len(img)
         cv2.imencode(".png", np.vstack([a[k * n:(k + 1) * n] for k, a in enumerate(img)]))[1].tofile(o.out)
         raise SystemExit
     img = cv2.imdecode(np.fromfile(o.src, np.uint8), cv2.IMREAD_COLOR)  # 日本語のパスでも読める
     w, h = map(int, o.size.split("x"))
-    ss = 4 if o.wind == 0 else 3  # 原版は出力の4倍幅。間引くと継ぎ目で鮮明さが跳ぶ
+    ss = 4  # 原版は出力の8.8倍幅(8448)。間引くと継ぎ目で鮮明さが跳ぶ
     if o.still is not None:
         cv2.imencode(".png", frame(img, w, h, o.still, o.wind, ss))[1].tofile(o.out)
         raise SystemExit
