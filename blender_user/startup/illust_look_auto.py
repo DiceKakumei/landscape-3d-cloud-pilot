@@ -1,5 +1,6 @@
 """Blenderの起動時に addons/illust_look を自動で登録する(登録だけ。絵は enable するまで変わらない)。
 環境変数 BLENDER_USER_SCRIPTS をこの blender_user フォルダに向けると効く。以後どのスクリプトでも import illust_look でよい。
+--factory-startup を付けた起動では読まれない(Blenderの仕様)。そのときは addons を sys.path に足し、illust_look.register() を呼ぶ。
 """
 import os
 import sys

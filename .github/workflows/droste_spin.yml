@@ -27,6 +27,9 @@ permissions:
   contents: write
   actions: read
 
+env:
+  BLENDER_USER_SCRIPTS: /home/runner/work/${{ github.event.repository.name }}/${{ github.event.repository.name }}/blender_user  # イラスト調アドオンを起動時に登録
+
 jobs:
   master:
     if: inputs.masters == ''

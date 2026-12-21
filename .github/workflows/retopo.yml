@@ -16,6 +16,9 @@ on:
         required: false
         default: "5000"
 
+env:
+  BLENDER_USER_SCRIPTS: /home/runner/work/${{ github.event.repository.name }}/${{ github.event.repository.name }}/blender_user  # イラスト調アドオンを起動時に登録
+
 jobs:
   retopo:
     runs-on: ubuntu-latest
