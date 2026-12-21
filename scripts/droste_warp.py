@@ -62,7 +62,7 @@ if __name__ == "__main__":
         raise SystemExit(check())
     img = cv2.imdecode(np.fromfile(o.src, np.uint8), cv2.IMREAD_COLOR)  # 日本語のパスでも読める
     w, h = map(int, o.size.split("x"))
-    ss = 2 if o.wind == 0 else 3
+    ss = 4 if o.wind == 0 else 3  # 原版は出力の4倍幅。間引くと継ぎ目で鮮明さが跳ぶ
     if o.still is not None:
         cv2.imencode(".png", frame(img, w, h, o.still, o.wind, ss))[1].tofile(o.out)
         raise SystemExit

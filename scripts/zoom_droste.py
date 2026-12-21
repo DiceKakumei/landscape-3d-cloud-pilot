@@ -284,7 +284,7 @@ for r, c in cells:
                 L6.append((x, y))
         lean = lambda x, y, d: P(x, y, d) + Vector((0, (x - cx) * b + (y - cy) * a, 0))
         tiles.prism([[lean(x, y, d) for x, y in L6] for d in (0, -.08)])
-        continue
+        parts = []
     for x0, y0, x1, y1 in parts:
         o = P((x0 + x1) / 2, (y0 + y1) / 2) - P(cx, cy)
         loc = P((x0 + x1) / 2, (y0 + y1) / 2, -.04) + Vector((0, o.x * b - o.z * a, 0))
