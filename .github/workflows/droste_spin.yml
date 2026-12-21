@@ -19,6 +19,9 @@ on:
       illust:
         description: '1ならイラスト調(平均の明るさや筆あとが帯でずれないよう、1枚まるごと描く)'
         default: "1"
+      speed:
+        description: '再生の速さ。0.25 なら1周100秒・毎秒0.5回転'
+        default: "1"
       masters:
         description: '原版を描いた実行の番号(空なら描く)'
         default: ""
@@ -61,6 +64,8 @@ jobs:
 
   spin:
     needs: master
+    env:
+      SPEED: ${{ inputs.speed }}
     if: ${{ !cancelled() && (needs.master.result == 'success' || inputs.masters != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60

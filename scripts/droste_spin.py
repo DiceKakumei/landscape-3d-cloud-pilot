@@ -9,6 +9,7 @@ python droste_spin.py --check
 import argparse
 import functools
 import math
+import os
 import pathlib
 import subprocess
 
@@ -16,10 +17,11 @@ import cv2
 import numpy as np
 
 S, L, PHI = 2.2, math.log(2.2), .7
-FPS, SEC, HOURS, TURNS = 60, 5, 5, 2  # TURNS = 1秒の回転数
-LOOP = FPS * SEC * HOURS
+SPEED = float(os.environ.get("SPEED") or 1)  # 再生の速さ。.25 なら1周100秒
+FPS, SEC, HOURS, TURNS = 60, 5 / SPEED, 5, 2 * SPEED  # TURNS = 1秒の回転数
+LOOP = round(FPS * SEC * HOURS)
 W, H, N = 960, 540, 32
-SHUTTER = .12  # 1コマのうち、ブレとして写る割合。.35 では絵柄と文字がつぶれた
+SHUTTER = min(.12 / SPEED, .5)  # 1コマのうち、ブレとして写る割合。等速の .35 では絵柄と文字がつぶれた
 # 壁1枚の四辺(縮む中心から、画面の横幅を1として)。額縁の内側の縁が重なる分だけ狭める
 LIP = .0264 / 12.8
 LEFT, TOP, BOTTOM = .5 - LIP, .4413333 * .5625 - LIP, (1 - .4413333) * .5625 - LIP
