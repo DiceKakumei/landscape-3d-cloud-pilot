@@ -77,9 +77,68 @@ look = sys.modules["bl_ext.user_default.illust_look"]
 wires = lambda: {(m.name, l.from_node.name, l.to_node.name) for m in bpy.data.materials for l in m.node_tree.links}
 was = wires()
 bpy.ops.illust_look.toggle()
-assert wires() != was and look.painted(), "材質に塗りが入らない"
+assert wires() != was and look.paint_nodes(), "材質に塗りが入らない"
+sc.illust_look.p2 = .3
+assert all(abs(n.inputs["影の暗さ"].default_value - .3) < 1e-6 for _, n in look.paint_nodes()), "パネルのつまみが材質に届かない"
+bpy.ops.illust_look.reset()
+assert all(abs(n.inputs["影の暗さ"].default_value - .5) < 1e-6 for _, n in look.paint_nodes()), "初期値に戻らない"
 bpy.ops.illust_look.toggle()
 assert wires() == was, "オフにしても材質が元に戻らない"
 bpy.ops.illust_look.toggle()
 shot("2_イラスト調_EEVEE.png")
+
+# ---- 「イラスト塗り」ノード単体: 種類の違うシェーダー7つに挟む(コンポジットなし) ----
+bpy.ops.illust_look.toggle()
+sc.compositing_node_group = None
+for o in [o for o in sc.objects if o.type == "MESH" and o.name != "Plane"]:
+    bpy.data.objects.remove(o)
+kinds = [("ShaderNodeBsdfPrincipled", (.8, .3, .2)), ("ShaderNodeBsdfDiffuse", (.2, .45, .8)), ("ShaderNodeBsdfAnisotropic", (.95, .7, .25)),
+         ("ShaderNodeBsdfGlass", (.7, .9, .95)), ("ShaderNodeSubsurfaceScattering", (.9, .6, .5)), ("ShaderNodeEmission", (1, .7, .3)), ("ShaderNodeMixShader", (.4, .7, .35))]
+trees = []
+for i, (kind, col) in enumerate(kinds):
+    bpy.ops.mesh.primitive_monkey_add(size=1.5, location=(-4.2 + i * 1.4, .2 * (i % 2), .85), rotation=(-.35, 0, 0))
+    ob = bpy.context.object
+    ob.modifiers.new("s", "SUBSURF").render_levels = 2
+    bpy.ops.object.shade_smooth()
+    m = bpy.data.materials.new(kind)
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    b, end = nt.nodes.new(kind), nt.nodes.new("ShaderNodeOutputMaterial")
+    if kind == "ShaderNodeMixShader":  # 市松で、色の面と透明を混ぜる
+        ck, d, t = nt.nodes.new("ShaderNodeTexChecker"), nt.nodes.new("ShaderNodeBsdfDiffuse"), nt.nodes.new("ShaderNodeBsdfTransparent")
+        ck.inputs["Scale"].default_value, d.inputs[0].default_value = 6, (*col, 1)
+        for a, z in ((ck.outputs[1], b.inputs[0]), (d.outputs[0], b.inputs[1]), (t.outputs[0], b.inputs[2])):
+            nt.links.new(a, z)
+    else:
+        b.inputs[0].default_value = (*col, 1)
+    nt.links.new(b.outputs[0], end.inputs["Surface"])
+    ob.data.materials.append(m)
+    trees.append((nt, b))
+sc.camera.location.z = 2.6
+r.resolution_x, r.resolution_y = 1280, 420
+shot("3_ノード前_EEVEE.png")
+r.engine = "CYCLES"
+shot("5_ノード前_Cycles.png")
+for nt, b in trees:
+    n = look.add_paint(nt, b.outputs[0])
+    assert n.inputs["Shader"].links[0].from_node == b and n.outputs[0].links[0].to_node.type == "OUTPUT_MATERIAL", "つなぎ方が違う"
+trees[2][0].nodes[-1].inputs["金属の照り"].default_value = 1
+shot("6_ノード後_Cycles.png")
+r.engine = "BLENDER_EEVEE"
+shot("4_ノード後_EEVEE.png")
+import numpy as np
+
+
+def px(name):
+    im = bpy.data.images.load(os.path.join(out, name))
+    a = np.empty(len(im.pixels), np.float32)
+    im.pixels.foreach_get(a)
+    return a
+
+
+gap = float(np.abs(px("5_ノード前_Cycles.png") - px("6_ノード後_Cycles.png")).mean())
+print("Cyclesでの差", gap)
+assert gap < .01, "Cyclesで元のシェーダーが出ていない"
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "ノード見本.blend"), compress=True)
 print("OK: 入れる・オン・オフ・初期値・保存して開き直す")

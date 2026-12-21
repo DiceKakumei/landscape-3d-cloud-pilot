@@ -4,13 +4,16 @@
 ノードの中身は「イラスト調」というノードグループ1つ。コンポジットエディタで開いて手直しもできる。
 
 塗りは2通りで、レンダーエンジンに合わせて選ばれる。
-EEVEE : 材質の Principled BSDF のあとに「イラスト塗り」ノードを差し込む(Shader to RGB)。速く、ざらつかない。オフで元に戻る
+EEVEE : 全部の材質に「イラスト塗り」ノードを差し込む(Shader to RGB)。速く、ざらつかない。オフで元に戻る
 Cycles: 材質は触らず、コンポジットで塗り直す(Shader to RGB が使えないため)
 
 塗り: 拡散光のパスを平均で割って段に分け、拡散色のパスに掛け直す(セル塗り)
 金属: 光沢のパスを桑原フィルターでならして段に分ける
 筆  : 塗りの全体に異方性の桑原フィルターと、絵の具のむら
 線  : 1/深度のラプラシアン(平らな面では0になる)と、法線のSobel → 太らせる → ノイズで揺らす
+
+「イラスト塗り」ノードは単体でも使える: シェーダーエディタの 追加(Shift+A) >「イラスト塗り」。
+どんなシェーダー(BSDF・発光・Mix など)でも Shader に受け取り、イラスト調にして出す。Cycles では元のシェーダーがそのまま出る。
 
 スクリプトから使うとき: import illust_look; illust_look.enable(scene, 影の濃さ=.6)
 """
@@ -41,13 +44,15 @@ SLIDERS = {
 }
 
 
-# EEVEE の塗り(全部の材質で共通)。名前: (初期値, 最大, 説明)
+# 「イラスト塗り」ノードのつまみ。名前: (初期値, 最大, 説明)。最後の1つ以外は、パネルから全部の材質をまとめて変えられる
 PAINT_SLIDERS = {
     "明るさの基準": (.8, 10, "日なたの明るさ。影だらけになるなら下げ、影が出ないなら上げる"),
     "影になる割合": (.6, 1, "基準の何倍より暗い所を影にするか"),
     "影の暗さ": (.5, 1, "影の段をどれだけ暗くするか"),
     "仕上がりの明るさ": (.9, 10, "日なたを塗る明るさ"),
+    "金属の照り": (0.0, 1, "映り込みを3段の明るさに分ける。金属は1、ふつうの物は0"),
 }
+SHARED = list(PAINT_SLIDERS)[:4]
 
 
 def _sock(socks, name):
@@ -178,11 +183,13 @@ def build():
 
 
 def build_paint():
-    """材質に差し込むノードグループ「イラスト塗り」を作って返す(EEVEE 専用)"""
+    """シェーダーを受け取り、イラスト調にして出すノードグループ「イラスト塗り」を作って返す"""
     g = bpy.data.node_groups.new(PAINT, "ShaderNodeTree")
-    for name, v in (("Base Color", (.8, .8, .8, 1)), ("Metallic", 0.0), ("Emission Color", (1, 1, 1, 1)), ("Emission Strength", 0.0)):
-        g.interface.new_socket(name, in_out="INPUT", socket_type="NodeSocketFloat" if isinstance(v, float) else "NodeSocketColor").default_value = v
-    g.interface.new_socket("BSDF", in_out="OUTPUT", socket_type="NodeSocketShader")
+    g.interface.new_socket("Shader", in_out="INPUT", socket_type="NodeSocketShader")
+    for name, (v, hi, text) in PAINT_SLIDERS.items():
+        s = g.interface.new_socket(name, in_out="INPUT", socket_type="NodeSocketFloat")
+        s.default_value, s.min_value, s.max_value, s.description = v, 0, hi, text
+    g.interface.new_socket("Shader", in_out="OUTPUT", socket_type="NodeSocketShader")
 
     def node(kind, inputs=(), **props):
         n = g.nodes.new(kind)
@@ -212,60 +219,90 @@ def build_paint():
         s = node("ShaderNodeSeparateColor", {0: rgb}).outputs
         return calc("MAXIMUM", calc("MAXIMUM", calc("MAXIMUM", s[0], s[1]), s[2]), 1e-4)
 
-    knob = {}
-    for name, (v, _, _) in PAINT_SLIDERS.items():
-        n = node("ShaderNodeValue", name=name, label=name)
-        n.outputs[0].default_value, knob[name] = v, n.outputs[0]
     I = node("NodeGroupInput").outputs
+    base, finish = calc("MAXIMUM", I["明るさの基準"], 1e-4), I["仕上がりの明るさ"]
 
-    # 白い面に当たる光だけを取り出し、段に分ける。光の色みは残す
-    light = node("ShaderNodeShaderToRGB", {0: node("ShaderNodeBsdfDiffuse", {"Color": (1, 1, 1, 1)}).outputs[0]}).outputs[0]
-    v = value(light)
-    tone = calc("DIVIDE", v, calc("MAXIMUM", knob["明るさの基準"], 1e-4))
-    band = calc("SUBTRACT", 1.0, calc("MULTIPLY", calc("SUBTRACT", 1.0, step(tone, knob["影になる割合"])), knob["影の暗さ"]))
+    # 白い面に当たる光を測り、段に分ける
+    v = value(node("ShaderNodeShaderToRGB", {0: node("ShaderNodeBsdfDiffuse", {"Color": (1, 1, 1, 1)}).outputs[0]}).outputs[0])
+    tone = calc("DIVIDE", v, base)
+    band = calc("SUBTRACT", 1.0, calc("MULTIPLY", calc("SUBTRACT", 1.0, step(tone, I["影になる割合"])), I["影の暗さ"]))
     band = calc("ADD", band, calc("MULTIPLY", step(tone, 1.5), .35))
     band = calc("ADD", band, calc("MULTIPLY", step(tone, 2.8), .7))
-    lit = calc("MULTIPLY", band, knob["仕上がりの明るさ"])
-    tint = scale(light, calc("DIVIDE", 1.0, v))
-    fill = mix(1.0, I["Base Color"], scale(tint, lit), "MULTIPLY")
+    lit = calc("MULTIPLY", band, finish)
 
+    # 元のシェーダーの色を「当たっている光」で割り、段に分けた光を掛け直す。物の色・模様・光の色みは残る
+    seen = node("ShaderNodeShaderToRGB", {0: I["Shader"]}).outputs
+    own = value(seen["Color"])
+    # 光より明るく見えている所(発光・照り返し)まで持ち上げない
+    gain = calc("MINIMUM", calc("DIVIDE", lit, v), calc("MAXIMUM", 1.0, calc("DIVIDE", lit, own)))
+    fill = scale(seen["Color"], gain)
     # 金属は映り込みの明るさを3段に
-    shine = node("ShaderNodeShaderToRGB", {0: node("ShaderNodeBsdfAnisotropic", {"Color": (1, 1, 1, 1), "Roughness": .3}).outputs[0]}).outputs[0]
-    s = calc("DIVIDE", value(shine), calc("MAXIMUM", knob["明るさの基準"], 1e-4))
+    s = calc("DIVIDE", own, base)
     glint = calc("ADD", calc("ADD", .45, calc("MULTIPLY", step(s, .35), .4)), calc("MULTIPLY", step(s, 1.2), 1.1))
-    metal = mix(1.0, I["Base Color"], scale(tint, calc("MULTIPLY", glint, knob["仕上がりの明るさ"])), "MULTIPLY")
-    paint = mix(1.0, mix(I["Metallic"], fill, metal), scale(I["Emission Color"], I["Emission Strength"]), "ADD")
-    g.links.new(node("ShaderNodeEmission", {0: paint}).outputs[0], node("NodeGroupOutput").inputs[0])
+    metal = scale(seen["Color"], calc("DIVIDE", calc("MULTIPLY", glint, finish), own))
+    paint = node("ShaderNodeEmission", {0: mix(I["金属の照り"], fill, metal)}).outputs[0]
+    hole = node("ShaderNodeBsdfTransparent", {0: scale((1, 1, 1), calc("SUBTRACT", 1.0, seen["Alpha"]))}).outputs[0]  # 透けている分
+    paint = node("ShaderNodeAddShader", {0: paint, 1: hole}).outputs[0]
+    # Cycles では Shader to RGB が何も返さないので、元のシェーダーをそのまま通す
+    works = calc("GREATER_THAN", calc("ADD", v, own), 3e-4)
+    g.links.new(node("ShaderNodeMixShader", {0: works, 1: I["Shader"], 2: paint}).outputs[0], node("NodeGroupOutput").inputs[0])
     return g
 
 
+def add_paint(nt, source=None):
+    """ノードツリー nt に「イラスト塗り」を足す。source(シェーダーの出力ソケット)を渡すと、そのすぐ後ろに挟む"""
+    n = nt.nodes.new("ShaderNodeGroup")
+    n.node_tree, n.width = bpy.data.node_groups.get(PAINT) or build_paint(), 200
+    if source:
+        b = source.node
+        n.location = b.location.x + b.width + 40, b.location.y
+        for to in [l.to_socket for l in source.links]:
+            nt.links.new(n.outputs[0], to)
+        nt.links.new(source, n.inputs["Shader"])
+        if b.type == "BSDF_PRINCIPLED":
+            m = b.inputs["Metallic"]
+            n.inputs["金属の照り"].default_value = m.default_value
+            if m.is_linked:
+                nt.links.new(m.links[0].from_socket, n.inputs["金属の照り"])
+    return n
+
+
+def paint_nodes():
+    return [(m.node_tree, n) for m in bpy.data.materials if m.node_tree and not m.library
+            for n in m.node_tree.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name.startswith(PAINT)]
+
+
 def paint_materials():
-    """Principled BSDF を使う全部の材質に「イラスト塗り」を差し込む"""
-    g = bpy.data.node_groups.get(PAINT) or build_paint()
+    """全部の材質に「イラスト塗り」を挟む。Principled BSDF があればその後ろ、無ければ出力の手前。手で入れてある材質は触らない"""
+    done = {nt for nt, _ in paint_nodes()}
     for m in bpy.data.materials:
-        if m.library or not m.node_tree:
-            continue
         nt = m.node_tree
-        if any(n.type == "GROUP" and n.node_tree == g for n in nt.nodes):
+        if m.library or not nt or nt in done:
             continue
-        for b in [n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"]:
-            n = nt.nodes.new("ShaderNodeGroup")
-            n.node_tree, n.location, n["source"] = g, (b.location.x + 280, b.location.y), b.name
-            for s in n.inputs:
-                src = b.inputs[s.name]
-                s.default_value = src.default_value
-                if src.is_linked:
-                    nt.links.new(src.links[0].from_socket, s)
-            for to in [l.to_socket for l in b.outputs[0].links]:
-                nt.links.new(n.outputs[0], to)
+        ends = [b.outputs[0] for b in nt.nodes if b.type == "BSDF_PRINCIPLED" and b.outputs[0].is_linked]
+        if not ends:
+            ends = {l.from_socket for o in nt.nodes if o.type == "OUTPUT_MATERIAL" for l in o.inputs["Surface"].links if l.from_node.type != "EMISSION"}
+        for s in ends:
+            add_paint(nt, s)["auto"] = True
 
 
 def unpaint_materials():
-    for m in bpy.data.materials:
-        for n in [n for n in (m.node_tree.nodes if m.node_tree else ()) if n.type == "GROUP" and "source" in n and n.node_tree and n.node_tree.name.startswith(PAINT)]:
+    """paint_materials() が挟んだノードだけを外す"""
+    for nt, n in paint_nodes():
+        if "auto" in n:
+            src = n.inputs["Shader"].links
             for to in [l.to_socket for l in n.outputs[0].links]:
-                m.node_tree.links.new(m.node_tree.nodes[n["source"]].outputs[0], to)
-            m.node_tree.nodes.remove(n)
+                if src:
+                    nt.links.new(src[0].from_socket, to)
+            nt.nodes.remove(n)
+
+
+def set_paint(name, v):
+    """つまみを、全部の材質でそろえる。このあと足すノードの初期値にもなる"""
+    g = bpy.data.node_groups.get(PAINT) or build_paint()
+    next(i for i in g.interface.items_tree if i.name == name).default_value = v
+    for _, n in paint_nodes():
+        n.inputs[name].default_value = v
 
 
 def look_node(scene):
@@ -306,7 +343,9 @@ def enable(scene, **sliders):
         paint_materials()
     for k, v in sliders.items():
         if k in PAINT_SLIDERS:
-            (bpy.data.node_groups.get(PAINT) or build_paint()).nodes[k].outputs[0].default_value = v
+            set_paint(k, v)
+            if hasattr(scene, "illust_look"):  # パネルの表示もそろえる
+                setattr(scene.illust_look, f"p{SHARED.index(k)}", v)
         else:
             n.inputs[k].default_value = v
     return n
@@ -323,9 +362,46 @@ def disable(scene):
         del scene[BACKUP]
 
 
-def painted():
-    g = bpy.data.node_groups.get(PAINT)
-    return g if g and g.users else None
+def _shared(i, name):
+    v, hi, text = PAINT_SLIDERS[name]
+    return bpy.props.FloatProperty(name=name, default=v, min=0, max=hi, description=text, update=lambda self, context: set_paint(name, getattr(self, f"p{i}")))
+
+
+class ILLUST_PG_paint(bpy.types.PropertyGroup):
+    __annotations__ = {f"p{i}": _shared(i, k) for i, k in enumerate(SHARED)}
+
+
+class ILLUST_OT_add_paint(bpy.types.Operator):
+    """シェーダーを受け取り、イラスト調にして出すノードを足す。シェーダーのノードを選んでいれば、その後ろに挟む"""
+    bl_idname, bl_label, bl_options = "illust_look.add_paint", "イラスト塗り", {"REGISTER", "UNDO"}
+
+    @classmethod
+    def poll(cls, context):
+        sp = context.space_data
+        return sp and sp.type == "NODE_EDITOR" and sp.tree_type == "ShaderNodeTree" and sp.edit_tree and not sp.edit_tree.library
+
+    def invoke(self, context, event):
+        context.space_data.cursor_location_from_region(event.mouse_region_x, event.mouse_region_y)
+        return self.execute(context)
+
+    def execute(self, context):
+        nt = context.space_data.edit_tree
+        b = nt.nodes.active
+        source = next((s for s in b.outputs if s.type == "SHADER" and s.enabled), None) if b and b.select else None
+        n = add_paint(nt, source)
+        if not source:
+            n.location = context.space_data.cursor_location
+        for o in nt.nodes:
+            o.select = o == n
+        nt.nodes.active = n
+        return {"FINISHED"}
+
+
+def menu(self, context):
+    if context.space_data.tree_type == "ShaderNodeTree":
+        self.layout.separator()
+        self.layout.operator_context = "INVOKE_DEFAULT"
+        self.layout.operator("illust_look.add_paint", icon="BRUSH_DATA")
 
 
 class ILLUST_OT_toggle(bpy.types.Operator):
@@ -347,8 +423,8 @@ class ILLUST_OT_reset(bpy.types.Operator):
 
     def execute(self, context):
         first = {k: v[0] for k, v in SLIDERS.items() if k != "コンポジットで塗る"}
-        if painted():
-            first.update({k: v[0] for k, v in PAINT_SLIDERS.items()})
+        if paint_nodes():
+            first.update({k: PAINT_SLIDERS[k][0] for k in SHARED})
         enable(context.scene, **first)
         return {"FINISHED"}
 
@@ -366,25 +442,29 @@ class ILLUST_PT_panel(bpy.types.Panel):
             lay.label(text="色がくすむときは、ビュー変換を Standard に", icon="INFO")
         col = lay.column()
         col.use_property_split = True
-        g = painted()
-        if g:
-            for k in PAINT_SLIDERS:
-                col.prop(g.nodes[k].outputs[0], "default_value", text=k)
+        own = n.inputs["コンポジットで塗る"].default_value == 0  # 材質側が塗っている
+        if own:
+            for i in range(len(SHARED)):
+                col.prop(context.scene.illust_look, f"p{i}")
         for k in ("線の色", *SLIDERS):
-            if g and k in ("影の濃さ", "影の範囲"):  # 材質側が塗るときは効かない
+            if own and k in ("影の濃さ", "影の範囲"):  # 材質側が塗るときは効かない
                 continue
             col.prop(n.inputs[k], "default_value", text=k)
         lay.operator("illust_look.reset", icon="LOOP_BACK")
 
 
-CLASSES = (ILLUST_OT_toggle, ILLUST_OT_reset, ILLUST_PT_panel)
+CLASSES = (ILLUST_PG_paint, ILLUST_OT_toggle, ILLUST_OT_reset, ILLUST_OT_add_paint, ILLUST_PT_panel)
 
 
 def register():
     for c in CLASSES:
         bpy.utils.register_class(c)
+    bpy.types.Scene.illust_look = bpy.props.PointerProperty(type=ILLUST_PG_paint)
+    bpy.types.NODE_MT_add.append(menu)
 
 
 def unregister():
+    bpy.types.NODE_MT_add.remove(menu)
+    del bpy.types.Scene.illust_look
     for c in reversed(CLASSES):
         bpy.utils.unregister_class(c)
