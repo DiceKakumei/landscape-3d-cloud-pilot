@@ -38,6 +38,8 @@ if zoom_lib.frames.isdigit():
     ILLUST, HOUR = divmod(HOUR, 10)  # 100万の位が1ならイラスト調
     zoom_lib.frames = str(code)
 aim, sun_col, sun_pow, sky_col, sky_pow, lamp_pow = HOURS[HOUR]
+if ILLUST and HOUR == 3:
+    sun_pow, sky_pow = .42, .26  # 塗りが平らになる分、夜の壁は明るめでないと絵柄が読めない
 
 C.update(s=1 / S, haze=(1.0, .86, .60), haze_depth=1e6, haze_pow=3.0)  # 霞は段ごとに変わり、1枚から切り出すと継ぎ目でずれるので使わない
 M.update(
@@ -440,7 +442,7 @@ if ILLUST:
     sys.path.insert(0, os.path.join(HERE, "..", "addons"))
     import illust_look
     C["height"] = 1260  # 壁の下端まで入れる(droste_spin.py は壁1枚の範囲だけから切り出す)
-    illust_look.enable(bpy.context.scene, **{"太い線の段差": .011 / 70, "細い線の段差": .0015 / 70})  # 平行投影のカメラが70離れている
+    illust_look.enable(bpy.context.scene, **{"太い線の段差": .035 / 70, "細い線の段差": .0015 / 70, "角の線": 6})  # 平行投影のカメラが70離れている
 finish("zoom_droste", [("窓の光", aim, sun_col, sun_pow, .05)], sky_col, sky_pow,
        sky=[(0, (.99, .90, .70)), (1, (.99, .90, .70))], levels=range(-2, 12))
 if band is not None:

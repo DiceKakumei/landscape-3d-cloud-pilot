@@ -109,6 +109,8 @@ def build():
 
     # ---- セル塗り ----
     light = clean(mix(1.0, I["Diffuse Direct"], I["Diffuse Indirect"], "ADD"))
+    # 段の境目がざらつかないように、影のふちを残したままならす
+    light = node("CompositorNodeKuwahara", "光をならす", {"Image": light, "Size": calc("MULTIPLY", px, 10.0), "Type": "Classic"}).outputs[0]
     lum = calc("MAXIMUM", bw(light), 1e-4)
     mean = calc("MAXIMUM", _sock(node("CompositorNodeLevels", "平均の光", {"Image": light}).outputs, "Mean"), 1e-4)
     tone = calc("DIVIDE", lum, mean)
@@ -132,8 +134,9 @@ def build():
     blot = node("ShaderNodeTexNoise", "絵の具のむら", {"Vector": uv, "Scale": 9.0, "Detail": 5.0, "Roughness": .6}).outputs[0]
     paint = mix(1.0, paint, gray(calc("ADD", 1.0, calc("MULTIPLY", calc("SUBTRACT", blot, .5), I["絵の具のむら"]))), "MULTIPLY")
     paint = node("CompositorNodeHueSat", "彩度", {"Image": paint, "Saturation": I["彩度"]}).outputs[0]
-    # 深度が無い所(空・背景)は塗り直しようがないので、元の絵をそのまま使う
-    paint = mix(calc("GREATER_THAN", I["Depth"], 1e6), paint, I["Image"])
+    # 面が無い所(空・背景)は塗り直しようがないので、元の絵をそのまま使う。深度の「遠い」の値はエンジンで違うので法線で見分ける
+    size = node("ShaderNodeVectorMath", "面があるか", {0: I["Normal"]}, operation="LENGTH")
+    paint = mix(calc("LESS_THAN", _sock(size.outputs, "Value"), .1), paint, I["Image"])
 
     # ---- 輪郭線 ----
     near = calc("DIVIDE", 1.0, calc("MAXIMUM", I["Depth"], 1e-6))
@@ -152,7 +155,8 @@ def build():
     line = calc("MULTIPLY", line, I["線の濃さ"], clamp=True)
 
     out = node("NodeGroupOutput", "出力")
-    g.links.new(mix(line, paint, I["線の色"]), out.inputs["Image"])
+    ink = mix(1.0, I["線の色"], mix(1.0, paint, (.4, .4, .4, 1), "MULTIPLY"), "DARKEN")  # 暗い場面で線のほうが明るくならないように
+    g.links.new(mix(line, paint, ink), out.inputs["Image"])
     g.links.new(line, out.inputs["線"])
     return g
 
