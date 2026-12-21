@@ -140,5 +140,45 @@ def px(name):
 gap = float(np.abs(px("5_ノード前_Cycles.png") - px("6_ノード後_Cycles.png")).mean())
 print("Cyclesでの差", gap)
 assert gap < .01, "Cyclesで元のシェーダーが出ていない"
-bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "ノード見本.blend"), compress=True)
+
+# ---- 材質ごとの輪郭線(コンポジットなし) ----
+def faces(ob):
+    return len(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.polygons)
+
+
+heads = [o for o in sc.objects if o.name.startswith("Suzanne")]
+mats = [o.data.materials[0] for o in heads]
+plain, HEAD = faces(heads[0]), heads[0].name
+mats[0].illust_outline.on = True
+assert faces(heads[0]) == plain * 2 and faces(heads[1]) == plain, "線が、その材質の物だけに付いていない"
+mats[0].illust_outline.on = False
+assert faces(heads[0]) == plain and not any(m.type == "NODES" for m in heads[0].modifiers), "オフにしても線が残る"
+heads[1].data.materials.append(mats[0])  # 1つの物に材質が2つ。線は片方の面だけに付く
+for f in heads[1].data.polygons:
+    f.material_index = int(f.center.x > 0)
+half = sum(f.material_index for f in heads[1].evaluated_get(bpy.context.evaluated_depsgraph_get()).data.polygons)
+mats[0].illust_outline.on = True
+assert faces(heads[1]) == plain + half, "材質2つの物で、線の付く面が違う"
+for i, w, c in ((2, .02, None), (3, .03, (.3, .02, .02)), (4, .01, None), (6, .05, (.02, .15, .05))):
+    o = mats[i].illust_outline
+    o.on, o.width = True, w
+    if c:
+        o.color = c
+shot("7_材質の輪郭線_EEVEE.png")
+r.engine = "CYCLES"
+shot("8_材質の輪郭線_Cycles.png")
+bpy.ops.illust_look.toggle()  # 全体のイラスト調と一緒に使っても、線の材質には塗りが入らない
+bpy.ops.illust_look.toggle()
+r.engine = "BLENDER_EEVEE"
+bpy.ops.illust_look.toggle()
+assert not any(n.type == "GROUP" for m in bpy.data.materials if m.name.startswith(look.OUTLINE) for n in m.node_tree.nodes), "線の材質に塗りが入った"
+bpy.ops.illust_look.toggle()
+blend = os.path.join(out, "ノードと輪郭線の見本.blend")
+bpy.ops.wm.save_as_mainfile(filepath=blend, compress=True)
+bpy.ops.wm.open_mainfile(filepath=blend)
+m = bpy.data.materials["ShaderNodeBsdfPrincipled"]
+m.illust_outline.width = .04
+assert m.illust_outline.on and faces(bpy.data.objects[HEAD]) == plain * 2, "保存して開き直すと線が消える"
+m.illust_outline.on = False
+assert faces(bpy.data.objects[HEAD]) == plain, "開き直したあと、線を外せない"
 print("OK: 入れる・オン・オフ・初期値・保存して開き直す")

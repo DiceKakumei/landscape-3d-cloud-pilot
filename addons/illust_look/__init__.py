@@ -15,11 +15,15 @@ Cycles: 材質は触らず、コンポジットで塗り直す(Shader to RGB が
 「イラスト塗り」ノードは単体でも使える: シェーダーエディタの 追加(Shift+A) >「イラスト塗り」。
 どんなシェーダー(BSDF・発光・Mix など)でも Shader に受け取り、イラスト調にして出す。Cycles では元のシェーダーがそのまま出る。
 
+輪郭線は材質ごとにも付けられる: マテリアルプロパティ >「イラスト調の輪郭線」。その材質の面だけを少しふくらませ、
+裏返して縁だけ見せる(ジオメトリノード)。コンポジットは要らず、EEVEE でも Cycles でも出る。
+
 スクリプトから使うとき: import illust_look; illust_look.enable(scene, 影の濃さ=.6)
 """
 import bpy
 
 GROUP, TREE, BACKUP, PAINT = "イラスト調", "イラスト調の出力", "illust_look_previous", "イラスト塗り"
+OUTLINE, INK, INK_COLOR = "イラスト調の輪郭線", "illust_look_ink", (.012, .014, .045)
 OLD = {"Diffuse Direct": "DiffDir", "Diffuse Indirect": "DiffInd", "Diffuse Color": "DiffCol", "Glossy Direct": "GlossDir",
        "Glossy Indirect": "GlossInd", "Glossy Color": "GlossCol", "Emission": "Emit", "Depth": "Z"}
 PASSES = [("Image", (0, 0, 0, 1)), ("Depth", 1.0), ("Normal", (0, 0, 1)),
@@ -277,7 +281,7 @@ def paint_materials():
     done = {nt for nt, _ in paint_nodes()}
     for m in bpy.data.materials:
         nt = m.node_tree
-        if m.library or not nt or nt in done:
+        if m.library or not nt or nt in done or m.name.startswith(OUTLINE):
             continue
         ends = [b.outputs[0] for b in nt.nodes if b.type == "BSDF_PRINCIPLED" and b.outputs[0].is_linked]
         if not ends:
@@ -303,6 +307,82 @@ def set_paint(name, v):
     next(i for i in g.interface.items_tree if i.name == name).default_value = v
     for _, n in paint_nodes():
         n.inputs[name].default_value = v
+
+
+def build_outline():
+    """材質「材質」の面を太さの分ふくらませ、裏返して「線の材質」にし、元の形に足すジオメトリノード"""
+    g = bpy.data.node_groups.new(OUTLINE, "GeometryNodeTree")
+    g.is_modifier = True
+    for name, kind in (("Geometry", "Geometry"), ("材質", "Material"), ("線の材質", "Material"), ("太さ", "Float")):
+        g.interface.new_socket(name, in_out="INPUT", socket_type="NodeSocket" + kind)
+    g.interface.new_socket("Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+
+    def node(kind, inputs=(), **props):
+        n = g.nodes.new(kind)
+        n.location = 200 * len(g.nodes), 0
+        for k, v in props.items():
+            setattr(n, k, v)
+        for k, v in dict(inputs).items():
+            g.links.new(v, n.inputs[k])
+        return n
+
+    I = node("NodeGroupInput").outputs
+    size = node("GeometryNodeObjectInfo", {"Object": node("GeometryNodeSelfObject").outputs[0]}).outputs["Scale"]  # 物の拡大縮小で線の太さが変わらないように
+    push = node("ShaderNodeVectorMath", {0: node("GeometryNodeInputNormal").outputs[0], 1: size}, operation="DIVIDE").outputs[0]
+    push = node("ShaderNodeVectorMath", {0: push, "Scale": I["太さ"]}, operation="SCALE").outputs[0]
+    fat = node("GeometryNodeSetPosition", {"Geometry": I["Geometry"], "Offset": push}).outputs[0]
+    pick = node("GeometryNodeMaterialSelection", {"Material": I["材質"]}).outputs[0]
+    fat = node("GeometryNodeSeparateGeometry", {"Geometry": fat, "Selection": pick}, domain="FACE").outputs[0]
+    fat = node("GeometryNodeFlipFaces", {0: fat}).outputs[0]
+    fat = node("GeometryNodeSetMaterial", {"Geometry": fat, "Material": I["線の材質"]}).outputs[0]
+    both = node("GeometryNodeJoinGeometry", {0: I["Geometry"]})
+    g.links.new(fat, both.inputs[0])
+    g.links.new(both.outputs[0], node("NodeGroupOutput").inputs[0])
+    return g
+
+
+def build_ink(mat):
+    """線の材質。カメラから見て裏の面(=手前側のふくらみ)と、影・映り込みには出ない"""
+    ink = bpy.data.materials.new(f"{OUTLINE}_{mat.name}")
+    ink.use_nodes = True
+    ink.use_backface_culling = True
+    nt = ink.node_tree
+    nt.nodes.clear()
+    N = nt.nodes.new
+    back, ray, em, clear, mix, out = (N("ShaderNode" + k) for k in ("NewGeometry", "LightPath", "Emission", "BsdfTransparent", "MixShader", "OutputMaterial"))
+    show = N("ShaderNodeMath")
+    show.operation = "SUBTRACT"
+    show.use_clamp = True
+    for i, n in enumerate((back, ray, show, em, clear, mix, out)):
+        n.location = 200 * i, 0
+    for a, b in ((ray.outputs["Is Camera Ray"], show.inputs[0]), (back.outputs["Backfacing"], show.inputs[1]), (show.outputs[0], mix.inputs[0]),
+                 (clear.outputs[0], mix.inputs[1]), (em.outputs[0], mix.inputs[2]), (mix.outputs[0], out.inputs["Surface"])):
+        nt.links.new(a, b)
+    return ink
+
+
+def set_outline(mat, on=True, width=.02, color=INK_COLOR):
+    """材質 mat が付いた物すべてに、輪郭線を付ける・外す。width は実寸(m)"""
+    g = bpy.data.node_groups.get(OUTLINE) or build_outline()
+    ids = {i.name: i.identifier for i in g.interface.items_tree if i.in_out == "INPUT"}
+    ink = mat.get(INK)
+    if on:
+        if ink is None:
+            ink = mat[INK] = build_ink(mat)
+        next(n for n in ink.node_tree.nodes if n.type == "EMISSION").inputs[0].default_value = (*color[:3], 1)
+    for ob in bpy.data.objects:
+        if ob.type != "MESH" or ob.library:
+            continue
+        mod = next((m for m in ob.modifiers if m.type == "NODES" and m.node_group == g and m[ids["材質"]] == mat), None)
+        if on and any(s.material == mat for s in ob.material_slots):
+            if mod is None:
+                mod = ob.modifiers.new(OUTLINE, "NODES")
+                mod.node_group = g
+                mod[ids["材質"]], mod[ids["線の材質"]] = mat, ink
+            mod[ids["太さ"]] = width
+            ob.update_tag()
+        elif mod:
+            ob.modifiers.remove(mod)
 
 
 def look_node(scene):
@@ -404,6 +484,45 @@ def menu(self, context):
         self.layout.operator("illust_look.add_paint", icon="BRUSH_DATA")
 
 
+def _outline(self, context):
+    set_outline(self.id_data, self.on, self.width, self.color)
+
+
+class ILLUST_PG_outline(bpy.types.PropertyGroup):
+    on: bpy.props.BoolProperty(name="輪郭線", description="この材質が付いた物に輪郭線を付ける", update=_outline)
+    width: bpy.props.FloatProperty(name="太さ", default=.02, min=0, soft_max=.2, step=.1, precision=4, subtype="DISTANCE", update=_outline)
+    color: bpy.props.FloatVectorProperty(name="色", default=INK_COLOR, size=3, min=0, max=1, subtype="COLOR", update=_outline)
+
+
+class ILLUST_OT_outline_refresh(bpy.types.Operator):
+    """あとからこの材質を付けた物にも、輪郭線を付ける"""
+    bl_idname, bl_label, bl_options = "illust_look.outline_refresh", "同じ材質の物に付け直す", {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        _outline(context.material.illust_outline, context)
+        return {"FINISHED"}
+
+
+class ILLUST_PT_outline(bpy.types.Panel):
+    bl_idname, bl_label = "ILLUST_PT_outline", "イラスト調の輪郭線"
+    bl_space_type, bl_region_type, bl_context = "PROPERTIES", "WINDOW", "material"
+
+    @classmethod
+    def poll(cls, context):
+        return context.material and not context.material.library
+
+    def draw_header(self, context):
+        self.layout.prop(context.material.illust_outline, "on", text="")
+
+    def draw(self, context):
+        o, col = context.material.illust_outline, self.layout.column()
+        col.use_property_split, col.active = True, o.on
+        col.prop(o, "width")
+        col.prop(o, "color")
+        if o.on:
+            col.operator("illust_look.outline_refresh", icon="FILE_REFRESH")
+
+
 class ILLUST_OT_toggle(bpy.types.Operator):
     """イラスト調のコンポジットをオン・オフする。オフにすると、前のコンポジットに戻る"""
     bl_idname, bl_label, bl_options = "illust_look.toggle", "イラスト調の切り替え", {"REGISTER", "UNDO"}
@@ -453,18 +572,19 @@ class ILLUST_PT_panel(bpy.types.Panel):
         lay.operator("illust_look.reset", icon="LOOP_BACK")
 
 
-CLASSES = (ILLUST_PG_paint, ILLUST_OT_toggle, ILLUST_OT_reset, ILLUST_OT_add_paint, ILLUST_PT_panel)
+CLASSES = (ILLUST_PG_paint, ILLUST_PG_outline, ILLUST_OT_outline_refresh, ILLUST_OT_toggle, ILLUST_OT_reset, ILLUST_OT_add_paint, ILLUST_PT_panel, ILLUST_PT_outline)
 
 
 def register():
     for c in CLASSES:
         bpy.utils.register_class(c)
     bpy.types.Scene.illust_look = bpy.props.PointerProperty(type=ILLUST_PG_paint)
+    bpy.types.Material.illust_outline = bpy.props.PointerProperty(type=ILLUST_PG_outline)
     bpy.types.NODE_MT_add.append(menu)
 
 
 def unregister():
     bpy.types.NODE_MT_add.remove(menu)
-    del bpy.types.Scene.illust_look
+    del bpy.types.Scene.illust_look, bpy.types.Material.illust_outline
     for c in reversed(CLASSES):
         bpy.utils.unregister_class(c)
