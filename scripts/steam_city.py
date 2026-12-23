@@ -340,10 +340,12 @@ def facade(W, H, R, lod=0, lit=.22, fh=3.3, skip_top=0.0, street=False, plain=Fa
                     box("trim", u - a * .4, u + a * .4, -.64, -.6, z + .9 + i * a * .17, z + .95 + i * a * .17)
                 pipe("copper", [(u + a * .3, -.3, z + .8 + a * .8), (u + a * .3, -.3, z + fh * .85), (u + bw * .45, -.3, z + fh * .85), (u + bw * .45, 0, z + fh * .85)], .08, 6)
             elif k < .9:    # 羽目板
-                w, h = bw * .7, fh * .6
-                box("wall_c", u - w / 2, u + w / 2, -.12, 0, z + .6, z + .6 + h)
-                for i in range(5):
-                    box("trim", u - w / 2 + w * i / 4 - .03, u - w / 2 + w * i / 4 + .03, -.17, 0, z + .6, z + .6 + h)
+                def boards(a, w, z=z, h=fh * .6):
+                    n = max(2, round(w / (bw * .7) * 4)); box("wall_c", a - w / 2, a + w / 2, -.12, 0, z + .6, z + .6 + h)
+                    for i in range(n + 1):
+                        box("trim", a - w / 2 + w * i / n - .03, a - w / 2 + w * i / n + .03, -.17, 0, z + .6, z + .6 + h)
+                o = [((a - w / 2 - .1, -.36, z + .5, a + w / 2 + .1, .1, z + .7 + fh * .6), lambda a=a, w=w, f=boards: f(a, w)) for w in (bw * q for q in (.7, .5, .35, .22)) for a in sorted((u + i * .2 for i in range(-9, 10) if abs(i * .2) <= (bw - .4 - w) / 2 + 1e-6), key=lambda a: abs(a - u))]
+                later("boards", o[0], lambda o=o: o[1:])
         if lod == 0 and not plain and R.random() < .5:   # ひさし
             z1 = z + fh * .86; m = "cloth_r" if R.random() < .5 else "tin"
 
@@ -693,8 +695,8 @@ def stairs():
                 rail(P(a, -.4, z), P(a, -1.45, z), 1.05, "brass_d", .5)
             elif v0:
                 rail(P(e0, -.1, z), P(e1, -.1, z), 1.05, "brass_d", .6)
-        for d in (d0 + .1, a, b, d1 - .1):                                       # 柱
-            tube("iron", [P(d, -2.5, za), P(d, -2.5, zb)], .1, 6)
+        for d in (d0 + .1, a, b, d1 - .1):                                       # 柱。向こう側は、1つ下の踊り場の手すりまで
+            tube("iron", [P(d, -2.5, za + 1.05 if d < (a + b) / 2 else za - h + 1.05), P(d, -2.5, zb)], .1, 6)
         if v0:
             for d in (d0 + .1, d1 - .1):
                 tube("iron", [P(d, -.1, za - .3), P(d, -.1, zb)], .1, 6); tube("iron", [P(d, -2.5, zb), spot(side, k, d, 0, zb - 4)], .12, 6)
