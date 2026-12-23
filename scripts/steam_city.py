@@ -41,6 +41,42 @@ def add(m, vs, fs):
     Fc.extend(tuple(i + o for i in f) for f in fs)
 
 
+SOLID, WAIT, TALLY = [], [], {"pipe": 0}
+
+
+def solid(a, b, r, hard=True):
+    """窓が避ける物(太さrの線分)。hard=Falseは扉が避けなくてよい物"""
+    SOLID.append((XF[-1] @ Vector(a), XF[-1] @ Vector(b), r, hard))
+
+
+def later(name, first, more, door=False):
+    """管などが全部そろってから置く。first=(箱, 描く関数)。当たるときは more() の中から、当たらない最初の案にする"""
+    WAIT.append((name, XF[-1].copy(), LAYER[-1], first, more, door))
+
+
+def settle():
+    import numpy as np
+    for door in (True, False):
+        S = [q for q in SOLID if q[3] or not door]; A, B = (np.array([q[i][:] for q in S]) for i in (0, 1)); r_ = np.array([q[2] for q in S]); D = B - A; DD = np.maximum((D * D).sum(1), 1e-9)
+        for name, X, lay, first, more, dr in WAIT:
+            if dr != door:
+                continue
+            b = first[0]; c = np.array((X @ Vector([(b[i] + b[i + 3]) / 2 for i in range(3)]))[:]); reach = math.dist(b[:3], b[3:]) / 2 + (30 if door else 3)
+            t = np.clip(((c - A) * D).sum(1) / DD, 0, 1); near = np.where(((A + D * t[:, None] - c) ** 2).sum(1) < (reach + r_) ** 2)[0]; pick = first; moved = "kept"
+            if len(near):
+                M = np.array(X.inverted()); P, Q = (V[near] @ M[:3, :3].T + M[:3, 3] for V in (A, B)); d = Q - P; d[np.abs(d) < 1e-9] = 1e-9; rr = r_[near][:, None]
+
+                def hit(b):
+                    u, v = (np.array(b[:3]) - rr - P) / d, (np.array(b[3:]) + rr - P) / d
+                    return bool((np.maximum(np.minimum(u, v).max(1), 0) <= np.minimum(np.maximum(u, v).min(1), 1)).any())
+                if hit(first[0]):
+                    pick = next((q for q in more() if not hit(q[0])), None); moved = "moved" if pick else "dropped"
+            TALLY[f"{name} {moved}"] = TALLY.get(f"{name} {moved}", 0) + 1
+            if pick:
+                XF.append(X); LAYER.append(lay); pick[1](); XF.pop(); LAYER.pop()
+    print("settle", dict(sorted(TALLY.items())), flush=True)
+
+
 CUBE = [(0, 2, 3, 1), (4, 5, 7, 6), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2), (1, 3, 7, 5)]
 
 
@@ -81,7 +117,9 @@ def tube(m, pts, r, seg=8, r1=None):
 
 def pipe(m, pts, r, seg=10, flange=None, step=6.0):
     """折れ線の管。角は必ずエルボにする。flange=継手の材質"""
-    pts = [Vector(p) for p in pts]; out = [pts[0]]
+    pts = [Vector(p) for p in pts]; out = [pts[0]]; TALLY["pipe"] += 1
+    for a, b in zip(pts, pts[1:]):
+        solid(a, b, r * (1.32 if flange else 1))
     for a, b, c in zip(pts, pts[1:], pts[2:]):
         d1, d2 = (b - a), (c - b)
         R = min(r * 2.2, d1.length * .45, d2.length * .45)
@@ -188,8 +226,32 @@ def clutter(W, D, R, n, m="iron"):
 
 
 # ---------- 壁 ----------
-def window(u, z, w, h, R, lit=.3, arch=False, lod=0):
-    g = "lit" if R.random() < (lit if lit > .5 else lit * .5) else R.choice(("glass", "glass", "glass_t"))
+def glass(R, lit):
+    return "lit" if R.random() < (lit if lit > .5 else lit * .5) else R.choice(("glass", "glass", "glass_t"))
+
+
+def windows(u, z, w, h, g, arch, lod, cell):
+    """窓の案。元の場所から近く、元の大きさに近い順。cell=動かしてよい範囲(左, 右, 下, 上)"""
+    out = []
+    for sw in (1, .75, .55, .4):
+        for sh in (1, .65):
+            W, H = w * sw, h * sh
+            if W < .5 or arch and H < W / 2 + .2:
+                continue
+            for i in range(-9, 10):
+                for j in range(-5, 6):
+                    a, b = u + i * .25, z + j * .35
+                    if (i == 0 or cell[0] <= a - W / 2 - .2 and a + W / 2 + .2 <= cell[1]) and (j == 0 or cell[2] <= b - .15 and b + H + .15 <= cell[3]):
+                        out.append((abs(a - u) + .7 * abs(b - z) + 1.2 * (w - W) + .8 * (h - H), a, b, W, H))
+    return [((a - W / 2 - .2, -.36, b - .16, a + W / 2 + .2, .25, b + H + .16), lambda a=a, b=b, W=W, H=H: pane(a, b, W, H, g, arch, lod)) for _, a, b, W, H in sorted(out)]
+
+
+def window(u, z, w, h, R, lit=.3, arch=False, lod=0, cell=(0, 0, 0, 0)):
+    g = glass(R, lit)
+    later("window", ((u - w / 2 - .2, -.36, z - .16, u + w / 2 + .2, .25, z + h + .16), lambda: pane(u, z, w, h, g, arch, lod)), lambda: windows(u, z, w, h, g, arch, lod, cell))
+
+
+def pane(u, z, w, h, g, arch, lod):
     if arch:
         n = 8; pts = [(u + w / 2 * math.cos(math.pi * i / n), z + h - w / 2 + w / 2 * math.sin(math.pi * i / n)) for i in range(n + 1)]
         ol = [(u - w / 2, z), (u + w / 2, z)] + pts
@@ -214,6 +276,20 @@ def door(u, z):
     ball("brass", (u + .36, -.4, z + 1.05), .06, seg=6); box("wall_c", u - .85, u + .85, -.75, 0, z - .1, z + .08)
 
 
+def cliff_door(u, z, W):
+    """歩廊に出る扉。管や階段に当たるときは、横へずらす"""
+    def put(u):
+        door(u, z); solid((u, -.1, z + .7), (u, -.1, z + 2.1), .9)
+    opts = lambda: [((a - .9, -.8, z + .15, a + .9, .1, z + 2.8), lambda a=a: put(a)) for a in sorted([1.1 + i * .3 for i in range(int((W - 2.2) / .3) + 1)], key=lambda a: abs(a - u))]
+    later("door", ((u - .9, -.8, z + .15, u + .9, .1, z + 2.8), lambda: put(u)), opts, True)
+
+
+def bays(name, nb, bw, z0, z1, out, draw):
+    """横に長い物(ベランダ・ひさし)。管が通る所を避けて、いちばん長く残る区間に付ける"""
+    o = [((i * bw, -out, z0, j * bw, 0, z1), lambda i=i, j=j: draw(i, j)) for i in range(nb) for j in range(i + 1, nb + 1)]
+    o.sort(key=lambda q: q[0][0] - q[0][3]); later(name, o[0], lambda: o[1:])
+
+
 def facade(W, H, R, lod=0, lit=.22, fh=3.3, skip_top=0.0, street=False, plain=False):
     nf = max(1, int((H - skip_top) / fh)); fh = (H - skip_top) / nf
     nb = max(1, int(W / (2.7 if lod < 2 else 3.6))); bw = W / nb
@@ -223,35 +299,40 @@ def facade(W, H, R, lod=0, lit=.22, fh=3.3, skip_top=0.0, street=False, plain=Fa
         box("trim" if R.random() < .6 else "wall_c", -.1, W + .1, -d, 0, z - .14, z + .1)
         arch = R.random() < .22; bal = lod < 2 and R.random() < .2 and not plain and not (street and f == 0)
         entry = R.randrange(nb)
-        if bal:
-            box("wall_c", 0, W, -1.3, 0, z - .12, z + .06)
-            rail((0, -1.25, z + .06), (W, -1.25, z + .06), 1.0, gap=.8 if lod == 0 else 1.4)
-            for i in range(nb + 1):
+        def balcony(i0, i1, z=z):
+            box("wall_c", i0 * bw, i1 * bw, -1.3, 0, z - .12, z + .06)
+            rail((i0 * bw, -1.25, z + .06), (i1 * bw, -1.25, z + .06), 1.0, gap=.8 if lod == 0 else 1.4)
+            for i in range(i0, i1 + 1):
                 add("iron", [(i * bw - .06, 0, z - 1.0), (i * bw + .06, 0, z - 1.0), (i * bw - .06, -1.1, z - .1), (i * bw + .06, -1.1, z - .1), (i * bw - .06, 0, z - .1), (i * bw + .06, 0, z - .1)],
                     [(0, 1, 3, 2), (0, 2, 4), (1, 5, 3), (2, 3, 5, 4)])
+        if bal:
+            bays("balcony", nb, bw, z - .15, z + 1.15, 1.35, balcony)
         for b in range(nb):
-            u, k = (b + .5) * bw, R.random()
+            u, k = (b + .5) * bw, R.random(); cell = (b * bw + .2, (b + 1) * bw - .2, z + .3, z + fh - .3)
             if street and f == 0 and lod < 2:
                 if b == entry:
                     door(u, z)
                 else:
-                    window(u, z + .75, bw * .72, fh * .5, R, .6, False, lod)
+                    window(u, z + .75, bw * .72, fh * .5, R, .6, False, lod, cell)
                 continue
             if plain and .56 <= k < .78:
                 k = .5
             if lod == 2:
                 if k < .75:
-                    window(u, z + fh * .3, bw * R.uniform(.35, .65), fh * .42, R, lit, False, 2)
+                    window(u, z + fh * .3, bw * R.uniform(.35, .65), fh * .42, R, lit, False, 2, cell)
                 continue
             if k < .56:
-                window(u, z + fh * .26, bw * R.choice((.42, .55, .7)), fh * R.choice((.45, .55)), R, lit, arch, lod)
+                window(u, z + fh * .26, bw * R.choice((.42, .55, .7)), fh * R.choice((.45, .55)), R, lit, arch, lod, cell)
             elif k < .68:   # 張り出し
-                w, h, o = bw * .8, fh * .8, R.uniform(.5, 1.3)
-                box(R.choice(("wall_a", "wall_b", "wall_c")), u - w / 2, u + w / 2, -o, 0, z + .2, z + .2 + h)
-                with at(Matrix.Translation((u - w / 2, -o, z + .2))):
-                    window(w / 2, h * .28, w * .6, h * .5, R, .5, False, lod)
-                    s = [(-.2, -.3, h), (w + .2, -.3, h), (w + .2, o, h + .6), (-.2, o, h + .6)]
-                    add("copper", s + [(x, y, q + .1) for x, y, q in s], [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (3, 0, 4, 7)])
+                w, h, o = bw * .8, fh * .8, R.uniform(.5, 1.3); m = R.choice(("wall_a", "wall_b", "wall_c")); g = glass(R, .5)
+
+                def oriel(u=u, z=z, w=w, h=h, o=o, m=m, g=g):
+                    box(m, u - w / 2, u + w / 2, -o, 0, z + .2, z + .2 + h)
+                    with at(Matrix.Translation((u - w / 2, -o, z + .2))):
+                        pane(w / 2, h * .28, w * .6, h * .5, g, False, lod)
+                        q = [(-.2, -.3, h), (w + .2, -.3, h), (w + .2, o, h + .6), (-.2, o, h + .6)]
+                        add("copper", q + [(x, y, c + .1) for x, y, c in q], [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (3, 0, 4, 7)])
+                later("oriel", ((u - w / 2 - .2, -o - .35, z + .2, u + w / 2 + .2, .1, z + h + .9), oriel), lambda u=u, z=z, g=g, cell=cell: windows(u, z + fh * .26, bw * .6, fh * .5, g, False, lod, cell))
             elif k < .78:   # 機械の箱と管
                 a = R.uniform(.7, 1.2)
                 box("iron", u - a / 2, u + a / 2, -.6, 0, z + .8, z + .8 + a * .8)
@@ -264,8 +345,12 @@ def facade(W, H, R, lod=0, lit=.22, fh=3.3, skip_top=0.0, street=False, plain=Fa
                 for i in range(5):
                     box("trim", u - w / 2 + w * i / 4 - .03, u - w / 2 + w * i / 4 + .03, -.17, 0, z + .6, z + .6 + h)
         if lod == 0 and not plain and R.random() < .5:   # ひさし
-            z1 = z + fh * .86; s = [(0, -1.2, z1 - .5), (W, -1.2, z1 - .5), (W, 0, z1), (0, 0, z1)]
-            add("cloth_r" if R.random() < .5 else "tin", s + [(x, y, q + .07) for x, y, q in s], [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (3, 0, 4, 7)])
+            z1 = z + fh * .86; m = "cloth_r" if R.random() < .5 else "tin"
+
+            def awning(i0, i1, z1=z1, m=m):
+                a, b = i0 * bw, i1 * bw; q = [(a, -1.2, z1 - .5), (b, -1.2, z1 - .5), (b, 0, z1), (a, 0, z1)]
+                add(m, q + [(x, y, c + .07) for x, y, c in q], [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (3, 0, 4, 7)])
+            bays("awning", nb, bw, z1 - .5, z1 + .07, 1.2, awning)
     for b in range(nb + 1):
         if R.random() < .45:
             box("wall_c", b * bw - .18, b * bw + .18, -.28, 0, 0, H - skip_top)
@@ -465,6 +550,44 @@ for y0_, D_, z_ in STONE:                                             # 橋の�
             k_ = next(k for k in range(len(YS) - 1) if YS[k] <= y_ <= YS[k + 1]); assert flat(s_, k_, span(s_, k_, y_, y_, 0)[0], 0) == z_, (s_, y_)
 
 
+# 折り返し階段: 岸, 区間, 区間の手前からの距離, 上の高さ, 下の高さ, 岸からの位置(0=道から歩廊へ。-WALK_W=歩廊の外側に付けて、さらに下の歩廊へ)
+STAIRS = [(-1, 2, 5.2, 19, 6, 0), (1, 4, 2, 17.5, 6, 0), (-1, 5, 2, 18, 6, 0), (1, 7, 3, 19, 6, 0),
+          (-1, 3, .3, 6, -6, -WALK_W), (1, 3, 5, 6, -6, -WALK_W), (-1, 6, 1.5, -6, -19, -WALK_W), (1, 4, 4.1, -6, -19, -WALK_W)]
+LAND = 1.3                                                             # 踊り場の奥行き
+
+
+def flight(za, zb):
+    """4つに折り返す階段の (1つの段数, 全体の長さ)。蹴上げ約17cm・踏面28cm"""
+    n = round((za - zb) / 4 / .17); return n, n * .28 + 2 * LAND
+
+
+def stair_y(t):
+    side, k, d0, za, zb, v0 = t; q = [spot(side, k, d, v0 + v).y for d in (d0, d0 + flight(za, zb)[1]) for v in (0, -2.6)]; return min(q), max(q)
+
+
+def openings(side, k, z):
+    """高さzの床で、階段へ出るために手すりを空ける所"""
+    return [(d0, d0 + LAND) for s, j, d0, za, zb, v0 in STAIRS if (s, j) == (side, k) and (z == za or v0 and z == zb)]
+
+
+for t_ in STAIRS:                                                      # 橋・機械の床・区間の端とぶつからない
+    a_, b_ = stair_y(t_); assert t_[2] + flight(*t_[3:5])[1] < seg_len(*t_[:2]) - .9, t_
+    assert t_[5] or flat(t_[0], t_[1], t_[2] + LAND / 2) == t_[3], t_
+    for y_, D_, z_ in (TRUSS if t_[5] else STONE):
+        assert not (y_ < b_ and y_ + D_ > a_ and t_[4] - 1 < z_ < t_[3] + 4), (t_, a_, b_, y_)
+    for s_, y_, z_, w_, D_ in DECKS:
+        assert not (t_[5] and s_ == t_[0] and y_ < b_ - .3 and y_ + D_ > a_ + .3 and t_[4] <= z_ <= t_[3]), (t_, a_, b_, y_)
+
+
+def dodge(y, offs, z, r):
+    """谷を渡る管が階段を貫かないように、奥行きをずらす"""
+    zone = [(*stair_y(t), t[4] - .5, t[3] + 2.2) for t in STAIRS]
+    for d in sorted((i * .5 for i in range(-80, 81)), key=abs):
+        if 34 <= y + d <= 185 and not any(a - 1.35 * r - .2 < y + d + o < b + 1.35 * r + .2 and lo - r < z < hi + r for a, b, lo, hi in zone for o in offs):
+            return y + d
+    raise AssertionError((y, z, r))
+
+
 def lod_at(y):
     return 0 if y < 66 else 1 if y < 135 else 2
 
@@ -496,7 +619,7 @@ def tiles(x0, x1, y0, y1, R):
 
 def mouth(u, z, r, R):
     """崖から突き出した太い管の口(壁の座標系)"""
-    L = R.uniform(1.2, 3)
+    L = R.uniform(1.2, 3); solid((u, 0, z), (u, -L, z), r * 1.25)
     with at(Matrix.Translation((u, 0, z)) @ Matrix.Rotation(math.pi / 2, 4, "X")):
         lathe("canal_o", (0, 0, 0), [(r * 1.25, 0), (r * 1.25, .3), (r, .3), (r, L - .3), (r * 1.18, L - .3), (r * 1.18, L), (r * .86, L), (r * .86, L - .25), (.02, L - .3)], 20)
         lathe("canal", (0, 0, L - .24), [(r * .84, 0), (.01, .01)], 20)
@@ -504,7 +627,7 @@ def mouth(u, z, r, R):
 
 def street(side, k, R, wall_m):
     """道: 平らな面、階段・スロープ、岸側の縁石と手すり(橋の入口は空ける)"""
-    z = LEVEL[side][k]; pts = profile(side, k); gaps = [span(side, k, y, y + D, 0) for y, D, _ in STONE]
+    z = LEVEL[side][k]; pts = profile(side, k); gaps = [span(side, k, y, y + D, 0) for y, D, _ in STONE] + openings(side, k, z)
     prism(wall_m, side, k, 0, seg_len(side, k), 0, 14, BOTTOM, z, z)
     for (d0, z0), (d1, z1) in zip(pts, pts[1:]):
         dz = abs(z1 - z0)
@@ -528,20 +651,60 @@ def street(side, k, R, wall_m):
 def walkway(side, k, z, R):
     """崖の歩廊。鉄の橋と機械の床へ出る所は、手すりを空ける"""
     L = seg_len(side, k); prism("wall_c", side, k, 0, L, -WALK_W, 0, z - .3, z, z)
-    gaps = [span(side, k, y, y + D, -WALK_W) for y, D, h in TRUSS if h == z] + [span(side, k, y, y + d, -WALK_W) for s, y, h, w, d in DECKS if s == side and h == z]
+    gaps = [span(side, k, y, y + D, -WALK_W) for y, D, h in TRUSS if h == z] + [span(side, k, y, y + d, -WALK_W) for s, y, h, w, d in DECKS if s == side and h == z] + openings(side, k, z)
     for a, b in pieces(L, [g for g in gaps if g[1] > 0 and g[0] < L]):
         rail(spot(side, k, a, -WALK_W + .1, z), spot(side, k, b, -WALK_W + .1, z), gap=.8 if YS[k] < 130 else 1.6)
     for i in range(int(L / 3) + 1):
-        tube("iron", [spot(side, k, i * 3, -WALK_W + .2, z - .3), spot(side, k, i * 3, 0, z - 2.6)], .1, 5)
+        q = spot(side, k, i * 3, -WALK_W + .2, z - .3), spot(side, k, i * 3, 0, z - 2.6); tube("iron", q, .1, 5); solid(*q, .1)
+    solid(spot(side, k, 0, -.2, z - .15), spot(side, k, L, -.2, z - .15), .3, False); solid(spot(side, k, 0, -1.6, z + 1.2), spot(side, k, L, -1.6, z + 1.2), 1.15, False)      # 床と、人が通る所
     for _ in range(R.randint(0, 2)):
-        stand(spot(side, k, R.uniform(1, L - 1), -1.7, z), R)
+        d = R.uniform(1, L - 1)
+        for s, j, d0, za, zb, v0 in STAIRS:                                      # 階段の足元には立たせない
+            d1 = d0 + flight(za, zb)[1]
+            if (s, j, zb, v0) == (side, k, z, 0) and d0 - 1 < d < d1 + 1:
+                d = d1 + 1.2 if d1 + 1.2 < L - .5 else d0 - 1.2
+        stand(spot(side, k, d, -1.7, z), R)
+
+
+def stairs():
+    """岸の壁に沿って折り返しながら下りる鉄の階段。踊り場と手すりつき"""
+    R = random.Random(31)
+    for side, k, d0, za, zb, v0 in STAIRS:
+        n, L = flight(za, zb); h = (za - zb) / 4; d1 = d0 + L; a, b = d0 + LAND, d1 - LAND
+        P = lambda d, v, z: spot(side, k, d, v0 + v, z)
+        for i in range(4):
+            z0 = za - h * i; da, db = (a, b) if i % 2 == 0 else (b, a); vs = (-1.45, -.4) if i % 2 == 0 else (-2.55, -1.5)
+            for j in range(n):
+                e0, e1 = sorted((da + (db - da) * j / n, da + (db - da) * (j + 1) / n)); z = z0 - h * (j + 1) / n
+                prism("trim" if j % 2 else "wall_a", side, k, e0, e1, v0 + vs[0], v0 + vs[1], z - .1, z, z)
+            for v in vs:
+                tube("iron", [P(da, v, z0 - .2), P(db, v, z0 - h - .2)], .13, 5); rail(P(da, v, z0), P(db, v, z0 - h), 1.0, "brass_d", .9)
+            for u in (0, 1.2):
+                solid(P(da, sum(vs) / 2, z0 + u), P(db, sum(vs) / 2, z0 - h + u), .5)
+            if i < 3 and R.random() < .6:                                         # 上り下りする人
+                j = R.randrange(3, n - 3); stand(P(da + (db - da) * (j + .5) / n, sum(vs) / 2, z0 - h * (j + 1) / n), R)
+        for i in range(5 if v0 else 4):                                          # 踊り場。偶数=上り口の側
+            z = za - h * i; e0, e1, end = (d0, a, d0 + .05) if i % 2 == 0 else (b, d1, d1 - .05)
+            prism("wall_c", side, k, e0, e1, v0 - 2.6, v0, z - .25, z, z); solid(P(e0 + .2, -.2, z - .12), P(e1 - .2, -.2, z - .12), .3)
+            rail(P(e0, -2.5, z), P(e1, -2.5, z), 1.05, "brass_d", .6); rail(P(end, -.1, z), P(end, -2.5, z), 1.05, "brass_d", .6)
+            if i == 0:
+                rail(P(a, -1.5, z), P(a, -2.5, z), 1.05, "brass_d", .5)
+            elif i == 4:
+                rail(P(a, -.4, z), P(a, -1.45, z), 1.05, "brass_d", .5)
+            elif v0:
+                rail(P(e0, -.1, z), P(e1, -.1, z), 1.05, "brass_d", .6)
+        for d in (d0 + .1, a, b, d1 - .1):                                       # 柱
+            tube("iron", [P(d, -2.5, za), P(d, -2.5, zb)], .1, 6)
+        if v0:
+            for d in (d0 + .1, d1 - .1):
+                tube("iron", [P(d, -.1, za - .3), P(d, -.1, zb)], .1, 6); tube("iron", [P(d, -2.5, zb), spot(side, k, d, 0, zb - 4)], .12, 6)
 
 
 def lamps(side):
     """街灯は岸に沿って約15mおき。階段と橋の入口には立てない"""
     todo, last = 5.0 if side < 0 else 12.0, None; base = 0.0
     for k in range(len(YS) - 1):
-        L = seg_len(side, k); gaps = [span(side, k, y, y + D, 0) for y, D, _ in STONE]
+        L = seg_len(side, k); gaps = [span(side, k, y, y + D, 0) for y, D, _ in STONE] + openings(side, k, LEVEL[side][k])
         while todo < base + L:
             d = todo - base; z = flat(side, k, d)
             if z is None or any(a - 1 < d < b + 1 for a, b in gaps):
@@ -559,23 +722,40 @@ def cliff(side, k, R):
     street(side, k, R, R.choice(("wall_a", "wall_b", "wall_c")))
     for z in WALKS:
         walkway(side, k, z, R)
+    rng = [((d0, d0 + flight(za, zb)[1]) if side < 0 else (W - d0 - flight(za, zb)[1], W - d0), v0) for s, j, d0, za, zb, v0 in STAIRS if (s, j) == (side, k)]
     with at(X):
         box("wall_b", -3, W + 3, 14, 170, BOTTOM, top - .1)
         with at(Matrix.Translation((0, 0, -46))):
             facade(W, top + 45, R, lod, .3, fh=4.2)
         for u in (0, W * R.uniform(.35, .65)):                                   # 控え壁
+            for (lo, hi), v0 in rng:
+                if not v0 and lo - 1 < u < hi + 1:
+                    u = lo - 1.1 if lo > 3 else hi + 1.1
+            solid((u, -.4, BOTTOM), (u, -.4, top - 2.5), .95)
             box("wall_c", u - .7, u + .7, -1.1, .2, BOTTOM, top - 2.5); box("trim", u - .95, u + .95, -1.4, .2, top - 2.9, top - 2.4)
         for z in WALKS:                                                         # 歩廊に出る扉
-            door(W * R.uniform(.12, .28), z); door(W * R.uniform(.72, .88), z)
+            cliff_door(W * R.uniform(.12, .28), z, W); cliff_door(W * R.uniform(.72, .88), z, W)
         used = []
         for _ in range(200):                                                     # 縦の太い管。歩廊の外側を通し、鉄の橋の入口は避ける
             u, r_, z = R.uniform(1, W - 1), R.uniform(.35, 1.0), clear(R.uniform(-22, 3), 1); u2 = u + (3.2 * r_ + R.uniform(0, 2)) * (1 if u < W / 2 else -1) * (R.random() < .4); v = -WALK_W - r_ * 1.4 - .3; zt = top - R.uniform(3.2, 4.6)
             lo, hi = min(u, u2) - r_ * 1.35, max(u, u2) + r_ * 1.35
             if len(used) == 6 or any(lo < q and p < hi for p, q in used) or any(drops_on((X @ Vector((q, v, 0))).y, 20, r_) for q in (u, u2)):
                 continue
-            used.append((lo, hi)); pipe(R.choice(("canal_p", "canal_p", "copper", "pipe")), [(u, 1.5, zt), (u, v, zt)] + ([(u, v, z), (u2, v, z)] if u2 != u else []) + [(u2, v, BOTTOM)], r_, 12, "canal_f", 5)
+            used.append((lo, hi))
+            for (p, q), v0 in rng:
+                if lo < q + .3 and p - .3 < hi:
+                    if v0:                                                       # 歩廊の外の階段の、さらに外を通す
+                        v = min(v, v0 - 2.6 - r_ * 1.4 - .3)
+                    else:                                                        # 階段の前をふさがないよう、歩廊の下から出す
+                        zt = WALKS[0] - 3.4 - 1.4 * r_; z = min(z, clear(zt - 3, 1))
+            pipe(R.choice(("canal_p", "canal_p", "copper", "pipe")), [(u, 1.5, zt), (u, v, zt)] + ([(u, v, z), (u2, v, z)] if u2 != u else []) + [(u2, v, BOTTOM)], r_, 12, "canal_f", 5)
         for _ in range(3):
-            q = R.uniform(.9, 1.9); mouth(R.uniform(2, W - 2), clear(R.uniform(-32, 8), q * 1.25), q, R)
+            q = R.uniform(.9, 1.9); u, z = R.uniform(2, W - 2), clear(R.uniform(-32, 8), q * 1.25)
+            if z > WALKS[0] and any(not v0 and lo - q * 1.3 < u < hi + q * 1.3 for (lo, hi), v0 in rng):
+                z = WALKS[0] - 3.2 - q * 1.25
+            if any(v0 and lo - q * 1.3 < u < hi + q * 1.3 for (lo, hi), v0 in rng):      # 階段に吹きつけない所へ
+                u = max((2, W - 2), key=lambda e: min(abs(e - x) for (lo, hi), v0 in rng if v0 for x in (lo, hi)) * (1 if not any(v0 and lo < e < hi for (lo, hi), v0 in rng) else -1))
+            mouth(u, z, q, R)
         # 建物の列: 奥ほど高い。角では隣の区間の建物とぶつからないように幅を詰める
         for v0, D, lo, hi in ((5.6, 8, 6, 13), (15, 10, 13, 24), (28, 13, 20, 38)):
             e = [[(inv @ miter(side, i, v)).x for v in (v0, v0 + D)] for i in ((k + 1, k) if side > 0 else (k, k + 1))]
@@ -613,7 +793,8 @@ def machinery():
         for _ in range(nx):                                                      # 岸から岸へ
             r = R.choice((.35, .5, .7, .95, 1.3)); z = clear(z0 + R.uniform(-2.5, 2.5), r); y = 36 + 146 * R.random() ** 1.35
             s = R.choice((-1, 1)); m = R.choice(mats); k = R.random()
-            for i in range(1 if r > .9 else R.randint(1, 3)):
+            n = 1 if r > .9 else R.randint(1, 3); y = dodge(y, [i * r * 2.8 for i in range(n)], z, r)
+            for i in range(n):
                 o = i * r * 2.8; yy = y + o; a, b = wall(s, yy) + s, wall(-s, yy) - s; mid = a + (b - a) * R.uniform(.3, .7) if i == 0 else mid - s * o
                 if k < .4:
                     pts = [(a, yy, z), (b, yy, z)]
@@ -626,6 +807,9 @@ def machinery():
                 pipe(m, pts, r, 14 if y < 80 else 9, "canal_f" if not top else "brass_d", 3.4)
         for i in range(ny):                                                      # 谷に沿う太い管
             t = -.8 + 1.6 * (i + R.uniform(.2, .8)) / ny; r = R.uniform(.7, 1.7); z = clear(z0 - 3 + R.uniform(-1.5, 1.5), r); y0 = next(q for q in iter(lambda: R.uniform(36, 80), None) if not drops_on(q, z, r))
+            for q in STAIRS:                                                     # 歩廊の外の階段から離す
+                if q[5] and q[0] * t > 0 and q[4] - 1 - r < z < q[3] + 2 + r and y0 < stair_y(q)[1] + 2:
+                    t = q[0] * min(abs(t), 1 - (5.9 + 1.4 * r) / min(hw(e) for e in stair_y(q)))
             ys = [y0] + [q for q in YS if q > y0 + 6]; pts = [Vector((cx(q) + t * hw(q), q, z)) for q in ys]
             pipe(R.choice(("canal_p", "canal_o")), [Vector((pts[0].x, pts[0].y, BOTTOM))] + pts, r, 16, "canal_f", 4)
     # 機械の床。歩廊と同じ高さで、そのまま歩いて出られる
@@ -898,11 +1082,13 @@ def camera():
         o.location = EYE; o.rotation_euler = (math.pi / 2 - PITCH, 0, 0)
     elif CAM == "street":                                       # 確認用: 左岸の階段・扉・街灯を寄りで見る
         o.location = (-6, 36, 29); o.rotation_euler = (Vector((-25, 62, 18)) - o.location).to_track_quat("-Z", "Y").to_euler()
+    elif CAM == "stairs":                                       # 確認用: 右岸の、道→歩廊→下の歩廊の階段
+        o.location = (-8, 58, 13); o.rotation_euler = (Vector((26, 80, 6)) - o.location).to_track_quat("-Z", "Y").to_euler()
     else:                                                       # 谷の縁から、霧の底をのぞき込む
         o.location = (-13, 34, 40); o.rotation_euler = (Vector((5, 82, -8)) - o.location).to_track_quat("-Z", "Y").to_euler()
 
 
-for f in (cliffs, machinery, bridges, clock_tower, far_city, airship, foreground):
+for f in (cliffs, stairs, machinery, bridges, clock_tower, far_city, airship, foreground, settle):
     f(); print(f.__name__, f"{time.time() - T0:.1f}s", flush=True)
 build_meshes(); sky(); lights(); camera()
 
