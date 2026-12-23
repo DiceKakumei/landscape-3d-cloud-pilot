@@ -221,7 +221,7 @@ def clutter(W, D, R, n, m="iron"):
 
 # ---------- 壁 ----------
 def window(u, z, w, h, R, lit=.3, arch=False, lod=0):
-    g = "lit" if R.random() < lit else R.choice(("glass", "glass", "glass_t"))
+    g = "lit" if R.random() < (lit if lit > .5 else lit * .5) else R.choice(("glass", "glass", "glass_t"))
     if arch:
         n = 8; pts = [(u + w / 2 * math.cos(math.pi * i / n), z + h - w / 2 + w / 2 * math.sin(math.pi * i / n)) for i in range(n + 1)]
         ol = [(u - w / 2, z), (u + w / 2, z)] + pts
@@ -745,8 +745,8 @@ def corner_building():
         for i in range(13):
             box("trim", p.x - 1.5 - (i + 1) * .5, p.x - 1.5 - i * .5, p.y - 4, p.y - .5, 9.6 - i * .4 - .4, 9.7 - i * .4)
         rail((p.x - 1.4, p.y + 2.8, 10), (p.x + 3.4, p.y + 2.8, 10)); rail((p.x - 1.5, p.y - .4, 10), (p.x - 8, p.y - .4, 4.8))
-        person((p.x + .9, p.y + .2, 10), R, 1.8)
-        q = Vector((p.x + .1, p.y - .5, 10.42)); ball("skin", q, .3, (1.6, .8, .85)); ball("skin", q + Vector((-.55, -.05, .12)), .19)
+        person((p.x - .9, p.y + 1.3, 10), R, 1.8)
+        q = Vector((p.x - .5, p.y + .3, 10.42)); ball("skin", q, .3, (1.6, .8, .85)); ball("skin", q + Vector((-.55, -.05, .12)), .19)
         for dx in (-.3, .3):
             for dy in (-.12, .12):
                 tube("skin", [q + Vector((dx, dy, -.1)), q + Vector((dx, dy, -.42))], .06, 5)
@@ -760,8 +760,8 @@ def foreground():
         Y = 4.0; s = Y / 621; X = lambda px: P(px, 452, Y).x; Z = lambda py: P(990, py, Y).z
         box("dark", X(958), X(1100), Y, Y + .1, Z(1100), Z(-150)); box("dark", X(944), X(964), Y - .03, Y + .1, Z(1100), Z(-150))
         for y0, y1 in ((-60, 205), (225, 300), (318, 740)):
-            for a, b, c, d in ((976, 1100, y0, y0 + 7), (976, 1100, y1 - 7, y1), (976, 984, y0, y1)):
-                box("dark_l", X(a), X(b), Y - .035, Y, Z(d), Z(c))
+            for a, b, c, d, e in ((984, 1100, y0, y0 + 7, .035), (984, 1100, y1 - 7, y1, .035), (976, 985, y0 - 1, y1 + 1, .042)):
+                box("dark_l", X(a), X(b), Y - e, Y, Z(d), Z(c))
         for y0 in (212, 306, 750):
             box("dark_l", X(960), X(1100), Y - .07, Y, Z(y0 + 9), Z(y0))
         for r in (26, 19):
@@ -827,7 +827,7 @@ def foreground():
 
 
 # ============================================================ 材質
-HAZE, TEAL = (.56, .45, .15), (.035, .26, .19)
+HAZE, TEAL = (.50, .41, .15), (.035, .26, .19)
 COL = {   # 名前: (色, 金属, 粗さ)
     "wall_a": ((.40, .27, .13), 0, .8), "wall_b": ((.23, .135, .07), 0, .8), "wall_c": ((.17, .115, .07), 0, .7), "cream_w": ((.56, .42, .21), 0, .8),
     "trim": ((.33, .22, .11), .0, .6), "iron": ((.075, .06, .05), .2, .5), "tin": ((.27, .25, .17), .2, .5), "pipe": ((.20, .17, .11), .2, .45),
@@ -839,7 +839,7 @@ COL = {   # 名前: (色, 金属, 粗さ)
     "glass": ((.05, .065, .055), .0, .2), "glass_t": ((.10, .22, .18), 0, .2),
     "dark": ((.030, .044, .046), 0, .7), "dark_l": ((.050, .068, .068), 0, .6), "sheet": ((.085, .10, .092), 0, .9), "banner": ((.075, .036, .042), 0, .9), "banner_l": ((.12, .058, .058), 0, .9), "bird": ((.032, .034, .034), 0, .6),
 }
-GLOW = {"lit": ((1.0, .36, .07), 1.0), "amber": ((1.0, .45, .10), .9), "lamp": ((.80, .85, .55), .9)}
+GLOW = {"lit": ((1.0, .36, .09), .72), "amber": ((1.0, .45, .10), .9), "lamp": ((.80, .85, .55), .9)}
 MATS = {}
 
 
@@ -906,7 +906,7 @@ def sky():
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; nt = w.node_tree; N, L = nt.nodes, nt.links; N.clear()
     tc = N.new("ShaderNodeTexCoord"); sep = N.new("ShaderNodeSeparateXYZ"); L.new(tc.outputs["Window"], sep.inputs[0])
     ramp = N.new("ShaderNodeValToRGB"); e = ramp.color_ramp.elements
-    stops = [(.55, (.62, .50, .18)), (.67, (.86, .70, .33)), (.73, (.52, .37, .15)), (.80, (.20, .135, .065)), (.90, (.085, .064, .040)), (1.0, (.045, .040, .032))]
+    stops = [(.55, (.80, .66, .28)), (.66, (1.0, .87, .50)), (.725, (.62, .44, .18)), (.80, (.19, .125, .058)), (.90, (.085, .064, .040)), (1.0, (.045, .040, .032))]
     e[0].position, e[0].color = stops[0][0], (*stops[0][1], 1); e[1].position, e[1].color = stops[-1][0], (*stops[-1][1], 1)
     for p, c in stops[1:-1]:
         x = e.new(p); x.color = (*c, 1)
@@ -916,12 +916,12 @@ def sky():
     a = N.new("ShaderNodeMath"); a.operation = "MULTIPLY_ADD"; L.new(no.outputs[0], a.inputs[0]); a.inputs[1].default_value = .16; a.inputs[2].default_value = -.08
     b = N.new("ShaderNodeMath"); b.operation = "ADD"; L.new(sep.outputs[1], b.inputs[0]); L.new(a.outputs[0], b.inputs[1]); L.new(b.outputs[0], ramp.inputs[0])
     cam, amb, mix, out, lp = (N.new("ShaderNode" + k) for k in ("Background", "Background", "MixShader", "OutputWorld", "LightPath"))
-    L.new(ramp.outputs[0], cam.inputs["Color"]); amb.inputs["Color"].default_value = (.50, .43, .27, 1); amb.inputs["Strength"].default_value = .95
+    L.new(ramp.outputs[0], cam.inputs["Color"]); amb.inputs["Color"].default_value = (.50, .43, .27, 1); amb.inputs["Strength"].default_value = .62
     L.new(lp.outputs["Is Camera Ray"], mix.inputs[0]); L.new(amb.outputs[0], mix.inputs[1]); L.new(cam.outputs[0], mix.inputs[2]); L.new(mix.outputs[0], out.inputs[0])
 
 
 def lights():
-    ld = bpy.data.lights.new("sun", "SUN"); ld.energy = 3.0; ld.color = (1, .80, .48); ld.angle = math.radians(5)
+    ld = bpy.data.lights.new("sun", "SUN"); ld.energy = 2.3; ld.color = (1, .80, .48); ld.angle = math.radians(5)
     o = bpy.data.objects.new("sun", ld); bpy.context.collection.objects.link(o)
     o.rotation_euler = Vector((.34, .46, -.82)).to_track_quat("-Z", "Y").to_euler()      # 左手前の上から
 
@@ -943,7 +943,7 @@ r = sc.render; r.engine = "CYCLES"; r.resolution_x = WIDTH; r.resolution_y = rou
 c = sc.cycles; c.samples = SAMPLES; c.use_adaptive_sampling = True; c.adaptive_threshold = .03; c.use_denoising = True; c.max_bounces = 4; c.device = "CPU"
 sc.view_settings.view_transform = "Standard"
 import illust_look
-illust_look.enable(sc, **{"線の色": (.022, .014, .008, 1), "線の太さ": 0.0, "細い線の濃さ": .45, "線のゆれ": 5.0, "太い線の段差": .05, "細い線の段差": .012, "角の線": 1.9, "影の濃さ": .38, "影の範囲": .62, "筆の大きさ": 4.0, "絵の具のむら": .35, "彩度": 1.1})
+illust_look.enable(sc, **{"線の色": (.022, .014, .008, 1), "線の太さ": 0.0, "細い線の濃さ": .45, "線のゆれ": 5.0, "太い線の段差": .05, "細い線の段差": .012, "角の線": 1.9, "影の濃さ": .46, "影の範囲": .62, "筆の大きさ": 4.0, "絵の具のむら": .35, "彩度": .88})
 if BLEND:
     bpy.ops.wm.save_as_mainfile(filepath=BLEND, compress=True)
 bpy.ops.render.render(write_still=True)
