@@ -272,6 +272,8 @@ def facade(W, H, R, lod=0, lit=.22, fh=3.3, skip_top=0.0, street=False, plain=Fa
     if lod < 2:
         for _ in range(max(1, int(W / 5))):   # 縦の管
             u, r = R.uniform(.3, W - .3), R.uniform(.09, .24); z0, z1 = R.uniform(0, H * .3), R.uniform(H * .5, H)
+            if street:                        # 扉と店の窓の前は通さない
+                z0 = max(z0, min(fh, 3.3) + .7); z1 = max(z1, z0 + 1)
             u2 = min(W - .2, u + R.uniform(1, 3)); zm = (z0 + z1) / 2
             pipe(R.choice(("pipe", "copper", "iron")), [(u, 0, z0), (u, -.45, z0), (u, -.45, zm), (u2, -.45, zm), (u2, -.45, z1), (u2, 0, z1)], r, 8, "brass", 4)
 
