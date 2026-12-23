@@ -14,7 +14,7 @@ T0 = time.time()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 
-EYE, PITCH, LENS = Vector((0, 0, 44)), math.radians(15), 22.0      # カメラの位置・見下ろす角度・焦点距離(mm)
+EYE, PITCH, LENS = Vector((0, 0, 52)), math.radians(19), 22.0      # カメラの位置・見下ろす角度・焦点距離(mm)
 
 # ---------- 形をためる ----------
 GEO, XF, LAYER = {}, [Matrix()], ["mid"]
@@ -316,7 +316,7 @@ def dial(c, r, face, R, m="brass", hands=True):
 # 谷: 中心線 cx(y) と半幅 hw(y)。両岸の崖は BOTTOM まで続き、下は霧で見えない
 BOTTOM, STREET = -115.0, 18.0
 YS = [20, 34, 48, 62, 78, 95, 112, 129, 147, 167, 190]
-WIDTHS = [(0, 24), (34, 22), (78, 16), (112, 25), (147, 15), (190, 11), (900, 11)]
+WIDTHS = [(0, 29), (34, 28), (78, 22), (112, 29), (147, 18), (190, 13), (900, 13)]
 TOWER = (10.0, 112.0)
 
 
@@ -393,9 +393,9 @@ def cliff(side, a, b, top, R):
                 tube("iron", [(k * 3, -1.8, z - .3), (k * 3, 0, z - 2.2)], .1, 5)
             for _ in range(R.randint(0, 2)):
                 person((R.uniform(1, W - 1), -1, z), R)
-        for _ in range(4):                                                      # 縦の太い管。途中で横へ1回ずれる
-            u, r, z = R.uniform(1, W - 1), R.uniform(.35, 1.0), R.uniform(-20, 8); u2 = min(W - 1, max(1, u + R.uniform(-5, 5))); v = -r - .4
-            pipe(R.choice(("canal_p", "canal_p", "copper", "pipe")), [(u, 1, top - R.uniform(2, 7)), (u, v, top - 8), (u, v, z), (u2, v, z), (u2, v, BOTTOM)], r, 12, "canal_f", 5)
+        for _ in range(6):                                                      # 縦の太い管。途中で横へ1回ずれる
+            u, r, z = R.uniform(1, W - 1), R.uniform(.35, 1.0), R.uniform(-22, 3); u2 = u + (3.2 * r + R.uniform(0, 3)) * (1 if u < W / 2 else -1); v = -r * 2.4 - .4; zt = top - R.uniform(3.5, 9)
+            pipe(R.choice(("canal_p", "canal_p", "copper", "pipe")), [(u, 1.5, zt), (u, v, zt), (u, v, z), (u2, v, z), (u2, v, BOTTOM)], r, 12, "canal_f", 5)
         for _ in range(3):
             mouth(R.uniform(2, W - 2), R.uniform(-32, 8), R.uniform(.9, 1.9), R)
         # 街路
@@ -429,10 +429,10 @@ def cliffs():
 def machinery():
     """谷の中に何層も詰めた配管。下の層ほど本数が多い"""
     R = random.Random(77)
-    for z0, nx, ny in ((6, 5, 1), (0, 8, 2), (-7, 12, 3), (-14, 15, 4), (-22, 18, 5), (-31, 20, 5), (-41, 22, 6), (-52, 24, 6)):
+    for z0, nx, ny in ((8, 5, 2), (2, 12, 3), (-5, 18, 4), (-12, 23, 5), (-20, 27, 6), (-29, 30, 7), (-39, 32, 8), (-50, 34, 8)):
         top = z0 > -3; mats = ("copper", "pipe", "canal_o", "canal_p") if top else ("canal_p", "canal_p", "canal_o")
         for _ in range(nx):                                                      # 岸から岸へ
-            y, z, r = R.uniform(38, 182), z0 + R.uniform(-2.5, 2.5), R.choice((.35, .5, .7, .95, 1.3)); s = R.choice((-1, 1)); m = R.choice(mats); k = R.random()
+            y, z, r = 36 + 146 * R.random() ** 1.35, z0 + R.uniform(-2.5, 2.5), R.choice((.35, .5, .7, .95, 1.3)); s = R.choice((-1, 1)); m = R.choice(mats); k = R.random()
             for i in range(1 if r > .9 else R.randint(1, 3)):
                 o = i * r * 2.8; yy = y + o; a, b = wall(s, yy) + s, wall(-s, yy) - s; mid = a + (b - a) * R.uniform(.3, .7) if i == 0 else mid - s * o
                 if k < .4:
@@ -553,12 +553,12 @@ def far_city():
     R = random.Random(12)
     for _ in range(170):
         Y = R.uniform(200, 430); X = R.uniform(-.95, .95) * Y; gap = abs(X / Y - TOWER[0] / TOWER[1] + .02)
-        top = 40 + Y * math.tan(math.radians(R.uniform(-2, 7.5 if gap > .16 else 1.2))); W = R.uniform(12, 26)       # 塔の後ろは空ける
+        top = 52 + Y * math.tan(math.radians(R.uniform(-5, 4.3 if gap > .16 else -2))); W = R.uniform(12, 26)       # 塔の後ろは空ける
         block((X - W / 2, Y), (X + W / 2, Y), W * .8, STREET - 2, max(28, top), R, wall=R.choice(("wall_a", "wall_b")), lod=2, roof=R.choice(("flat", "gable", "barrel", "spire")), rh=W * R.uniform(.4, .8), lit=.2)
 
 
 def airship():
-    c = Vector((-62, 185, 57)); ball("copper", c, 5, (2.6, 1, 1), 20)
+    c = Vector((-13, 186, 63)); ball("copper", c, 5, (2.6, 1, 1), 20)
     for k in (-7, -3, 1, 5):
         r = 5 * math.sqrt(1 - (k / 13) ** 2) * 1.02; tube("brass", [c + Vector((k, r * math.cos(t), r * math.sin(t))) for t in [i * math.pi / 12 for i in range(26)]], .16, 6)
     box("wall_c", c.x - 4, c.x + 3, c.y - 1, c.y + 1, c.z - 7.4, c.z - 5.6)
@@ -596,9 +596,9 @@ def foreground():
 
 
 # ============================================================ 材質
-HAZE, TEAL = (.50, .41, .15), (.045, .235, .170)
-FOG_TOP, FOG_DEPTH = 9.0, 19.0      # この高さから下が霧。FOG_DEPTH m ごとに見える量が1/2.7になる
-assert math.exp(-(FOG_TOP + 60) / FOG_DEPTH) < .03 < .4 < math.exp(-(FOG_TOP + 6) / FOG_DEPTH)      # 60m下は見えず、上の層は見える
+HAZE, TEAL, MIST = (.50, .41, .15), (.050, .190, .135), (.235, .265, .125)      # 遠くのもや、谷の深い所、霧の上のほう
+FOG_TOP, FOG_DEPTH = 6.0, 22.0      # この高さから下が霧。FOG_DEPTH m ごとに見える量が1/2.7になる
+assert math.exp(-(FOG_TOP + 60) / FOG_DEPTH) < .06 < .5 < math.exp(-(FOG_TOP + 6) / FOG_DEPTH)      # 60m下は見えず、上の層は見える
 COL = {   # 名前: (色, 金属, 粗さ)
     "wall_a": ((.40, .27, .13), 0, .8), "wall_b": ((.23, .135, .07), 0, .8), "wall_c": ((.17, .115, .07), 0, .7), "cream_w": ((.56, .42, .21), 0, .8),
     "trim": ((.33, .22, .11), .0, .6), "iron": ((.075, .06, .05), .2, .5), "tin": ((.27, .25, .17), .2, .5), "pipe": ((.20, .17, .11), .2, .45),
@@ -651,12 +651,14 @@ def material(name):
         L.new(mul.outputs[0], b.inputs["Base Color"]); surf = b.outputs[0]
     # もやの量は別パスに書き出し、輪郭線を引いた後に重ねる
     g2 = N.new("ShaderNodeNewGeometry"); sep = N.new("ShaderNodeSeparateXYZ"); L.new(g2.outputs["Position"], sep.inputs[0])
-    wisp = N.new("ShaderNodeTexNoise"); wisp.inputs["Scale"].default_value = .045; wisp.inputs["Detail"].default_value = 3; L.new(g2.outputs["Position"], wisp.inputs["Vector"])
-    z = math_("ADD", sep.outputs[2], math_("MULTIPLY", math_("SUBTRACT", wisp.outputs[0], .5), 22.0))
+    wisp = N.new("ShaderNodeTexNoise"); wisp.inputs["Scale"].default_value = .034; wisp.inputs["Detail"].default_value = 3; L.new(g2.outputs["Position"], wisp.inputs["Vector"])
+    z = math_("ADD", sep.outputs[2], math_("MULTIPLY", math_("SUBTRACT", wisp.outputs[0], .5), 46.0))
     low = math_("SUBTRACT", 1.0, math_("EXPONENT", math_("DIVIDE", math_("MINIMUM", math_("SUBTRACT", z, FOG_TOP), 0.0), FOG_DEPTH)))
     dist = N.new("ShaderNodeCameraData").outputs["View Distance"]
     far = math_("MULTIPLY", math_("SUBTRACT", 1.0, math_("EXPONENT", math_("DIVIDE", math_("MINIMUM", math_("SUBTRACT", 62.0, dist), 0.0), 200.0))), .92)
-    tone = N.new("ShaderNodeVectorMath"); tone.operation = "SCALE"; tone.inputs[0].default_value = TEAL; L.new(math_("ADD", math_("MULTIPLY", wisp.outputs[0], 1.1), .45), tone.inputs["Scale"])
+    deep = N.new("ShaderNodeValToRGB"); L.new(low, deep.inputs[0]); e = deep.color_ramp.elements
+    e[0].position, e[0].color, e[1].position, e[1].color = .25, (*MIST, 1), .92, (*TEAL, 1)
+    tone = N.new("ShaderNodeVectorMath"); tone.operation = "SCALE"; L.new(deep.outputs["Color"], tone.inputs[0]); L.new(math_("ADD", math_("MULTIPLY", wisp.outputs[0], 1.1), .45), tone.inputs["Scale"])
     for k, sock, inp in (("fog_a", low, "Value"), ("haze_a", far, "Value"), ("fog_c", tone.outputs[0], "Color")):
         a = N.new("ShaderNodeOutputAOV"); a.aov_name = k; L.new(sock, a.inputs[inp])
     L.new(surf, out.inputs["Surface"])
@@ -679,14 +681,14 @@ def sky():
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; nt = w.node_tree; N, L = nt.nodes, nt.links; N.clear()
     tc = N.new("ShaderNodeTexCoord"); sep = N.new("ShaderNodeSeparateXYZ"); L.new(tc.outputs["Window"], sep.inputs[0])
     ramp = N.new("ShaderNodeValToRGB"); e = ramp.color_ramp.elements
-    stops = [(.74, (.80, .66, .28)), (.81, (1.0, .87, .50)), (.86, (.62, .44, .18)), (.91, (.24, .16, .075)), (.96, (.12, .088, .052)), (1.0, (.07, .058, .042))]
+    stops = [(.843, (.80, .66, .28)), (.885, (1.0, .87, .50)), (.92, (.66, .47, .20)), (.95, (.34, .23, .105)), (.98, (.17, .12, .065)), (1.0, (.07, .058, .042))]
     e[0].position, e[0].color = stops[0][0], (*stops[0][1], 1); e[1].position, e[1].color = stops[-1][0], (*stops[-1][1], 1)
     for p, c in stops[1:-1]:
         x = e.new(p); x.color = (*c, 1)
     mp = N.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (2.2, 9, 1); L.new(tc.outputs["Window"], mp.inputs["Vector"])
     no = N.new("ShaderNodeTexNoise"); no.inputs["Scale"].default_value = 1.6; no.inputs["Detail"].default_value = 7; no.inputs["Distortion"].default_value = .6; L.new(mp.outputs[0], no.inputs["Vector"])
     # 雲: 高さをノイズでずらし、明暗の帯を作る
-    a = N.new("ShaderNodeMath"); a.operation = "MULTIPLY_ADD"; L.new(no.outputs[0], a.inputs[0]); a.inputs[1].default_value = .10; a.inputs[2].default_value = -.05
+    a = N.new("ShaderNodeMath"); a.operation = "MULTIPLY_ADD"; L.new(no.outputs[0], a.inputs[0]); a.inputs[1].default_value = .06; a.inputs[2].default_value = -.03
     b = N.new("ShaderNodeMath"); b.operation = "ADD"; L.new(sep.outputs[1], b.inputs[0]); L.new(a.outputs[0], b.inputs[1]); L.new(b.outputs[0], ramp.inputs[0])
     cam, amb, mix, out, lp = (N.new("ShaderNode" + k) for k in ("Background", "Background", "MixShader", "OutputWorld", "LightPath"))
     L.new(ramp.outputs[0], cam.inputs["Color"]); amb.inputs["Color"].default_value = (.50, .43, .27, 1); amb.inputs["Strength"].default_value = .62
