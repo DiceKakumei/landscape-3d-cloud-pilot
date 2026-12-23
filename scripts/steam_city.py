@@ -414,11 +414,11 @@ def clock_tower():
     r = 34 * s
     with at(Matrix.Translation((c.x, Y + 7, c.z)) @ Matrix.Rotation(math.pi / 2, 4, "X")):
         lathe("copper", (0, 0, -7), [(r * .92, 0), (r, 2), (r, 12), (r * .92, 14)], 40)
-    dial((c.x, Y - 1.2, c.z), r * .93, "red", R, hands=False)
+    dial((c.x, Y - 1.2, c.z), r * .93, "red_c", R, hands=False)
     for i in range(14):
         a = 2 * math.pi * i / 14
         ball("copper", (c.x + r * .64 * math.cos(a), Y - 1.5, c.z + r * .64 * math.sin(a)), r * .1, (1, .3, 1), 10)
-    dial((c.x, Y - 2.2, c.z - r * .08), r * .46, "cream", R)
+    dial((c.x, Y - 2.2, c.z - r * .08), r * .46, "cream_c", R)
     # 屋根と2本の角
     lathe("copper_d", (c.x, Y + 7, Z(222)), [(41 * s, 0), (42 * s, 1), (30 * s, 6 * s), (20 * s, 14 * s), (15 * s, 26 * s), (9 * s, 32 * s)], 28)
     for dx, tip in ((-13, 160), (6, 132)):
@@ -696,13 +696,13 @@ def spire_house():
         box("cream_w", P(628, 720, 44).x, 34, 43, 60, 0, z); rail((P(628, 720, 44).x, 43.1, z), (17, 43.1, z))
         block((a.x, Y), (b.x, Y - 1), 8, z, a.z, R, wall="wall_b", lod=0, roof="flat", lit=.45)
         e = a.z + .3
-        lathe("copper", (c.x, Y + 4, e), [(5.6, -.3), (5.7, .2), (4.9, 1.6), (4.4, 2.8), (3.2, 3.8), (2.2, 4.4)], 24)
-        spire((c.x, Y + 4, e + 4.0), 2.5, P(700, 512, Y + 4).z - e - 4, "copper", 20, 10)
+        lathe("copper", (c.x, Y + 4, e), [(5.0, -.3), (5.1, .2), (4.5, 1.1), (4.0, 1.9), (3.2, 2.5), (2.6, 2.8)], 24)
+        spire((c.x, Y + 4, e + 2.5), 2.9, P(700, 512, Y + 4).z - e - 2.5, "copper", 20, 10)
         for i in range(12):
-            t = 2 * math.pi * i / 12; tube("copper_d", [(c.x + r * math.cos(t), Y + 4 + r * math.sin(t), e + h) for r, h in ((5.7, .2), (4.95, 1.6), (4.45, 2.8), (3.25, 3.8), (2.2, 4.4))], .12, 6)
+            t = 2 * math.pi * i / 12; tube("copper_d", [(c.x + r * math.cos(t), Y + 4 + r * math.sin(t), e + h) for r, h in ((5.1, .2), (4.55, 1.1), (4.05, 1.9), (3.25, 2.5), (2.6, 2.8))], .12, 6)
         # 目のような出窓
         for dx in (-1.6, 1.8):
-            with at(Matrix.Translation((c.x + dx, Y - .2, e + 1.3))):
+            with at(Matrix.Translation((c.x + dx, Y - .4, e + .9))):
                 rings(0, 0, .8, ("copper_d", "lit", "copper_d", "lit"), -.4); ball("copper", (0, .5, .1), 1.0, (1, 1, .9))
         # 橙の切妻の離れ
         p, q = P(612, 648, 48), P(668, 648, 48)
@@ -724,7 +724,7 @@ def corner_building():
     with layer("near"):
         A, B, z = P(716, 752, 31), P(985, 868, 21), 17.0; X, W = frame(A, B, 0)
         with at(X):
-            box("wall_c", 0, W, 0, 14, 0, z); box("trim", -.5, W, -.5, 14.4, z - .5, z)
+            box("wall_c", 0, W, 0, 14, 0, z); box("trim", -.5, W, -.5, 14.4, z - .5, z + .06)
             facade(W, z - 4, R, 0, .12)
             for i in range(3):                                       # 角の丸い灯り
                 ball("lamp", (-.62, .9 + i * 1.7, z - 1.4), .62, (.35, 1, 1), 16)
@@ -758,7 +758,7 @@ def foreground():
     with layer("fg"):
         # 右の柱: 画面と平行な板に、縁取りと円・アーチ
         Y = 4.0; s = Y / 621; X = lambda px: P(px, 452, Y).x; Z = lambda py: P(990, py, Y).z
-        box("dark", X(958), X(1100), Y, Y + 1.2, Z(1100), Z(-150)); box("dark", X(944), X(964), Y - .03, Y + 1.3, Z(1100), Z(-150))
+        box("dark", X(958), X(1100), Y, Y + .1, Z(1100), Z(-150)); box("dark", X(944), X(964), Y - .03, Y + .1, Z(1100), Z(-150))
         for y0, y1 in ((-60, 205), (225, 300), (318, 740)):
             for a, b, c, d in ((976, 1100, y0, y0 + 7), (976, 1100, y1 - 7, y1), (976, 984, y0, y1)):
                 box("dark_l", X(a), X(b), Y - .035, Y, Z(d), Z(c))
@@ -770,14 +770,14 @@ def foreground():
             tube("dark_l", [(X(1030) + r * s * math.cos(t) * 1.1, Y - .02, Z(70) + 1.5 * r * s * math.sin(t)) for t in [k * math.pi / 16 for k in range(17)]] + [(X(1030) - 1.1 * r * s, Y - .02, Z(190))], 2.2 * s, 6)
         # 左上の張り出し
         Y = 9.0; X = lambda px: P(px, 100, Y).x; Z = lambda py: P(280, py, Y).z; s = Y / 621
-        box("dark", X(60), X(384), Y, Y + 4, Z(132), Z(96)); box("dark_l", X(60), X(392), Y - .15, Y + 4.1, Z(104), Z(92))
-        box("dark", X(60), X(378), Y + 1.6, Y + 4, Z(96), Z(-120))
-        rail((X(60), Y, Z(92)), (X(384), Y, Z(92)), 44 * s, "dark_l", .13, .012); rail((X(384), Y, Z(92)), (X(384), Y + 3, Z(92)), 44 * s, "dark_l", .13, .012)
+        box("dark", X(60), X(384), Y, Y + .5, Z(132), Z(96)); box("dark_l", X(60), X(392), Y - .15, Y + .6, Z(104), Z(92))
+        box("dark", X(60), X(372), Y + .5, Y + .6, Z(96), Z(-120))
+        rail((X(60), Y, Z(92)), (X(384), Y, Z(92)), 44 * s, "dark_l", .13, .012)
         for px in (196, 262, 330, 382):
             box("dark_l", X(px) - .05, X(px) + .05, Y - .02, Y + .1, Z(92), Z(-120))
-        box("dark_l", X(60), X(392), Y - .1, Y + 4, Z(8), Z(-6))
+        box("dark_l", X(60), X(392), Y - .1, Y + .6, Z(8), Z(-6))
         for px in (225, 300, 350):                                  # 奥の人影
-            person((X(px), Y + .9, Z(92)), R, 1.05)
+            person((X(px), Y + .3, Z(92)), R, 1.05)
         arc = lambda r: [(X(385) - (1 - math.cos(t)) * r[0] * s * 0 - r[0] * s * math.sin(t), Y + .3, Z(132) - r[1] * s * (1 - math.cos(t))) for t in [k * math.pi / 24 for k in range(13)]]
         for d, m, t in ((0, "dark_l", 5), (9, "dark", 7), (18, "dark_l", 3)):
             tube(m, [(x - d * s * .5, y, z + d * s * .6) for x, y, z in arc((225, 185))], t * s, 8)
@@ -785,7 +785,7 @@ def foreground():
         Y = 7.0; X = lambda px: P(px, 40, Y).x; Z = lambda py: P(640, py, Y).z; s = Y / 621
         for y0, sag, dy in ((6, 26, 0), (-14, 30, .5), (28, 18, 1.0)):
             tube("dark_l", [(X(380 + 580 * k / 20), Y + dy, Z(y0) - sag * s * math.sin(math.pi * k / 20)) for k in range(21)], 1.3 * s, 6)
-        for x0, x1, yb, f, sk in ((452, 528, 122, 3.2, .10), (520, 602, 102, 2.6, -.06), (628, 702, 104, 3.0, .05), (722, 806, 136, 3.4, .10), (796, 884, 134, 2.8, -.05)):
+        for x0, x1, yb, f, sk in ((452, 528, 122, 1.3, .10), (520, 602, 100, 1.1, -.06), (628, 702, 104, 1.4, .05), (722, 806, 134, 1.5, .10), (796, 884, 130, 1.2, -.05)):
             nu, nv = 40, 16; vs = []
             ph = R.uniform(0, 6)
             for j in range(nv + 1):
@@ -793,8 +793,8 @@ def foreground():
                 for i in range(nu + 1):
                     u = i / nu; w = (1 - .16 * v * (1 - v) * 2)
                     px = (x0 + x1) / 2 + (u - .5) * (x1 - x0) * w + sk * 60 * v
-                    py = -30 + (yb + 30) * v + 9 * math.sin(u * math.pi * 2 * f + ph) * v + 14 * abs(u - .5) * v
-                    vs.append((X(px), Y + .3 + (.03 + .09 * v) * math.sin(u * math.pi * 2 * f + ph) + .03 * math.sin(u * 23 + v * 3), Z(py)))
+                    py = -30 + (yb + 30) * v + 3 * math.sin(u * math.pi * 2 * f + ph) * v + 14 * abs(u - .5) * v
+                    vs.append((X(px), Y + .3 + (.02 + .07 * v) * math.sin(u * math.pi * 2 * f + ph) + .012 * math.sin(u * 17 + v * 3), Z(py)))
             fs = [(j * (nu + 1) + i, j * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i + 1, (j + 1) * (nu + 1) + i) for j in range(nv) for i in range(nu)]
             add("sheet", vs, fs)
             tube("dark_l", [vs[nv * (nu + 1) + i] for i in range(nu + 1)], .9 * s, 5)
@@ -819,9 +819,9 @@ def foreground():
         for px, py, k in ((292, 838, 1.0), (330, 838, 1.05), (362, 852, 1.1)):   # 鳥3羽
             q = P(px, py, Y - .25); h = 30 * s * k; d = Vector((.55, -.1, .84))
             with at(Matrix.Translation(q) @ Matrix.Rotation(math.radians(32), 4, "Y")):
-                lathe("bird", (0, 0, 0), [(h * .06, -h * 1.5), (h * .2, -h * 1.0), (h * .42, -h * .4), (h * .47, 0), (h * .38, h * .5), (h * .22, h * .85), (h * .2, h * 1.05), (h * .1, h * 1.25)], 14)
-            hd = q + d.normalized() * h * 1.12; ball("bird", hd, h * .24)
-            tube("bird", [hd, hd + Vector((h * .62, -.01, h * .02))], h * .1, 7, h * .015)
+                lathe("bird", (0, 0, 0), [(h * .08, -h * 1.15), (h * .22, -h * .85), (h * .42, -h * .4), (h * .47, 0), (h * .38, h * .5), (h * .22, h * .85), (h * .2, h * 1.05), (h * .1, h * 1.25)], 14)
+            hd = q + d.normalized() * h * 1.12; ball("bird", hd, h * .31)
+            tube("bird", [hd, hd + Vector((h * .85, -.01, -h * .03))], h * .15, 7, h * .015)
             for dx in (-.06, .06):
                 tube("dark_l", [q + Vector((dx * .6, 0, -h * .3)), q + Vector((dx * .6, 0, -h * 1.1))], h * .035, 5)
 
@@ -832,7 +832,7 @@ COL = {   # 名前: (色, 金属, 粗さ)
     "wall_a": ((.40, .27, .13), 0, .8), "wall_b": ((.23, .135, .07), 0, .8), "wall_c": ((.17, .115, .07), 0, .7), "cream_w": ((.56, .42, .21), 0, .8),
     "trim": ((.33, .22, .11), .0, .6), "iron": ((.075, .06, .05), .2, .5), "tin": ((.27, .25, .17), .2, .5), "pipe": ((.20, .17, .11), .2, .45),
     "copper": ((.46, .175, .085), .2, .45), "copper_d": ((.25, .12, .07), .2, .5), "brass": ((.50, .33, .12), .3, .4), "brass_d": ((.24, .17, .08), .3, .5),
-    "orange": ((.72, .27, .11), 0, .6), "red_tile": ((.45, .13, .075), 0, .6), "red": ((.48, .07, .045), 0, .5), "red_d": ((.10, .045, .05), 0, .7),
+    "orange": ((.72, .27, .11), 0, .6), "red_tile": ((.45, .13, .075), 0, .6), "red": ((.48, .07, .045), 0, .5), "red_c": ((.55, .06, .035), 0, .5), "cream_c": ((.80, .62, .34), 0, .6), "red_d": ((.10, .045, .05), 0, .7),
     "teal": ((.10, .20, .16), .1, .5), "cream": ((.75, .62, .36), 0, .6), "mural_bg": ((.42, .32, .17), 0, .8), "mural_o": ((.66, .20, .09), 0, .8),
     "mural_c": ((.74, .58, .33), 0, .8), "mural_t": ((.19, .35, .28), 0, .8), "canal": ((.04, .15, .12), 0, .4), "canal_p": ((.16, .30, .22), .1, .5), "canal_f": ((.24, .34, .22), .1, .5),
     "cloth_a": ((.10, .075, .07), 0, .9), "cloth_b": ((.24, .15, .09), 0, .9), "cloth_c": ((.05, .05, .05), 0, .9), "cloth_r": ((.42, .15, .08), 0, .9), "skin": ((.52, .30, .18), 0, .7),
@@ -885,7 +885,7 @@ def material(name):
         surf = over(surf, emission(TEAL, .75), math_("MULTIPLY", low, .42))
         dist = N.new("ShaderNodeCameraData").outputs["View Distance"]                                     # 遠いほど黄色いもや
         d = math_("DIVIDE", math_("MAXIMUM", math_("SUBTRACT", dist, 72.0), 0.0), 215.0)
-        surf = over(surf, emission(HAZE), math_("MULTIPLY", math_("SUBTRACT", 1.0, math_("EXPONENT", math_("MULTIPLY", d, -1.0))), .92))
+        surf = over(surf, emission(HAZE), math_("MULTIPLY", math_("SUBTRACT", 1.0, math_("EXPONENT", math_("MULTIPLY", d, -1.0))), .4 if name.endswith("_c") and name.startswith(("red", "cream")) else .92))
     L.new(surf, out.inputs["Surface"])
     return m
 
@@ -916,14 +916,14 @@ def sky():
     a = N.new("ShaderNodeMath"); a.operation = "MULTIPLY_ADD"; L.new(no.outputs[0], a.inputs[0]); a.inputs[1].default_value = .16; a.inputs[2].default_value = -.08
     b = N.new("ShaderNodeMath"); b.operation = "ADD"; L.new(sep.outputs[1], b.inputs[0]); L.new(a.outputs[0], b.inputs[1]); L.new(b.outputs[0], ramp.inputs[0])
     cam, amb, mix, out, lp = (N.new("ShaderNode" + k) for k in ("Background", "Background", "MixShader", "OutputWorld", "LightPath"))
-    L.new(ramp.outputs[0], cam.inputs["Color"]); amb.inputs["Color"].default_value = (.42, .40, .27, 1); amb.inputs["Strength"].default_value = .55
+    L.new(ramp.outputs[0], cam.inputs["Color"]); amb.inputs["Color"].default_value = (.50, .43, .27, 1); amb.inputs["Strength"].default_value = .95
     L.new(lp.outputs["Is Camera Ray"], mix.inputs[0]); L.new(amb.outputs[0], mix.inputs[1]); L.new(cam.outputs[0], mix.inputs[2]); L.new(mix.outputs[0], out.inputs[0])
 
 
 def lights():
     ld = bpy.data.lights.new("sun", "SUN"); ld.energy = 3.0; ld.color = (1, .80, .48); ld.angle = math.radians(5)
     o = bpy.data.objects.new("sun", ld); bpy.context.collection.objects.link(o)
-    o.rotation_euler = Vector((.62, .38, -.68)).to_track_quat("-Z", "Y").to_euler()      # 左手前の上から
+    o.rotation_euler = Vector((.34, .46, -.82)).to_track_quat("-Z", "Y").to_euler()      # 左手前の上から
 
 
 def camera():
@@ -943,7 +943,7 @@ r = sc.render; r.engine = "CYCLES"; r.resolution_x = WIDTH; r.resolution_y = rou
 c = sc.cycles; c.samples = SAMPLES; c.use_adaptive_sampling = True; c.adaptive_threshold = .03; c.use_denoising = True; c.max_bounces = 4; c.device = "CPU"
 sc.view_settings.view_transform = "Standard"
 import illust_look
-illust_look.enable(sc, **{"線の太さ": 2.4, "線のゆれ": 7.0, "太い線の段差": .012, "細い線の段差": .004, "角の線": 1.0, "影の濃さ": .5, "影の範囲": .7, "筆の大きさ": 4.0, "絵の具のむら": .35, "彩度": 1.1})
+illust_look.enable(sc, **{"線の色": (.022, .014, .008, 1), "線の太さ": 0.0, "細い線の濃さ": .45, "線のゆれ": 5.0, "太い線の段差": .05, "細い線の段差": .012, "角の線": 1.9, "影の濃さ": .38, "影の範囲": .62, "筆の大きさ": 4.0, "絵の具のむら": .35, "彩度": 1.1})
 if BLEND:
     bpy.ops.wm.save_as_mainfile(filepath=BLEND, compress=True)
 bpy.ops.render.render(write_still=True)
