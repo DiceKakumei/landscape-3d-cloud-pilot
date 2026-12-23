@@ -6,7 +6,7 @@ S = bpy.context.scene; P = bpy.data.scenes["一枚絵"]
 CAMX, CAMZ = -49.75, 0.97
 OUT = os.path.abspath("out"); os.makedirs(OUT, exist_ok=True)
 base = lambda n: n.split(".")[0]
-src = [o for o in P.objects if o.type == "MESH"]
+src = [o for o in P.objects if o.type == "MESH" and not o.name.startswith("絵_火の粉")]
 assert not [o.name for o in src if "mnq" in o.name], "マネキンが混ざっている"
 for o in list(S.collection.all_objects): o.hide_render = True
 work = bpy.data.collections.new("work"); S.collection.children.link(work)
