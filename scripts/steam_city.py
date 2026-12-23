@@ -416,7 +416,11 @@ def duct(px, py, z, w, d, h, mouth=True, m="canal_o"):
         box(m, -w / 2, w / 2, 0, d, -z, h)
         box("canal_f", -w / 2 - .12, w / 2 + .12, -.12, d + .12, h, h + .22)
         for k in range(1, max(2, int(d / 2))):
-            box("canal_f", -w / 2 - .08, w / 2 + .08, k * 2 - .08, k * 2 + .08, -z, h + .05)
+            box("canal_f", -w / 2 - .08, w / 2 + .08, k * 2 - .08, k * 2 + .08, -z, h + .34)
+        for k in range(int(d / 2)):
+            x = -w * .3 if k % 2 else w * .02
+            box("canal_p", x, x + w * .28, k * 2 + .45, k * 2 + 1.5, h + .2, h + .42 + .25 * (k % 3 == 0))
+            box("canal", x + w * .06, x + w * .22, k * 2 + .7, k * 2 + 1.25, h + .4, h + .44 + .25 * (k % 3 == 0))
         if mouth:
             q = min(w * .34, h * .42); n = 14; a = [(q * math.cos(math.pi * i / n), h * .42 + q * math.sin(math.pi * i / n)) for i in range(n + 1)]
             o = [(-q, .15), (q, .15)] + a
@@ -746,7 +750,7 @@ def house(px0, px1, eave, Y, D, z0, R, yaw=0.0, wall="wall_b", roof_m="copper", 
 def huts():
     R = random.Random(71)
     with layer("near"):
-        house(318, 402, 690, 47, 8, 3.0, R, -.12, roof_m="tin", rh=2.4)
+        house(302, 374, 690, 47, 8, 3.0, R, -.12, roof_m="tin", rh=2.4)
         a, b = house(520, 604, 768, 37, 7.5, 3.4, R, .2, roof_m="orange", rh=3.4, lit=.7)
         # 丸い小塔
         q = P(492, 772, 39); lathe("wall_b", (q.x, 39, 2.5), [(.6, -1), (2.0, 0), (2.0, q.z - 2.5), (2.3, q.z - 2.3)], 16)
@@ -758,10 +762,10 @@ def huts():
         house(522, 606, 638, 60, 8, 3.0, R, .1, roof_m="orange", rh=2.6)
         house(560, 640, 566, 74, 9, 0.5, R, 0, wall="teal", roof_m="tin", rh=2, stilts=False, roof="barrel")
         # 丸屋根の家(左)
-        c = P(405, 640, 64); lathe("wall_b", (c.x, 64, 0), [(2.6, 0), (2.6, c.z + 2)], 16)
-        lathe("copper", (c.x, 64, c.z + 1), [(4.6, 0), (4.8, .4), (3.6, 1.6), (3.3, 3), (2.4, 4.4), (1.9, 6), (2.3, 6.6), (1.7, 8), (.3, 9)], 18)
+        c = P(396, 640, 64); lathe("wall_b", (c.x, 64, 0), [(2.2, 0), (2.2, c.z + 2)], 16)
+        lathe("copper", (c.x, 64, c.z + 1), [(3.5, 0), (3.6, .4), (2.9, 1.5), (2.5, 2.7), (1.6, 3.8), (1.4, 5), (1.9, 5.3), (1.2, 6.4), (.2, 7.6)], 18)
         for i in range(6):
-            t = math.pi * (1 + i / 5); ball("lit", (c.x + 2.75 * math.cos(t), 64 + 2.75 * math.sin(t), c.z - 1), .55, (.8, .8, 1.3), 8)
+            t = math.pi * (1 + i / 5); ball("lit", (c.x + 2.3 * math.cos(t), 64 + 2.3 * math.sin(t), c.z - 1), .55, (.8, .8, 1.3), 8)
 
 
 def spire_house():
@@ -910,12 +914,12 @@ COL = {   # 名前: (色, 金属, 粗さ)
     "orange": ((.72, .27, .11), 0, .6), "red_tile": ((.45, .13, .075), 0, .6), "red": ((.48, .07, .045), 0, .5), "red_c": ((.55, .06, .035), 0, .5), "cream_c": ((.80, .62, .34), 0, .6), "red_d": ((.10, .045, .05), 0, .7),
     "teal": ((.10, .20, .16), .1, .5), "cream": ((.75, .62, .36), 0, .6), "mural_bg": ((.42, .32, .17), 0, .8), "mural_o": ((.66, .20, .09), 0, .8),
     "mural_c": ((.74, .58, .33), 0, .8), "mural_t": ((.19, .35, .28), 0, .8), "canal": ((.012, .045, .038), 0, .6), "canal_t1": ((.09, .34, .27), 0, .6), "canal_t2": ((.14, .36, .25), 0, .6), "canal_t3": ((.07, .25, .22), 0, .6),
-    "canal_p": ((.15, .27, .19), .1, .45), "canal_f": ((.21, .30, .18), .1, .5), "canal_o": ((.29, .29, .15), 0, .6),
+    "canal_p": ((.25, .42, .29), 0, .45), "canal_f": ((.33, .44, .26), 0, .5), "canal_o": ((.40, .40, .21), 0, .6),
     "cloth_a": ((.10, .075, .07), 0, .9), "cloth_b": ((.24, .15, .09), 0, .9), "cloth_c": ((.05, .05, .05), 0, .9), "cloth_r": ((.42, .15, .08), 0, .9), "skin": ((.52, .30, .18), 0, .7),
     "glass": ((.05, .065, .055), .0, .2), "glass_t": ((.10, .22, .18), 0, .2),
     "dark": ((.030, .044, .046), 0, .7), "dark_l": ((.050, .068, .068), 0, .6), "sheet": ((.085, .10, .092), 0, .9), "banner": ((.075, .036, .042), 0, .9), "banner_l": ((.12, .058, .058), 0, .9), "bird": ((.032, .034, .034), 0, .6),
 }
-GLOW = {"lit": ((1.0, .36, .09), .72), "amber": ((1.0, .45, .10), .9), "lamp": ((.80, .85, .55), .9)}
+GLOW = {"lit": ((1.0, .38, .07), .75), "amber": ((1.0, .45, .10), .9), "lamp": ((.80, .85, .55), .9)}
 MATS = {}
 
 
@@ -1019,7 +1023,7 @@ r = sc.render; r.engine = "CYCLES"; r.resolution_x = WIDTH; r.resolution_y = rou
 c = sc.cycles; c.samples = SAMPLES; c.use_adaptive_sampling = True; c.adaptive_threshold = .03; c.use_denoising = True; c.max_bounces = 4; c.device = "CPU"
 sc.view_settings.view_transform = "Standard"
 import illust_look
-illust_look.enable(sc, **{"線の色": (.022, .014, .008, 1), "線の太さ": 0.0, "細い線の濃さ": .45, "線のゆれ": 5.0, "太い線の段差": .05, "細い線の段差": .012, "角の線": 1.9, "影の濃さ": .46, "影の範囲": .62, "筆の大きさ": 4.0, "絵の具のむら": .35, "彩度": .88})
+illust_look.enable(sc, **{"線の色": (.022, .014, .008, 1), "線の太さ": 0.0, "細い線の濃さ": .45, "線のゆれ": 5.0, "太い線の段差": .05, "細い線の段差": .012, "角の線": 1.9, "影の濃さ": .46, "影の範囲": .62, "筆の大きさ": 4.0, "絵の具のむら": .35, "彩度": 1.02})
 if BLEND:
     bpy.ops.wm.save_as_mainfile(filepath=BLEND, compress=True)
 bpy.ops.render.render(write_still=True)
