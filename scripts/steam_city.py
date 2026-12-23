@@ -565,12 +565,13 @@ def cliff(side, k, R):
             box("wall_c", u - .7, u + .7, -1.1, .2, BOTTOM, top - 2.5); box("trim", u - .95, u + .95, -1.4, .2, top - 2.9, top - 2.4)
         for z in WALKS:                                                         # 歩廊に出る扉
             door(W * R.uniform(.12, .28), z); door(W * R.uniform(.72, .88), z)
-        n = 0
-        for _ in range(60):                                                     # 縦の太い管。歩廊の外側を通し、鉄の橋の入口は避ける
-            u, r_, z = R.uniform(1, W - 1), R.uniform(.35, 1.0), clear(R.uniform(-22, 3), 1); u2 = u + (3.2 * r_ + R.uniform(0, 3)) * (1 if u < W / 2 else -1); v = -WALK_W - r_ * 1.4 - .3; zt = top - R.uniform(3.2, 4.6)
-            if n == 6 or any(drops_on((X @ Vector((q, v, 0))).y, 20, r_) for q in (u, u2)):
+        used = []
+        for _ in range(200):                                                     # 縦の太い管。歩廊の外側を通し、鉄の橋の入口は避ける
+            u, r_, z = R.uniform(1, W - 1), R.uniform(.35, 1.0), clear(R.uniform(-22, 3), 1); u2 = u + (3.2 * r_ + R.uniform(0, 2)) * (1 if u < W / 2 else -1) * (R.random() < .4); v = -WALK_W - r_ * 1.4 - .3; zt = top - R.uniform(3.2, 4.6)
+            lo, hi = min(u, u2) - r_ * 1.35, max(u, u2) + r_ * 1.35
+            if len(used) == 6 or any(lo < q and p < hi for p, q in used) or any(drops_on((X @ Vector((q, v, 0))).y, 20, r_) for q in (u, u2)):
                 continue
-            n += 1; pipe(R.choice(("canal_p", "canal_p", "copper", "pipe")), [(u, 1.5, zt), (u, v, zt), (u, v, z), (u2, v, z), (u2, v, BOTTOM)], r_, 12, "canal_f", 5)
+            used.append((lo, hi)); pipe(R.choice(("canal_p", "canal_p", "copper", "pipe")), [(u, 1.5, zt), (u, v, zt)] + ([(u, v, z), (u2, v, z)] if u2 != u else []) + [(u2, v, BOTTOM)], r_, 12, "canal_f", 5)
         for _ in range(3):
             q = R.uniform(.9, 1.9); mouth(R.uniform(2, W - 2), clear(R.uniform(-32, 8), q * 1.25), q, R)
         # 建物の列: 奥ほど高い。角では隣の区間の建物とぶつからないように幅を詰める
