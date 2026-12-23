@@ -372,30 +372,112 @@ def dial(c, r, face, R, m="brass", hands=True):
 
 
 # ============================================================ 街
+def canal_tile(x0, x1, y0, y1, R):
+    """床板1枚。すき間から暗い下地が見えて継ぎ目の線になる"""
+    g = .09; x0 += g; x1 -= g; y0 += g; y1 -= g; w, d = x1 - x0, y1 - y0; h = R.choice((.2, .2, .3, .45, .8)); k = R.random()
+    m = R.choice(("canal_t1", "canal_t1", "canal_t2", "canal_t3"))
+    box(m, x0, x1, y0, y1, 0, h)
+    if k < .22:                                                  # 細かい格子ぶた
+        n = max(3, int(d / .38))
+        box("canal", x0 + .25, x1 - .25, y0 + .25, y1 - .25, h, h + .02)
+        for i in range(n):
+            y = y0 + .3 + (d - .6) * i / (n - 1); box("canal_f", x0 + .25, x1 - .25, y - .07, y + .07, h, h + .1)
+    elif k < .40:                                                # 一段高い板
+        box(R.choice(("canal_t2", "canal_t3", "canal_f")), x0 + w * .18, x1 - w * .2, y0 + d * .15, y1 - d * .25, h, h + .35)
+        box("canal_f", x0 + w * .3, x0 + w * .5, y0 + d * .3, y0 + d * .55, h + .35, h + .6)
+    elif k < .54:                                                # 丸ぶた
+        q = min(w, d) * .3; lathe("canal_f", ((x0 + x1) / 2, (y0 + y1) / 2, h), [(q, 0), (q, .2), (q * .8, .2), (q * .8, .12), (q * .3, .12), (q * .3, .3)], 18)
+    elif k < .74:                                                # 細い管の束
+        n = R.randint(2, 4); t = .13
+        for i in range(n):
+            u = x0 + w * .25 + i * .42
+            if u < x1 - .3:
+                pipe("canal_p", [(u, y0 + .3, h), (u, y0 + .3, h + .35), (u, y1 - .3 - i * .3, h + .35), (x1 - .2, y1 - .3 - i * .3, h + .35)], t, 7, "canal_f", 2.2)
+    elif k < .84:
+        lathe("canal_p", (x0 + w * .4, y0 + d * .5, h), [(.42, 0), (.42, .7), (.6, .7), (.6, .9), (.3, 1.15), (.05, 1.2)], 14)
+
+
+def canal_split(x0, x1, y0, y1, R):
+    w, d = x1 - x0, y1 - y0
+    if max(w, d) > 4.6 or (max(w, d) > 2.6 and R.random() < .6):
+        t = R.uniform(.35, .65)
+        if w > d:
+            canal_split(x0, x0 + w * t, y0, y1, R); canal_split(x0 + w * t, x1, y0, y1, R)
+        else:
+            canal_split(x0, x1, y0, y0 + d * t, R); canal_split(x0, x1, y0 + d * t, y1, R)
+    else:
+        canal_tile(x0, x1, y0, y1, R)
+
+
+def duct(px, py, z, w, d, h, mouth=True, m="canal_o"):
+    """画素(px,py)を手前下の中央に置くダクトの箱。手前の面にアーチの口"""
+    c = G(px, py, z)
+    with at(Matrix.Translation(c) @ Matrix.Rotation(AXIS, 4, "Z")):
+        box(m, -w / 2, w / 2, 0, d, -z, h)
+        box("canal_f", -w / 2 - .12, w / 2 + .12, -.12, d + .12, h, h + .22)
+        for k in range(1, max(2, int(d / 2))):
+            box("canal_f", -w / 2 - .08, w / 2 + .08, k * 2 - .08, k * 2 + .08, -z, h + .05)
+        if mouth:
+            q = min(w * .34, h * .42); n = 14; a = [(q * math.cos(math.pi * i / n), h * .42 + q * math.sin(math.pi * i / n)) for i in range(n + 1)]
+            o = [(-q, .15), (q, .15)] + a
+            add("canal", [(x, -.04, y) for x, y in o], [tuple(range(len(o)))])
+            for e, t in ((1.0, .13), (.7, .07)):
+                tube("canal_p", [(x * e, -.12, y * e + .1) for x, y in [(q, .15)] + a + [(-q, .15)]], t, 7)
+
+
+AXIS = math.radians(13)                                         # 谷底の板と管の向き(元絵の主管の向きに合わせた)
+
+
 def canal():
     R = random.Random(5)
     box("canal", -260, 260, 20, 700, -1, 0)
-    # 格子の升目ごとに管の束を通す。向きは谷に沿う方向と横断方向
-    for i in range(46):
-        x = R.uniform(-42, 16); y = R.uniform(34, 150); r = R.choice((.3, .45, .6, .9, 1.3)); z = r + R.choice((0, 0, .8, 1.8, 3))
-        pts = [Vector((x, y, z))]; along = R.random() < .5
-        for _ in range(R.randint(3, 6)):
-            q = pts[-1].copy(); s = R.choice((-1, 1)) * R.uniform(5, 17)
-            if along:
-                q.y += s
-            else:
-                q.x += s * .8
-            along = not along; pts.append(q)
-        pts = [pts[0] - Vector((0, 0, z + .5))] + pts + [pts[-1] - Vector((0, 0, z + .5))]
-        pipe("canal_p", pts, r, 12, "canal_f", 5)
-    for i in range(9):      # 谷に沿う主管
-        x = -30 + i * 4.4; r = R.choice((.5, .8, 1.1))
-        pipe("canal_p", [(x + 6, 30, r), (x + 3, 62, r), (x + 3 - R.uniform(2, 5), 66, r), (x - 8, 150, r)], r, 12, "canal_f", 5)
-    for _ in range(120):
-        x, y = R.uniform(-42, 16), R.uniform(34, 150); a, b, h = R.uniform(1, 4), R.uniform(1, 4), R.uniform(.4, 2.4)
-        box("canal_p", x, x + a, y, y + b, 0, h); box("canal_f", x - .1, x + a + .1, y - .1, y + b + .1, h, h + .15)
-        if R.random() < .4:
-            lathe("canal_p", (x + a / 2, y + b / 2, h), [(.45, 0), (.45, .8), (.7, .8), (.7, 1), (.1, 1.3)], 12)
+    with at(Matrix.Translation((-12, 60, 0)) @ Matrix.Rotation(AXIS, 4, "Z")):
+        canal_split(-34, 34, -34, 66, R)
+        for _ in range(17):                                      # 中くらいの管: 2〜3本の平行な束で、板の向きに沿う
+            x, y = R.uniform(-24, 20), R.uniform(-28, 44); a, b = R.uniform(6, 14), R.uniform(4, 9) * R.choice((-1, 1)); q = R.choice((.24, .32, .42)); n = R.randint(1, 3)
+            for i in range(n):
+                o = i * q * 2.7; o2 = o if b < 0 else -o
+                pipe("canal_p", [(x + o, y, 0), (x + o, y, 1 + q), (x + o, y + a + o2, 1 + q), (x + b, y + a + o2, 1 + q), (x + b, y + a + o2, 0)], q, 12, "canal_f", 3)
+    g = lambda *q: [G(*k) for k in q]
+    dn = lambda v: Vector((v.x, v.y, 0))
+    # ---- 元絵で見える位置に置く管 ----
+    a, b, c = g((540, 611, 3.6), (497, 616, 3.6), (524, 716, 3.6))
+    pipe("canal_p", [a, b, c, dn(c)], 1.05, 20, "canal_f", 3.4)                                            # 太い主管
+    a, b, c, d, e = g((486, 646, 2.2), (453, 650, 2.2), (461, 703, 2.2), (433, 713, 2.2), (434, 750, 2.2))
+    pipe("canal_p", [a, b, c, d, e, dn(e)], .55, 16, "canal_f", 2.4)                                       # クランク状の管
+    a, b, c = g((434, 654, 1.5), (452, 652, 1.5), (500, 645, 1.5)); pipe("canal_p", [dn(a), a, c, dn(c)], .42, 14, "canal_f", 2)
+    a, b, c = g((458, 700, 1.4), (464, 677, 1.6), (506, 667, 1.6)); pipe("canal_p", [dn(a), a + Vector((0, 0, .2)), b, c, dn(c)], .8, 16, "canal_f", 2.6)
+    for k in (0, 1, 2):                                                                                       # 重なる弧
+        a, b, c = g((462 + k * 5, 640, 1.2), (482 + k * 3, 638 - k * 2, 1.2), (484 + k * 4, 618, 1.2)); tube("canal_p", [(a * (1 - t) ** 2 + b * 2 * t * (1 - t) + c * t * t) for t in [i / 14 for i in range(15)]], .34, 10)
+    a, b, c = g((398, 794, 2), (425, 792, 2), (428, 838, 2)); pipe("canal_p", [dn(a), a, b, c, dn(c)], .72, 18, "canal_f", 2)   # 手前の太い肘管
+    a, b = g((445, 802, 1.4), (447, 842, 1.4)); pipe("canal_p", [dn(a), a, b, dn(b)], .3, 12, "canal_f", 1.5)
+    a, b = g((408, 852, 3), (452, 842, 3))                                                                  # じゃばらの管
+    tube("canal_o", [a, b], .8, 18)
+    for k in range(9):
+        q = a.lerp(b, k / 8); f = (b - a).normalized() * .13; tube("canal_f", [q - f, q + f], .95, 18)
+    for y0, x1 in ((880, 470), (893, 478)):
+        a, b, c = g((420, y0, 1.6), (x1, y0 - 4, 1.6), (x1 + 6, y0 + 45, 1.6)); pipe("canal_p", [dn(a), a, b, c], .4, 14, "canal_f", 1.6)
+    a, b, c = g((604, 738, 2), (621, 741, 2), (632, 800, 2)); pipe("canal_p", [dn(a), a, b, c, dn(c)], .75, 18, "canal_f", 2.2)  # 右岸側
+    a, b = g((606, 829, 2.2), (646, 822, 2.2)); pipe("canal_p", [dn(a), a, b, dn(b)], .6, 16, "canal_f", 1.6)
+    for x0, x1, y in ((556, 588, 719), (566, 600, 735), (580, 610, 754)):                                # 橙屋根の家の裏の3本
+        a, b = g((x0, y, 5), (x1, y - 3, 5)); pipe("canal_o", [a, b, dn(b)], .85, 18, "brass_d", 1.6)
+    for px, py, q in ((420, 588, 1.0), (428, 612, .8)):                                                    # 床から立つ丸い頭の管
+        c = G(px, py, 0); lathe("canal_p", c, [(q * 1.25, 0), (q * 1.25, .3), (q, .3), (q, 2.6), (q * .86, 3.1), (q * .5, 3.5), (.05, 3.65)], 18)
+    # ---- ダクトの箱 ----
+    duct(480, 640, 0, 4.6, 26, 4.2, False)
+    duct(497, 612, 2.0, 4.0, 6.5, 3.6); duct(524, 605, 2.0, 3.8, 6.5, 3.6)
+    duct(520, 572, 0, 4.4, 12, 5.0); duct(452, 676, 0, 2.6, 3.4, 1.8, False)
+    # ---- 渡り橋: 手すりと人 ----
+    for p0, p1, z in (((402, 600), (468, 588), 3.2), ((408, 768), (470, 757), 4.0), ((450, 851), (506, 842), 3.4)):
+        u, v = G(*p0, z), G(*p1, z); X, W = frame(u, v, z)
+        with at(X):
+            box("canal_o", 0, W, 0, 1.5, -.35, 0); rail((0, 0, 0), (W, 0, 0), gap=.5); rail((0, 1.5, 0), (W, 1.5, 0), gap=.5)
+            n = int(W / .45)
+            for k in range(n):
+                box("iron", k * .45, k * .45 + .14, -.06, 0, -.34, -.04)
+            for k in (.12, .88):
+                tube("iron", [(W * k, .75, 0), (W * k, .75, -z)], .2, 8)
+            person((W * .4, .7, 0), R)
 
 
 def clock_tower():
@@ -680,13 +762,6 @@ def huts():
         lathe("copper", (c.x, 64, c.z + 1), [(4.6, 0), (4.8, .4), (3.6, 1.6), (3.3, 3), (2.4, 4.4), (1.9, 6), (2.3, 6.6), (1.7, 8), (.3, 9)], 18)
         for i in range(6):
             t = math.pi * (1 + i / 5); ball("lit", (c.x + 2.75 * math.cos(t), 64 + 2.75 * math.sin(t), c.z - 1), .55, (.8, .8, 1.3), 8)
-        # 細い渡り板
-        for p0, p1 in (((392, 772), (500, 752)), ((410, 825), (520, 838))):
-            u, v = G(*p0, 5), G(*p1, 5); X, W = frame(u, v, 5)
-            with at(X):
-                box("wall_c", 0, W, 0, 1.4, -.25, 0); rail((0, 0, 0), (W, 0, 0)); rail((0, 1.4, 0), (W, 1.4, 0))
-                for _ in range(2):
-                    person((R.uniform(1, W - 1), .7, 0), R)
 
 
 def spire_house():
@@ -834,7 +909,8 @@ COL = {   # 名前: (色, 金属, 粗さ)
     "copper": ((.46, .175, .085), .2, .45), "copper_d": ((.25, .12, .07), .2, .5), "brass": ((.50, .33, .12), .3, .4), "brass_d": ((.24, .17, .08), .3, .5),
     "orange": ((.72, .27, .11), 0, .6), "red_tile": ((.45, .13, .075), 0, .6), "red": ((.48, .07, .045), 0, .5), "red_c": ((.55, .06, .035), 0, .5), "cream_c": ((.80, .62, .34), 0, .6), "red_d": ((.10, .045, .05), 0, .7),
     "teal": ((.10, .20, .16), .1, .5), "cream": ((.75, .62, .36), 0, .6), "mural_bg": ((.42, .32, .17), 0, .8), "mural_o": ((.66, .20, .09), 0, .8),
-    "mural_c": ((.74, .58, .33), 0, .8), "mural_t": ((.19, .35, .28), 0, .8), "canal": ((.04, .15, .12), 0, .4), "canal_p": ((.16, .30, .22), .1, .5), "canal_f": ((.24, .34, .22), .1, .5),
+    "mural_c": ((.74, .58, .33), 0, .8), "mural_t": ((.19, .35, .28), 0, .8), "canal": ((.012, .045, .038), 0, .6), "canal_t1": ((.09, .34, .27), 0, .6), "canal_t2": ((.14, .36, .25), 0, .6), "canal_t3": ((.07, .25, .22), 0, .6),
+    "canal_p": ((.15, .27, .19), .1, .45), "canal_f": ((.21, .30, .18), .1, .5), "canal_o": ((.29, .29, .15), 0, .6),
     "cloth_a": ((.10, .075, .07), 0, .9), "cloth_b": ((.24, .15, .09), 0, .9), "cloth_c": ((.05, .05, .05), 0, .9), "cloth_r": ((.42, .15, .08), 0, .9), "skin": ((.52, .30, .18), 0, .7),
     "glass": ((.05, .065, .055), .0, .2), "glass_t": ((.10, .22, .18), 0, .2),
     "dark": ((.030, .044, .046), 0, .7), "dark_l": ((.050, .068, .068), 0, .6), "sheet": ((.085, .10, .092), 0, .9), "banner": ((.075, .036, .042), 0, .9), "banner_l": ((.12, .058, .058), 0, .9), "bird": ((.032, .034, .034), 0, .6),
@@ -882,7 +958,7 @@ def material(name):
             x = N.new("ShaderNodeMixShader"); L.new(fac, x.inputs[0]); L.new(under, x.inputs[1]); L.new(top, x.inputs[2]); return x.outputs[0]
         g2 = N.new("ShaderNodeNewGeometry"); sep = N.new("ShaderNodeSeparateXYZ"); L.new(g2.outputs["Position"], sep.inputs[0])
         low = math_("SUBTRACT", 1.0, math_("DIVIDE", sep.outputs[2], 11.0), True)                      # 谷底ほど青緑のもや
-        surf = over(surf, emission(TEAL, .75), math_("MULTIPLY", low, .42))
+        surf = over(surf, emission(TEAL, .75), math_("MULTIPLY", low, 0.0 if name == "canal" else .34 if name.startswith("canal_t") else .12 if name.startswith("canal") else .3))
         dist = N.new("ShaderNodeCameraData").outputs["View Distance"]                                     # 遠いほど黄色いもや
         d = math_("DIVIDE", math_("MAXIMUM", math_("SUBTRACT", dist, 72.0), 0.0), 215.0)
         surf = over(surf, emission(HAZE), math_("MULTIPLY", math_("SUBTRACT", 1.0, math_("EXPONENT", math_("MULTIPLY", d, -1.0))), .4 if name.endswith("_c") and name.startswith(("red", "cream")) else .92))
