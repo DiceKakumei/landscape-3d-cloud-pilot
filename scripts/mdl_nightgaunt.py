@@ -24,7 +24,8 @@ def tb(bm, pts, rad, **kw):
 def torso(bm):
     tb(bm, [(0, .03, .50), (0, .03, .59), (0, .0, .69), (0, -.03, .77), (0, -.05, .82)], prof(.062, .044, .070, .082, .045), n=80, segs=28, flat=.8, side=SX)
     ball(bm, (0, .035, .49), .064, (1.2, .9, .85))
-    tb(bm, [(-.125, -.03, .795), (0, -.03, .81), (.125, -.03, .795)], prof(.036, .05, .036), n=40, segs=20, side=SZ)
+    tb(bm, [(-.120, -.025, .785), (0, -.03, .805), (.120, -.025, .785)], prof(.040, .056, .040), n=40, segs=20, side=SZ)
+    for s in (-1, 1): ball(bm, (s * .042, -.075, .755), .046, (1.15, .7, .95)); ball(bm, (s * .050, .035, .74), .045, (1, .7, 1.4))   # 胸と肩甲骨
     tb(bm, [(0, -.04, .81), (0, -.085, .875), (0, -.11, .92)], prof(.040, .030, .032), n=30, segs=20, side=SX)
 
 
@@ -40,7 +41,7 @@ ARM = {1: [(.125, -.03, .79), (.225, .02, .64), (.235, -.12, .50)], -1: [(-.125,
 
 
 def arms(bm):
-    for P in ARM.values(): tb(bm, P, prof(.032, .021, .017), n=70, segs=20, side=SX)
+    for P in ARM.values(): tb(bm, P, prof(.036, .022, .017), n=70, segs=20, side=SX)
 
 
 def hands(bm, claw):
@@ -72,7 +73,7 @@ def feet(bm, claw):
 
 
 def tail(bm):
-    P = [(0, .07, .49), (.03, .20, .36), (.16, .27, .20), (.33, .16, .10), (.42, -.04, .13), (.40, -.13, .27), (.335, -.12, .39)]
+    P = [(0, .07, .49), (.03, .20, .36), (.16, .27, .20), (.33, .16, .10), (.47, -.02, .11), (.53, -.10, .22), (.50, -.13, .36)]
     tube(bm, P, prof(.030, .021, .017, .014, .012, .010, .009), n=160, segs=18, side=SZ)
     a, d = V(P[-1]), (V(P[-1]) - V(P[-2])).normalized()
     tube(bm, [a - d * .012, a + d * .02, a + d * .05, a + d * .10], prof(.008, .034, .020, .001), n=36, segs=20, flat=.38, side=SX)   # とげ(やじり形)
@@ -118,10 +119,10 @@ def body():
     for x in L.sc().objects: x.select_set(x in src)
     bpy.context.view_layer.objects.active = src[0]; bpy.ops.object.join(); o = src[0]; o.name = "nightgaunt"
     o.data.remesh_voxel_size = .0038; bpy.ops.object.voxel_remesh()
-    m = o.modifiers.new("s", "SMOOTH"); m.factor = .5; m.iterations = 3; bpy.ops.object.modifier_apply(modifier="s")
+    m = o.modifiers.new("s", "SMOOTH"); m.factor = .5; m.iterations = 9; bpy.ops.object.modifier_apply(modifier="s")
     names = [P[kd.find(v.co)[1]][0].split(".")[0] for v in o.data.vertices]; N = [v.normal.copy() for v in o.data.vertices]
     for v, n, nm in zip(o.data.vertices, N, names):   # なめらかな肌。胸にだけ、うすく肋骨
-        p = v.co; rib = .003 * max(0, math.sin(p.z * 110)) if nm == "torso" and .65 < p.z < .77 else 0
+        p = v.co; rib = .0022 * max(0, math.sin((p.z + abs(p.x) * .7) * 150)) * min(1, abs(p.x) / .03) if nm == "torso" and .63 < p.z < .73 and p.y < 0 else 0
         v.co = p + n * (.0012 * noise.noise(p * 24) + rib)
 
     def col(p, i):
@@ -132,7 +133,7 @@ def body():
         return c
     paint_obj(o, col)
     w = part("wing", membrane); bone = [q for s in (-1, 1) for c in wing_curves(s) for q in c]
-    paint_obj(w, lambda p, i: mix((58, 48, 78), (92, 70, 104), min((p - q).length for q in bone) * 9 + .5 * noise.noise(p * 16) + (.35 if abs(noise.noise(p * 9)) < .035 else 0)))   # 膜は少し明るい紫、うすい血管
+    paint_obj(w, lambda p, i: mix((34, 28, 50), (62, 42, 74), min((p - q).length for q in bone) * 9 + .5 * noise.noise(p * 16) + (.35 if abs(noise.noise(p * 9)) < .035 else 0)))   # 膜は少し明るい紫、うすい血管
     for x in L.sc().objects: x.select_set(x in (o, w))
     bpy.context.view_layer.objects.active = o; bpy.ops.object.join(); print("BODY", len(o.data.polygons)); return o
 
@@ -143,7 +144,7 @@ if __name__ == "__main__":
     for p in o.data.polygons: p.use_smooth = True
     bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.normals_make_consistent(inside=False)
     bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.002); bpy.ops.object.mode_set(mode="OBJECT")
-    img = bpy.data.images.new("nightgaunt_col", TEX, TEX); m, b = L.principled("nightgaunt_skin", (1, 1, 1), rough=.3, coat=.5, coat_rough=.2); nt = m.node_tree; o.data.materials.append(m)
+    img = bpy.data.images.new("nightgaunt_col", TEX, TEX); m, b = L.principled("nightgaunt_skin", (1, 1, 1), rough=.42, coat=.3, coat_rough=.3); nt = m.node_tree; o.data.materials.append(m)
     a = nt.nodes.new("ShaderNodeVertexColor"); a.layer_name = "col"; tn = nt.nodes.new("ShaderNodeTexImage"); tn.image = img; nt.links.new(a.outputs["Color"], b.inputs["Base Color"]); nt.nodes.active = tn
     s = L.sc(); s.render.engine = "CYCLES"; s.cycles.samples = 1; s.cycles.device = "CPU"; s.render.bake.margin = 6
     for x in s.objects: x.select_set(x is o)
