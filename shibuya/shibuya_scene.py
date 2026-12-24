@@ -532,7 +532,10 @@ PARKED = []
 
 
 def cars():
-    K = vehicles.load(NIGHT); M = K['cars'] + [(m, 9 / len(K['taxi']), 4.4) for m in K['taxi']]; bus = K['bus']; W = [w for _, w, _ in M]; n = 0; used = []      # used = (x, y, 半分の長さ)
+    K = vehicles.load(NIGHT); M = K['cars'] + [(m, 9 / len(K['taxi']), 4.4) for m in K['taxi']]; bus = K['bus']; W = [w for _, w, _ in M]; n = 0; used = np.zeros((0, 2))      # used = 車の中心線の点(1.5mおき)。これで重なりを見る
+    line = lambda q, d, L: q + np.outer(np.linspace(-L / 2, L / 2, int(L / 1.5) + 2), d); BOX = np.array([(-31.8, -4.6), (-28.6, 10.6), (.8, 18), (14.6, 15.2), (20.9, 3.4), (18.4, -11.8), (4.8, -20.8), (-22.6, -15.)])      # 横断歩道の内側
+    for i, (x, y, a) in enumerate(((-29.9, -38.5, -.278), (-33.8, -52.5, -.278), (-21.8, -35.4, 2.82))):      # バス乗り場: 歩道と中州に寄せて停める
+        put(bus[i], x, y, .02, a); used = np.vstack([used, line(np.array([x, y]), np.array([-math.sin(a), math.cos(a)]), 10.7)]); n += 1
     for r in C['roads']:
         if r['c'] not in ('trunk', 'primary', 'secondary', 'tertiary') : continue
         S = ck.resample(r['p'], 1.)
@@ -545,10 +548,10 @@ def cars():
                     k = int(i); d = T[k + 1] - T[k]; d = d / (np.hypot(*d) + 1e-9); q = T[k] + np.array([-d[1], d[0]]) * (1.7 + ln * 3.2)          # 左側通行
                     big = r['c'] == 'tertiary' and ln == 0 and R.random() < .07
                     m, _, L = (R.choice(bus), 1, 10.7) if big else R.choices(M, W)[0]
-                    if math.hypot(*(q - (0, -2))) > 20 and all(seg(q, *x[:2]) > x[2] / 2 + L / 2 + 1.2 for x in CROSS) and all(math.dist(q, p[:2]) > (L / 2 + p[2] + 1.2 if abs(np.dot(q - p[:2], d)) > 2.6 else 2.9) for p in used[-400:]):
-                        put(m, q[0], q[1], .02, math.atan2(-d[0], d[1])); used.append((*q, L / 2)); n += 1
+                    Q = line(q, d, L + 1.)
+                    if all(min(seg(x, *c[:2]) for x in Q[::len(Q) - 1]) > c[2] / 2 + .8 for c in CROSS) and not walk.inside(BOX, Q).any() and not any(walk.inside(P, Q).any() for P in SIDEWALK.values()) and np.hypot(*(used[:, None] - Q).transpose(2, 0, 1)).min() > 2.6:
+                        put(m, q[0], q[1], .02, math.atan2(-d[0], d[1])); used = np.vstack([used, Q]); n += 1
                     i += R.choice([7.5, 9, 14, 24, 40]) + (6 if big else 0)
-    for x, y, a in ((-20.5, -40, .25), (-24.5, -56, .25), (-30, -47, 2.95)): put(bus[n % 2], x, y, .02, -a); n += 1
     pk = [m for k, c in (('bicycle', 3), ('scooter', 1), ('motorcycle', 1)) for m in K['parked'][k] * c]      # 路地の端に並べた自転車・バイク
     for r in C['roads']:
         S = ck.resample(r['p'], .75)
