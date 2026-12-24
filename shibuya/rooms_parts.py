@@ -6,8 +6,9 @@ import numpy as np
 from mathutils import Matrix
 SRC, OUT = sys.argv[sys.argv.index('--') + 1:][:2]; os.makedirs(OUT, exist_ok=True); R = {}
 # 名前: (blend, 残すオブジェクト名の一部(空=全部), 目標の三角形, 前が+Yなら回す)
-JOBS = {'goblet': ('rs_goblet', '', 260, 0), 'candelabra': ('rs_candelabra', '', 1500, 0), 'seat': ('rs_head_seat', '', 3600, 0), 'parka': ('parka', '', 3000, 0), 'shirt': ('shirt', '', 2600, 0), 'pants': ('pants', '', 1300, 0), 'boots': ('boots', '', 3000, 0), 'glasses': ('glasses', '', 900, 0),
-        'man': ('mannequin', '', 3600, 1), 'woman': ('mannequin_female', '', 3600, 1), 'plant_broad': ('shop_v1_部品', 'plant_broad', 9999, 0), 'plant_shrub': ('shop_v1_部品', 'plant_shrub', 9999, 0), 'plant_narrow': ('shop_v1_部品', 'plant_narrow', 9999, 0)}
+JOBS = {'goblet': ('rs_goblet', 'goblet', 420, 0), 'candelabra': ('rs_candelabra', 'candelabra', 1500, 0), 'seat': ('rs_head_seat', 'chair_', 4200, 0), 'parka': ('parka', '', 3000, 0), 'shirt': ('shirt', '', 2400, 0), 'pants': ('pants', '', 1300, 0), 'boots': ('boots', '', 2600, 0), 'glasses': ('glasses', '', 900, 0),
+        'man': ('mannequin', '', 3000, 1), 'woman': ('mannequin_female', '', 3000, 1), 'plant_broad': ('shop_v1_部品', 'plant_broad', 9999, 0), 'plant_shrub': ('shop_v1_部品', 'plant_shrub', 9999, 0), 'plant_narrow': ('shop_v1_部品', 'plant_narrow', 9999, 0)}
+SKIP = ('T_outline', 'T_hidden', 'C_seam')                                    # アニメ調の輪郭線と縫い目の線は、写実寄りの店では使わない
 
 
 def color(m):
@@ -27,8 +28,8 @@ for name, (f, pick, target, turn) in JOBS.items():
     dg = bpy.context.evaluated_depsgraph_get(); dg.update(); V, F, M, C, K, n = [], [], [], [], [], 0
     for o in obs:
         me = bpy.data.meshes.new_from_object(o.evaluated_get(dg), depsgraph=dg); me.transform(o.matrix_world); me.calc_loop_triangles(); base = len(K); ms = [s.material for s in o.material_slots] or [None]; K += [m.name if m else '-' for m in ms]; C += [color(m) for m in ms]
-        v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', v); V.append(v.reshape(-1, 3)); F += [tuple(n + i for i in t.vertices) for t in me.loop_triangles]; M += [base + min(t.material_index, len(ms) - 1) for t in me.loop_triangles]; n += len(me.vertices)
-    V = np.concatenate(V); bpy.ops.object.select_all(action='DESELECT') if bpy.context.object and bpy.context.object.mode == 'OBJECT' else None
+        v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', v); V.append(v.reshape(-1, 3)); keep = [t for t in me.loop_triangles if not (ms[min(t.material_index, len(ms) - 1)] and ms[min(t.material_index, len(ms) - 1)].name.startswith(SKIP))]; F += [tuple(n + i for i in t.vertices) for t in keep]; M += [base + min(t.material_index, len(ms) - 1) for t in keep]; n += len(me.vertices)
+    V = np.concatenate(V); used = np.unique(np.array(F)); new = np.full(len(V), -1); new[used] = np.arange(len(used)); V = V[used]; F = new[np.array(F)].tolist(); bpy.ops.object.select_all(action='DESELECT') if bpy.context.object and bpy.context.object.mode == 'OBJECT' else None
     me = bpy.data.meshes.new('q'); me.from_pydata(V.tolist(), [], F); me.polygons.foreach_set('material_index', np.array(M, np.int32)); [me.materials.append(bpy.data.materials.new('k%d' % i)) for i in range(len(K))]; o = bpy.data.objects.new('q', me); sc.collection.objects.link(o)
     w = o.modifiers.new('w', 'WELD'); w.merge_threshold = .0004
     if len(F) > target: d = o.modifiers.new('d', 'DECIMATE'); d.ratio = target / len(F)
