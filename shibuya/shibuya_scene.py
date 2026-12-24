@@ -74,7 +74,7 @@ def fac(n):
     return F_[n]
 
 
-ROOF = lambda: rl.roofmat('roof', (.40, .39, .36))
+ROOF = lambda: rl.roofmat('roof', (.25, .24, .22))
 CONC = lambda: rl.wall('conc', (.42, .42, .40), 'conc', .9)
 
 # ---------------------------------------------------------------- 形をためる(材質ごとに1メッシュ)
@@ -181,7 +181,7 @@ def tile(sheet, i):
     return [(x / nx, y / ny), ((x + 1) / nx, y / ny), ((x + 1) / nx, (y + 1) / ny), (x / nx, (y + 1) / ny)]
 
 
-SM = {'v': lambda: imat('sign_v', 'sign_v.png', .08, 1.3), 'h': lambda: imat('sign_h', 'sign_h.png', .08, 1.2), 's': lambda: imat('screen', 'screen.png', .55, 1.7)}
+SM = {'v': lambda: imat('sign_v', 'sign_v.png', .08, 1.3), 'h': lambda: imat('sign_h', 'sign_h.png', .08, 1.2), 's': lambda: imat('screen', 'screen.png', .45, 2.0)}
 
 
 def panel(sheet, i, a, b, z0, z1, out=.25, back=True):
@@ -288,7 +288,7 @@ def landmarks():
     # MAGNET: 白い長い壁、交差点側は黒いガラス
     P, h = B(116806281); prism(P, 4.6, h, fac('magnet'), parapet=1.2); prism(P, 0, 4.6, fac('shop')); roofstuff(P, h, rr, 2.)
     panel('h', 10, (21.06, 19.59), (28.11, 10.4), 5, 8); quad(mat('blackglass', (.015, .017, .02), .08, .6), [(20.9, 19.4, 8), (27.95, 10.2, 8), (27.95, 10.2, h), (20.9, 19.4, h)])
-    text('MAGNET', (23.6, 13.9, 28.4), 2.3, (-.79, -.61), (.95, .95, .95), 1.6); text('by SHIBUYA109', (23.6, 13.9, 25.6), .9, (-.79, -.61), (.95, .95, .95), 1.6)
+    text('MAGNET', (24.4, 14.9, 29.5), 1.9, (-.79, -.61), (.95, .95, .95), 1.6); text('by SHIBUYA109', (24.4, 14.9, 27.6), .75, (-.79, -.61), (.95, .95, .95), 1.6)
     panel('s', 4, (28.11, 10.4), (36.5, 9.95), h - 1, h + 8, .4)
     for k in range(6): panel('h', 1 + k * 3, (28.6, 10.35), (34.5, 10.05), 6 + k * 4.4, 9 + k * 4.4)
     # 大盛堂書店の三角の街区(センター街の入口)
@@ -341,7 +341,7 @@ def landmarks():
     done = {55895868, 136691386, 60739635, 116806281, 136690966, 55896465, 136692137, 136587834, 114755219, 116710254, 136691389, 155807221, 617560918, 204091879, 87250190, 54500467, 55441040, 55588118, 521438304, 1200029947, 1200029949, 1238520570, 451564412, 1031373713, 355250634, 1333409445}
     # JR渋谷駅の駅舎(線路の上)
     for i in (904652357,):
-        P, h = B(i); prism(P, 0, 5.6, fac('station')); prism(P, 10.5, 13.5, fac('station'), rl.wall('roof_w', (.50, .52, .53), 'panel', .45, .4, 1.4)); flat(rl.wall('roof_w', (.50, .52, .53), 'panel', .45, .4, 1.4), P, 10.5); done.add(i)
+        P, h = B(i); prism(P, 0, 5.6, fac('station')); prism(P, 10.5, 13.5, fac('station'), rl.wall('roof_w', (.34, .36, .37), 'panel', .45, .4, 1.4)); flat(rl.wall('roof_w', (.34, .36, .37), 'panel', .45, .4, 1.4), P, 10.5); done.add(i)
     # 銀座線渋谷駅のM字の白い屋根
     P, h = B(610356690) if 610356690 in BLD else (None, 0)
     if P:
@@ -358,7 +358,7 @@ def landmarks():
         if b['id'] in done or not math.hypot(*(m - (-20, 20))) < 150: continue
         done.add(b['id']); r2 = random.Random(b['id']); f = r2.choice(keys); F = fac(f); F = dict(F, bay=F['bay'] * r2.uniform(.85, 1.2), floor=r2.uniform(3.25, 4.))
         if b['h'] > 7: prism(b['p'], 4.2, b['h'], F, parapet=.9); prism(b['p'], 0, 4.2, fac('shop')); roofstuff(b['p'], b['h'], r2)
-        else: prism(b['p'], 0, b['h'], fac('shop' if b['h'] > 3 else 'station'), rl.wall('roof_w', (.50, .52, .53), 'panel', .45, .4, 1.4))
+        else: prism(b['p'], 0, b['h'], fac('shop' if b['h'] > 3 else 'station'), rl.wall('roof_w', (.34, .36, .37), 'panel', .45, .4, 1.4))
     return done
 
 
@@ -405,7 +405,7 @@ def signal(p, f, n):
 
 
 def ground():
-    x0, x1, y0, y1 = ZONE; asp = rl.ground('asphalt', 'asphalt', (.105, .105, .108), .28, .84, patch=.28); pave = rl.ground('pave', 'concrete', (.40, .35, .31), .3, .82, (.22, .11, .006))
+    x0, x1, y0, y1 = ZONE; asp = rl.ground('asphalt', 'asphalt', (.060, .060, .063), .28, .84, patch=.28); pave = rl.ground('pave', 'concrete', (.40, .35, .31), .3, .82, (.22, .11, .006))
     plaza = rl.ground('plaza', 'concrete', (.40, .24, .19), .3, .82, (.3, .3, .006)); flat(asp, [(x0 - 8, y0 - 6), (x1 + 6, y0 - 6), (x1 + 6, y1 + 2), (x0 - 8, y1 + 2)], .012)
     for k, P in SIDEWALK.items():
         prism(P, 0, .15, CONC(), plaza if k == 'se' else pave)
@@ -414,12 +414,14 @@ def ground():
             if min(abs(a[0] - b[0]), abs(a[1] - b[1])) < .3 and math.dist(a, b) > 40: continue
             a, b = np.array(a), np.array(b); d = (b - a) / math.dist(a, b); n = np.array([-d[1], d[0]]); quad(ty, [(*(a + n * .9), .156), (*(b + n * .9), .156), (*(b + n * 1.2), .156), (*(a + n * 1.2), .156)])
     for a, b, w in CROSS: zebra(a, b, w)
-    far = mat('farground', (.16, .16, .155), .95); flat(far, ngon((0, 0), 9000, 48), -.35)
+    far = mat('farground', (.16, .16, .155), .95); flat(far, ngon((0, 0), 30000, 64), -.35); flat(asp, ngon((0, 0), 1160, 64), -.03)          # 道路の継ぎ目から下が見えないようにする
     hole = mat('manhole', (.10, .095, .09), .5, .7); rr = random.Random(11)
     for _ in range(26): quad_disc(hole, (rr.uniform(-60, 40), rr.uniform(-12, 10)), .33, .0225)
     for a, b, w in CROSS:                                                      # 信号機(歩行者用と車用)
         a, b = np.array(a), np.array(b); d = (b - a) / math.dist(a, b); n = np.array([-d[1], d[0]])
-        for p, q in ((a, -d), (b, d)): signal(p + q * 1.3 + n * (w / 2 + .8), -q, n)
+        for p, q in ((a, -d), (b, d)):
+            if 3 < math.dist(p, VIEWS['street'][0][:2]) < 21: continue          # 街角の画の正面をふさぐ柱は省く
+            signal(p + q * 1.3 + n * (w / 2 + .8), -q, n)
     for k in ('nw', 'ne', 'sw'):                                               # 車道ぎわの防護柵
         Q = ccw(SIDEWALK[k])
         for a, b in zip(Q, Q[1:] + Q[:1]):
@@ -659,7 +661,7 @@ def night_lights():
         bar(g, (x, y, .1), (x, y, 1.), .11); bar(g, (x, y, 1.), (x, y, 7.4), .06); bar(g, (x - .8, y, 7.2), (x + .8, y, 7.2), .035)
         for e in (-.8, .8): blob(m, (x + e, y), .19, 6.95, 12); bar(g, (x + e, y, 7.1), (x + e, y, 7.3), .15)
         if NIGHT:
-            l = bpy.data.lights.new('st', 'POINT'); l.energy = 420; l.color = (1., .80, .58); l.shadow_soft_size = .25; o = bpy.data.objects.new('st', l); o.location = (x, y, 6.6); bpy.context.scene.collection.objects.link(o)
+            l = bpy.data.lights.new('st', 'POINT'); l.energy = 620; l.color = (1., .80, .58); l.shadow_soft_size = .25; o = bpy.data.objects.new('st', l); o.location = (x, y, 6.6); bpy.context.scene.collection.objects.link(o)
     if NIGHT:
         for p in lamp_red: box(mat('red', (.3, .01, .01), .5, 0., 25., (1., .03, .02)), p[:2], (1, 0), .7, .7, p[2], p[2] + .7)
 
@@ -684,7 +686,7 @@ def world():
     except Exception: pass
     nt = w.node_tree; bg = next((n for n in nt.nodes if n.type == 'BACKGROUND'), None) or nt.nodes.new('ShaderNodeBackground'); out = next((n for n in nt.nodes if n.type == 'OUTPUT_WORLD'), None) or nt.nodes.new('ShaderNodeOutputWorld'); nt.links.new(bg.outputs[0], out.inputs[0])
     if NIGHT:
-        nb = bk.NB(nt); tc = nb.node('ShaderNodeTexCoord'); _, _, z = nb.sep(tc.outputs['Generated']); nt.links.new(nb.vmix(nb.rgb((.10, .075, .085)), nb.rgb((.008, .012, .030)), nb.sstep(z, 0., .35)), bg.inputs[0]); bg.inputs[1].default_value = 1.7
+        nb = bk.NB(nt); tc = nb.node('ShaderNodeTexCoord'); _, _, z = nb.sep(tc.outputs['Generated']); nt.links.new(nb.vmix(nb.rgb((.034, .027, .034)), nb.rgb((.008, .012, .030)), nb.sstep(z, 0., .35)), bg.inputs[0]); bg.inputs[1].default_value = 1.7
     else:
         sk = nt.nodes.new('ShaderNodeTexSky')
         for t in ('MULTIPLE_SCATTERING', 'NISHITA'):
@@ -693,8 +695,8 @@ def world():
         EL, AZ = 47., 196.                                                      # 太陽の高さ・方位(真北から時計回り)
         sk.sun_disc = False; sk.sun_elevation = math.radians(EL); sk.sun_rotation = math.radians(AZ); nb = bk.NB(nt); M = nb.m; tc = nb.node('ShaderNodeTexCoord'); x, y, z = nb.sep(tc.outputs['Generated']); zz = M('MAXIMUM', z, .02); k = M('ADD', zz, .12)
         p = nb.vec(M('DIVIDE', x, k), M('DIVIDE', y, k), 0.); a = nb.noise(p, 1.25, 9., .60); b_ = nb.noise(nb.vop('ADD', p, nb.rgb((.07, .06, .3))), 1.25, 5., .55)      # うすい雲
-        cl = M('MULTIPLY', M('MULTIPLY', nb.sstep(a, .47, .70), .9), nb.sstep(z, .02, .22)); sh = M('ADD', 5.6, M('MULTIPLY', M('SUBTRACT', a, b_), 12.)); sky = nb.vmix(sk.outputs[0], nb.vscale(nb.rgb((1., .985, .96)), sh), cl); nt.links.new(sky, bg.inputs[0]); bg.inputs[1].default_value = .135
-        l = bpy.data.lights.new('sun', 'SUN'); l.energy = 6.; l.angle = math.radians(.55); l.color = (1., .925, .82); o = bpy.data.objects.new('sun', l); sc.collection.objects.link(o); e, a_ = math.radians(EL), math.radians(AZ); o.rotation_euler = Vector((-math.sin(a_) * math.cos(e), -math.cos(a_) * math.cos(e), -math.sin(e))).to_track_quat('-Z', 'Y').to_euler()
+        cl = M('MULTIPLY', M('MULTIPLY', nb.sstep(a, .47, .70), .9), nb.sstep(z, .02, .22)); sh = M('ADD', 5.6, M('MULTIPLY', M('SUBTRACT', a, b_), 12.)); sky = nb.vmix(sk.outputs[0], nb.vscale(nb.rgb((1., .985, .96)), sh), cl); nt.links.new(sky, bg.inputs[0]); bg.inputs[1].default_value = .105
+        l = bpy.data.lights.new('sun', 'SUN'); l.energy = 7.2; l.angle = math.radians(.55); l.color = (1., .925, .82); o = bpy.data.objects.new('sun', l); sc.collection.objects.link(o); e, a_ = math.radians(EL), math.radians(AZ); o.rotation_euler = Vector((-math.sin(a_) * math.cos(e), -math.cos(a_) * math.cos(e), -math.sin(e))).to_track_quat('-Z', 'Y').to_euler()
 
 
 VIEWS = {  # 位置, 注視点, 縦画角
@@ -706,13 +708,13 @@ def render():
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; cy = sc.cycles; cy.device = 'CPU'; cy.samples = SAMPLES; cy.use_adaptive_sampling = True; cy.use_denoising = True; cy.max_bounces = 6; cy.diffuse_bounces = 3; cy.glossy_bounces = 3; cy.transmission_bounces = 2; cy.sample_clamp_indirect = 6.
     try: cy.denoiser = 'OPENIMAGEDENOISE'
     except TypeError: pass
-    sc.render.resolution_x = WIDTH; sc.render.resolution_y = WIDTH * 9 // 16; sc.render.resolution_percentage = 100; sc.view_settings.view_transform = 'AgX'; sc.view_settings.exposure = .95 if NIGHT else .85
+    sc.render.resolution_x = WIDTH; sc.render.resolution_y = WIDTH * 9 // 16; sc.render.resolution_percentage = 100; sc.view_settings.view_transform = 'AgX'; sc.view_settings.exposure = 1.25 if NIGHT else .62
     for k in ('AgX - High Contrast', 'AgX - Medium High Contrast'):
         try: sc.view_settings.look = k; break
         except TypeError: pass
     cams = {}
     for k, (p, t, f) in VIEWS.items():
-        cd = bpy.data.cameras.new(k); cd.sensor_fit = 'VERTICAL'; cd.angle = math.radians(f); cd.clip_start = .1; cd.clip_end = 12000; cd.dof.use_dof = k in ('street', 'dogenzaka', 'center'); cd.dof.focus_distance = math.dist(p, t) * .8; cd.dof.aperture_fstop = 5.6; o = bpy.data.objects.new('Cam_' + k, cd); sc.collection.objects.link(o); o.location = p; o.rotation_euler = (Vector(t) - Vector(p)).to_track_quat('-Z', 'Y').to_euler(); cams[k] = o
+        cd = bpy.data.cameras.new(k); cd.sensor_fit = 'VERTICAL'; cd.angle = math.radians(f); cd.clip_start = .1; cd.clip_end = 40000; cd.dof.use_dof = k in ('street', 'dogenzaka', 'center'); cd.dof.focus_distance = math.dist(p, t) * .8; cd.dof.aperture_fstop = 5.6; o = bpy.data.objects.new('Cam_' + k, cd); sc.collection.objects.link(o); o.location = p; o.rotation_euler = (Vector(t) - Vector(p)).to_track_quat('-Z', 'Y').to_euler(); cams[k] = o
     sc.camera = cams['aerial']; sc['credit'] = '地図データ: © OpenStreetMap contributors (ODbL)'
     bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/shibuya_{MODE}.blend', compress=True)
     for k in ONLY or VIEWS:

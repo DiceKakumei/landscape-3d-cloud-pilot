@@ -86,8 +86,8 @@ def bokeh(bg, cols, n, r0, r1, seed, ylo=0., yhi=1.):
 
 
 def water(im, y0, seed):
-    k = int(y0 * H); src = im[:k][::-1]; d = fbm2(seed, 40)
-    for y in range(k, H): t = (y - k) / (H - k); im[y] = np.roll(src[min(int((y - k) * .9), k - 1)], int((d[y, 0] - .5) * 60 * t)) * (.72 + .5 * d[y][:, None])
+    k = int(y0 * H); src = im[:k][::-1]; w = np.asarray(Image.fromarray(np.random.default_rng(seed).uniform(0, 1, (150, 40)).astype(np.float32)).resize((W, H), Image.BICUBIC))     # 横に長いさざ波
+    for y in range(k, H): t = (y - k) / (H - k); im[y] = np.roll(src[min(int((y - k) * .9), k - 1)], int((w[y, 0] - .5) * 90 * t), axis=0) * (.50 + .7 * w[y][:, None]) * C3(205, 215, 240)
     return im
 
 

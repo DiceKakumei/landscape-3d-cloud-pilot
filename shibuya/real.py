@@ -69,7 +69,7 @@ def wall(name, col, kind='conc', rough=.7, metal=0., dirt=1.):
 
 def glass(name, W=3., H=3.6, tint=(.75, .82, .82), refl=.10, lit=.45, temp=(3300, 5200), E=1.1, depth=5., shop=False, blind=.4, day=.05):
     """窓。UV の整数部=窓の番号、小数部=窓の中の位置。奥の部屋(天井灯・壁・家具)を視線に合わせて描き、手前にガラスの映り込みを重ねる"""
-    if name in MATS: return MATS[name]
+    if 'glass_' + name in MATS: return MATS['glass_' + name]
     m, nt, out = bk.new_material('rg_' + name); nb = bk.NB(nt); M = nb.m; u, v = nb.uv(); cu, cv = M('FLOOR', u), M('FLOOR', v); fu, fv = M('FRACT', u), M('FRACT', v)
     r1, r2, r3, r4 = (nb.white(cu, cv, s) for s in (3.7, 9.1, 17.3, 29.9)); g = nb.node('ShaderNodeNewGeometry'); ix, iy, iz = nb.sep(g.outputs['Incoming']); nx, ny, _ = nb.sep(g.outputs['True Normal'])
     dx = M('ADD', M('SUBTRACT', M('MULTIPLY', ny, ix), M('MULTIPLY', nx, iy)), 1e-4); dy = M('SUBTRACT', 1e-4, iz); dz = M('MAXIMUM', M('ADD', M('MULTIPLY', nx, ix), M('MULTIPLY', ny, iy)), .02)
@@ -79,7 +79,7 @@ def glass(name, W=3., H=3.6, tint=(.75, .82, .82), refl=.10, lit=.45, temp=(3300
     lamp = M('MULTIPLY', ceil, M('MULTIPLY', M('LESS_THAN', M('FRACT', M('DIVIDE', M('ADD', hz, r3), 1.7)), .17), M('LESS_THAN', M('FRACT', M('DIVIDE', hx, 1.5)), .75)))
     so = nb.vec(M('ADD', hx, M('MULTIPLY', cu, 7.3)), M('ADD', hy, M('MULTIPLY', cv, 5.1)), M('ADD', hz, M('MULTIPLY', r2, 40.)))
     if shop:                                                                  # 棚と商品
-        a, b_, c_ = nb.sep(nb.vop('MULTIPLY', so, nb.rgb((6.5, 2.4, 6.5)))); pn = nb.node('ShaderNodeTexWhiteNoise', noise_dimensions='3D'); nt.links.new(nb.vec(M('FLOOR', a), M('FLOOR', b_), M('FLOOR', c_)), pn.inputs['Vector']); sh_ = nb.white(M('FLOOR', M('DIVIDE', cu, 3.)), cv, 51.); goods = nb.vscale(nb.vmix(pn.outputs['Color'], nb.vmix(nb.rgb((.42, .38, .33)), nb.rgb((.12, .12, .13)), sh_), .80), M('MULTIPLY', M('GREATER_THAN', M('FRACT', b_), .16), M('ADD', .25, M('MULTIPLY', nb.noise(so, 5., 4.), 1.3)))); wallc = nb.vmix(goods, nb.vmix(nb.rgb((.70, .68, .64)), nb.rgb((.34, .24, .16)), nb.white(M('FLOOR', M('DIVIDE', cu, 3.)), cv, 77.)), M('GREATER_THAN', hy, M('ADD', 1.2, M('MULTIPLY', sh_, 1.4))))
+        a, b_, c_ = nb.sep(nb.vop('MULTIPLY', so, nb.rgb((6.5, 2.4, 6.5)))); pn = nb.node('ShaderNodeTexWhiteNoise', noise_dimensions='3D'); nt.links.new(nb.vec(M('FLOOR', a), M('FLOOR', b_), M('FLOOR', c_)), pn.inputs['Vector']); sh_ = nb.white(M('FLOOR', M('DIVIDE', cu, 3.)), cv, 51.); goods = nb.vscale(nb.vmix(pn.outputs['Color'], nb.vmix(nb.rgb((.42, .38, .33)), nb.rgb((.12, .12, .13)), sh_), .92), M('MULTIPLY', M('GREATER_THAN', M('FRACT', b_), .16), M('ADD', .25, M('MULTIPLY', nb.noise(so, 5., 4.), 1.3)))); wallc = nb.vmix(goods, nb.vmix(nb.rgb((.70, .68, .64)), nb.rgb((.34, .24, .16)), nb.white(M('FLOOR', M('DIVIDE', cu, 3.)), cv, 77.)), M('GREATER_THAN', hy, M('ADD', 1.2, M('MULTIPLY', sh_, 1.4))))
     else:
         dark = M('MULTIPLY', M('LESS_THAN', hy, M('ADD', .7, M('MULTIPLY', nb.noise(so, 1.6, 2.), 1.4))), .72); wallc = nb.vscale(nb.vmix(nb.rgb((.72, .70, .66)), nb.rgb((.58, .47, .36)), r4), M('SUBTRACT', 1., dark))
     room = nb.vop('ADD', nb.vop('ADD', nb.vscale(wallc, M('MULTIPLY', wl, .75)), nb.vscale(nb.rgb((.80, .80, .78)), M('MULTIPLY', ceil, .75))), nb.vscale(nb.rgb((.24, .20, .17)), floor)); room = nb.vscale(room, M('DIVIDE', 1., M('ADD', 1., M('MULTIPLY', hz, .16))))
@@ -92,10 +92,10 @@ def glass(name, W=3., H=3.6, tint=(.75, .82, .82), refl=.10, lit=.45, temp=(3300
     # 1枚ずつわずかに傾いたガラスの映り込み
     gl = nb.node('ShaderNodeBsdfGlossy'); gl.inputs['Roughness'].default_value = .025; gl.inputs['Color'].default_value = (*[.55 + .45 * c for c in tint], 1)
     tilt = nb.vop('SUBTRACT', nb.vec(r1, r2, r3), nb.rgb((.5, .5, .5))); wav = nb.node('ShaderNodeTexNoise'); wav.inputs['Scale'].default_value = .55; nt.links.new(g.outputs['Position'], wav.inputs['Vector']); w2 = nb.vop('SUBTRACT', wav.outputs['Color'], nb.rgb((.5, .5, .5)))
-    nrm = nb.node('ShaderNodeVectorMath', operation='NORMALIZE'); nt.links.new(nb.vop('ADD', g.outputs['Normal'], nb.vop('ADD', nb.vscale(tilt, .016), nb.vscale(w2, .030))), nrm.inputs[0]); nt.links.new(nrm.outputs[0], gl.inputs['Normal'])
+    nrm = nb.node('ShaderNodeVectorMath', operation='NORMALIZE'); nt.links.new(nb.vop('ADD', g.outputs['Normal'], nb.vop('ADD', nb.vscale(tilt, .0045), nb.vscale(w2, .014))), nrm.inputs[0]); nt.links.new(nrm.outputs[0], gl.inputs['Normal'])
     fr = nb.node('ShaderNodeFresnel'); fr.inputs['IOR'].default_value = 1.52; mx = nb.node('ShaderNodeMixShader'); nt.links.new(M('MINIMUM', M('ADD', refl, M('MULTIPLY', fr.outputs[0], 1.25)), 1.), mx.inputs[0]); nt.links.new(mb.outputs[0], mx.inputs[1]); nt.links.new(gl.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], out.inputs[0])
     if not shop: m.cycles.emission_sampling = 'NONE'
-    MATS[name] = m; return m
+    MATS['glass_' + name] = m; return m
 
 
 def ground(name, file, col, scale=.28, rough=.85, tiles=None, patch=0.):
@@ -128,7 +128,7 @@ def roofmat(name, col):
 
 def haze(night):
     """全材質の出口に、カメラからの距離で強まるかすみを足す"""
-    D = 4200. if night else 6500.; col = (.022, .018, .026) if night else (.40, .50, .64)
+    D = 4500. if night else 5200.; col = (.050, .040, .050) if night else (.60, .67, .76)
     for m in bpy.data.materials:
         nt = m.node_tree
         if nt is None: continue
@@ -223,7 +223,7 @@ def people(n=28, seed=4):
     out = []; sk = cloth('skin', (.50, .33, .24), .55); sh = cloth('shoe', (.02, .018, .017), .45)
     for i in range(n):
         r = random.Random(seed * 100 + i); bm = bmesh.new(); fem = i % 2; pose = ('walk', 'walk', 'stand', 'phone')[i % 4]; ci = r.randrange(len(COATS)); long = r.random() < .45; skirt = fem and r.random() < .4
-        ms = [cloth('coat%d' % ci, COATS[ci]), cloth('leg%d' % (i % 5), [(.02, .02, .024), (.05, .07, .12), (.13, .11, .09), (.03, .03, .035), (.28, .25, .20)][i % 5]), sk, cloth('hair%d' % (i % 3), [(.012, .009, .008), (.035, .02, .012), (.09, .05, .025)][i % 3], .42), sh, cloth('bag%d' % (i % 4), [(.03, .03, .03), (.16, .08, .04), (.45, .42, .37), (.04, .07, .06)][i % 4], .6), cloth('scarf%d' % (i % 3), [(.30, .28, .26), (.25, .04, .04), (.05, .06, .09)][i % 3])]
+        ms = [cloth('coat%d' % ci, COATS[ci]), cloth('leg%d' % (i % 5), [(.02, .02, .024), (.05, .07, .12), (.13, .11, .09), (.03, .03, .035), (.28, .25, .20)][i % 5]), sk, cloth('hair%d' % (i % 3), [(.012, .009, .008), (.035, .02, .012), (.028, .017, .011)][i % 3], .42), sh, cloth('bag%d' % (i % 4), [(.03, .03, .03), (.16, .08, .04), (.45, .42, .37), (.04, .07, .06)][i % 4], .6), cloth('scarf%d' % (i % 3), [(.30, .28, .26), (.25, .04, .04), (.05, .06, .09)][i % 3])]
         w = .93 if fem else 1.; st = r.uniform(.17, .30) if pose == 'walk' else .03; lean = .03 if pose == 'walk' else 0.
         for sx in (-1, 1):                                                    # 脚・靴
             f = sx * st; x = sx * .088 * w; knee = (x, f * .55 + (.05 if f < 0 or pose == 'walk' else .01), .47); ank = (x, f, .10 if f >= 0 or pose != 'walk' else .15); lr = .8 if skirt else 1.
@@ -235,6 +235,7 @@ def people(n=28, seed=4):
         if r.random() < .4: loft(bm, 6, [((0, lean, 1.40), .085, .085), ((0, lean + .005, 1.44), .10, .10), ((0, lean + .005, 1.485), .083, .085)], 10)
         hy = lean + .02; hz = 1.615; E = lambda mi, c, a, b_, h, k=7, n_=12: loft(bm, mi, [((c[0], c[1], c[2] - h * math.cos(j / k * math.pi)), max(a * math.sin(j / k * math.pi), .003), max(b_ * math.sin(j / k * math.pi), .003)) for j in range(k + 1)], n_, False)
         E(2, (0, hy, hz), .076, .094, .118); E(2, (0, hy + .092, hz - .015), .012, .018, .025, 4, 6)
+        for sx in (-1, 1): E(4, (sx * .030, hy + .088, hz + .012), .010, .008, .007, 4, 6)
         E(3, (0, hy - .026, hz + .018), .092, .102, .122)                     # 髪
         if fem: loft(bm, 3, [((0, hy - .055, r.choice((1.30, 1.42, 1.48))), .070, .038), ((0, hy - .050, 1.56), .088, .062), ((0, hy - .035, 1.64), .087, .075)], 10)
         for sx in (-1, 1):                                                    # 腕・手
