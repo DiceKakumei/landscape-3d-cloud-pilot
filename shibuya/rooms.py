@@ -747,7 +747,7 @@ class Room:
     # ---- 明るさの焼き込み
     def bake(s):
         """面ごとの明るさ = 天井・壁の照り返し x すみの暗さ + 照明器具からの直接光(影つき)。平均が s.key になるよう全体をそろえ、明るすぎる所は抑える"""
-        P, N = np.array(s.SP), np.array(s.SN); n = len(P); CS = np.array(s.CS); LP, LA, LC, LW, LT = (np.array(v, float) for v in zip(*s.L))
+        P, N = np.array(s.SP), np.array(s.SN); n = len(P); N[np.linalg.norm(N, axis=1) < 1e-6] = (0., 0., 1.); CS = np.array(s.CS); LP, LA, LC, LW, LT = (np.array(v, float) for v in zip(*s.L))
         ao = np.ones(n); tree = None
         if bpy:
             from mathutils import Vector
@@ -1308,7 +1308,7 @@ def materials(night):
             if k == 'plank': q = M('MULTIPLY', q, M('ADD', .72, M('MULTIPLY', nb.noise(nb.vec(M('ADD', M('MULTIPLY', u2, 2.), M('MULTIPLY', w, 40.)), M('MULTIPLY', v, 5.), 0.), 1., 3.), .56)))
             wear = M('SUBTRACT', 1., M('MULTIPLY', nb.sstep(nb.noise(nb.vec(u, v, 0.), .9 if k == 'tile' else 1.4, 2., .7), .52, .74), .20)); base = nb.vscale(col, M('MULTIPLY', wear, M('ADD', M('MULTIPLY', q, M('SUBTRACT', 1., j)), M('MULTIPLY', j, dk))))          # 踏まれて黒ずんだ所
         # 部屋の明るさは焼き込んであるので、面は光るだけにして反射の計算をそこで終える(描画時間のため)。つやのある物だけ弱く映り込ませる
-        e = nb.node('ShaderNodeEmission'); L(nb.vscale(nb.vop('MULTIPLY', nb.vop('MULTIPLY', base, lit), oi), 4. * (.55 if k == 'metal' else 1.)), e.inputs['Color']); e.inputs['Strength'].default_value = .50 if night else .72; m.cycles.emission_sampling = 'NONE'; out_ = e.outputs[0]; sh = dict(metal=(.30, .28), gloss=(.05, .14), tile=(.05, .20), plank=(.04, .30), print=(.03, .25), wood=(.025, .35)).get(k)
+        e = nb.node('ShaderNodeEmission'); L(nb.vscale(nb.vop('MULTIPLY', nb.vop('MULTIPLY', base, lit), oi), 4. * (.55 if k == 'metal' else 1.)), e.inputs['Color']); e.inputs['Strength'].default_value = .48 if night else .66; m.cycles.emission_sampling = 'NONE'; out_ = e.outputs[0]; sh = dict(metal=(.30, .28), gloss=(.05, .14), tile=(.05, .20), plank=(.04, .30), print=(.03, .25), wood=(.025, .35)).get(k)
         if sh: g, x = nb.node('ShaderNodeBsdfGlossy'), nb.node('ShaderNodeAddShader'); g.inputs['Roughness'].default_value = sh[1]; k_ = nb.vscale(col, sh[0]) if k == 'metal' else None; g.inputs['Color'].default_value = (sh[0],) * 3 + (1,); k_ and L(k_, g.inputs['Color']); L(out_, x.inputs[0]); L(g.outputs[0], x.inputs[1]); out_ = x.outputs[0]
         L(out_, o.inputs[0]); out.append(m)
     return out
@@ -1328,7 +1328,9 @@ def build(kind, v, H, corner=False):
 def template(kind, v, H, mats, corner=False):
     H = FLOORS[H > 4.05]; key = (kind, v, H, corner)
     if key not in TEMPL:
-        s = build(*key); Lit, ln = s.bake(); me = bpy.data.meshes.new('room_%s%d_%.1f%s' % (kind, v, H, '_corner' * corner)); me.from_pydata(s.V, [], s.F); one = np.ones((len(Lit), 1), np.float32); C = np.array(s.C, np.float32); w = np.isin(np.array(s.M), [MATS.index('wood'), MATS.index('brick')])[:, None] * .22; C = C * (1 - w) + (C @ np.array([.21, .72, .07], np.float32))[:, None] * w;          # 木とれんがは彩度を少し下げる
+        s = build(*key); Lit, ln = s.bake()
+        cy_ = np.array([s.V[f[0]][1] for f in s.F]); fill = s.key * (.95 + .75 * np.exp(-cy_ / 1.1)) * (np.array(s.G) == 0); Lit = np.where(np.repeat(np.array(s.G) == 0, ln)[:, None], Lit * .80, Lit) + np.repeat(fill, ln)[:, None]          # 壁や床からの照り返しと、窓から入る外の光
+        me = bpy.data.meshes.new('room_%s%d_%.1f%s' % (kind, v, H, '_corner' * corner)); me.from_pydata(s.V, [], s.F); one = np.ones((len(Lit), 1), np.float32); C = np.array(s.C, np.float32); w = np.isin(np.array(s.M), [MATS.index('wood'), MATS.index('brick')])[:, None] * .22; C = C * (1 - w) + (C @ np.array([.21, .72, .07], np.float32))[:, None] * w;          # 木とれんがは彩度を少し下げる
         assert len(me.polygons) == len(s.F)
         for nm, c in (('Col', np.repeat(C, ln, 0)), ('Lit', Lit.astype(np.float32) / 4)): me.color_attributes.new(nm, 'BYTE_COLOR', 'CORNER').data.foreach_set('color', np.hstack([np.clip(c, 0, 1), one]).ravel())
         me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array(s.U, np.float32).ravel()); me.polygons.foreach_set('material_index', np.array(s.M, np.int32)); me.polygons.foreach_set('use_smooth', np.array(s.SM, bool)); [me.materials.append(m) for m in mats]; me.update(); TEMPL[key] = me; fa = np.repeat(np.arange(len(s.F)), ln); lv = np.array([[s.V[j][2] for j in f[:3]] for f in s.F]); LF[key] = s.floor, s.ceil, s.hc, *(Lit[np.isin(fa, np.flatnonzero((abs(lv - z) < 1e-4).all(1)))].mean(0) for z in (.06, s.hc))          # 床と天井の色・平均の明るさ(角のすき間をふさぐのに使う)
