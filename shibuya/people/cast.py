@@ -124,7 +124,7 @@ def cast():
 
 
 def build(g, fn):
-    M = Man(g); g.setdefault('ph', 0); fn(M); [M.hand(q, M.tone) for q in 'RL']; phone(M, 'RL'[g['ph']]); d = M.b.done(); H = g['height']; g.update(M.foot); g['stride'] = round(g.pop('pace', .735) * H, 4); g['chest'] = float(.735 * H); pp.fit_gait(M.J, g); d['J'] = M.J.astype(np.float32); d['legr'] = np.array(M.legr, np.float32); return g, d
+    M = Man(g); g.setdefault('ph', 0); fn(M); [M.hand(q, M.tone) for q in 'RL']; phone(M, 'RL'[g['ph']]); d = M.b.done(); H = g['height']; g.update(M.foot); g['stride'] = round(g.pop('pace', .735) * H, 4); g['face'] = [float(M.org[1]), float(M.org[2]), float(M.k)]; g['chest'] = float(.735 * H); pp.fit_gait(M.J, g); d['J'] = M.J.astype(np.float32); d['legr'] = np.array(M.legr, np.float32); return g, d
 
 
 def one(i): g, fn = cast()[i]; return build(g, fn)

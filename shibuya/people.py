@@ -189,9 +189,27 @@ def load(night=False):
     return out
 
 
+DENT = .6                                                                       # 頬のくぼみの許容(mm)
+def dents(d, org):
+    """頬・こめかみ・あごの断面のくぼみの深さ(mm)。断面の線が凸な包みからどれだけ内へ入るか。目・鼻・口・耳の範囲は除く"""
+    v = (d['v'] - (0, org[0], org[1])) / org[2]; f = d['f'][d['m'] == 0]; f = np.where(f < 0, f[:, :1], f); hd = (d['i'][:, 0] == B['head']) & (d['w'][:, 0] > .99); f = f[hd[f].all(1)]; f = f[(np.abs(v[f]) < (.09, .11, .125)).all((1, 2))]; a = v[f].reshape(-1, 3); b = v[np.roll(f, -1, 1)].reshape(-1, 3); worst = 0.; x2 = lambda a, b: a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]
+    for ax, ps in ((2, np.arange(-.08, -.0199, .01)), (0, (-.046, -.042, .042, .046))):
+        for p in ps:
+            c = (a[:, ax] - p) * (b[:, ax] - p) < 0; t = ((p - a[c, ax]) / (b[c, ax] - a[c, ax]))[:, None]; q = a[c] + (b[c] - a[c]) * t
+            for sx in ((1, -1) if ax == 2 else (1,)):
+                w = q[(q[:, 0] * sx > .032) & (q[:, 1] > .028)][:, :2] * (sx, 1) if ax == 2 else q[(q[:, 2] < -.024) & (q[:, 2] > -.080) & (q[:, 1] > .028)][:, [2, 1]]
+                if len(w) < 6: continue                                        # 顔の幅の外
+                w = w[np.argsort(w[:, 0])]; h = []                             # 上側の凸包(前=+Y)
+                for r in w:
+                    while len(h) > 1 and x2(h[-1] - h[-2], r - h[-2]) >= 0: h.pop()
+                    h.append(r)
+                h = np.array(h); e = h[1:] - h[:-1]; worst = max(worst, 1000 * max(np.min(np.abs(x2(e, r - h[:-1])) / (np.hypot(*e.T) + 1e-9)) for r in w))
+    return worst
+
+
 def check(P):
     """件数・足元・ループの継ぎ目・接地足の滑り"""
-    assert len(P) == 30 and sum(p['sex'] == 'm' for p in P) == 15 and sum(p['sex'] == 'f' for p in P) == 15; assert len({p['name'] for p in P}) == 30; z = np.load(os.path.join(DATA, 'people.npz')); worst = dict(foot=0, seam=0, slip=0, faces=0, minfaces=9e9)
+    assert len(P) == 30 and sum(p['sex'] == 'm' for p in P) == 15 and sum(p['sex'] == 'f' for p in P) == 15; assert len({p['name'] for p in P}) == 30; z = np.load(os.path.join(DATA, 'people.npz')); g = json.loads(str(z['meta'])); worst = dict(foot=0, seam=0, slip=0, dent=0, faces=0, minfaces=9e9)
     for n, p in enumerate(P):
         assert len(p['walk']) == N and len(p['stand']) >= 2; V = []
         for me in p['walk'] + p['stand']: v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', v); V.append(v.reshape(-1, 3))
@@ -202,7 +220,8 @@ def check(P):
             q = np.nonzero((d['i'][:, 0] == B['foot' + s]) & (d['w'][:, 0] > .999))[0]; ph = (np.arange(N) / N + o) % 1.; ks = [k for k in range(N) if FLAT0 <= ph[k] and ph[k] + 1 / N <= FLAT1]; assert len(q) > 20 and len(ks) >= 4
             for k in ks: slip = max(slip, np.abs(W[(k + 1) % N][q] - W[k][q] + (0, p['stride'] / N, 0)).max())
         assert slip < .003, (p['name'], 'slip', slip); h = V[N][:, 2].max(); assert abs(h - p['height']) < .06, (p['name'], 'height', h, p['height'])
-        nf = len(p['walk'][0].polygons); worst = dict(foot=max(worst['foot'], foot), seam=max(worst['seam'], seam), slip=max(worst['slip'], slip), faces=max(worst['faces'], nf), minfaces=min(worst['minfaces'], nf))
+        dent = dents(d, g[n]['face']); assert dent < DENT, (p['name'], 'dent mm', dent); worst['dent'] = max(worst['dent'], dent)
+        nf = len(p['walk'][0].polygons); worst.update(foot=max(worst['foot'], foot), seam=max(worst['seam'], seam), slip=max(worst['slip'], slip), faces=max(worst['faces'], nf), minfaces=min(worst['minfaces'], nf))
     return worst
 
 

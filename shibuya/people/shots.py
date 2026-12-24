@@ -27,13 +27,24 @@ if kind == 'sheet':                                                           # 
         for c, p in enumerate(P[a * 10:a * 10 + 10]):
             for r, (yaw, me) in enumerate(((0, p['stand'][0]), (-math.pi / 2, p['walk'][1]), (math.pi, p['stand'][0]))): o = put(me, -c * 1.0, 0, yaw); o.location.z = -r * 2.02
         [setattr(o, 'hide_render', True) for o in bpy.data.objects if o.name.startswith('g')]; shot('sheet_%d' % a, (-4.5, 30, -1.12), (-4.5, 0, -1.12), 1900, 1160, 10.1)
-elif kind == 'face':
-    studio()
-    for a in range(3):
-        for r, yaw in enumerate((0, -.75)):
-            [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o.name.startswith('p')]
-            for c, p in enumerate(P[a * 10:a * 10 + 10]): put(p['walk'][6], -c * .5, 0, yaw).location.z = -p['height']
-            shot('face_%d%s' % (a, 'ab'[r]), (-2.25, 30, -.17), (-2.25, 0, -.17), 1900, 480, 5.05)
+elif kind in ('face', 'ba_day', 'ba_night'):                                   # face=30人の顔(5人ずつ、正面と斜め45度)。ba=顔を直す前(1c508bc)と後を同じ構図で
+    def lamp():
+        if kind != 'ba_night': bg.inputs[0].default_value = (.55, .68, .90, 1); bg.inputs[1].default_value = .8; light('SUN', (0, 0, 9), (3.2, -5, 3.6), 3.6, .009, (1, .95, .87)) if kind != 'face' else studio()
+        else: bg.inputs[0].default_value = (.02, .025, .05, 1); bg.inputs[1].default_value = .8; light('AREA', (-2.2, 3., 1.6), (0, 0, -.1), 60, 1.2, (1, .72, .42)); light('AREA', (2.4, 1.5, .8), (0, 0, -.1), 40, 1.2, (.55, .75, 1)); light('AREA', (0, 4, .3), (0, 0, -.1), 22, 1.5, (1, .92, .85))
+    def grid_(cells, n, m, name, w, h):
+        [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o.name.startswith('p')]
+        for p, y, c, r in cells: o = put(p['walk'][6], -c * .31, 0, y); o.location.z = -p['height'] - r * .31; o.modifiers.new('m', 'MASK').vertex_group = head(o, p['height'])
+        t = (-(n - 1) * .155, 0, -.125 - (m - 1) * .155); shot(name, (t[0], 6, t[2]), t, w, h, .31 * n)
+    def head(o, hh):                                                          # 首から下を隠して、並べても重ならないようにする
+        g = o.vertex_groups.get('h') or o.vertex_groups.new(name='h'); g.add([v.index for v in o.data.vertices if v.co.z > hh * .835 and abs(v.co.x) < .15], 1., 'REPLACE'); return 'h'
+    lamp()
+    if kind == 'face':
+        for a in range(6):
+            grid_([(p, y, c, r) for r, y in enumerate((0, -.785)) for c, p in enumerate(P[a * 5:a * 5 + 5])], 5, 2, 'face_%d' % a, 1900, 760)
+    else:
+        import subprocess, numpy as np; root = os.path.dirname(os.path.dirname(pp.DATA)); d0 = os.path.abspath('before'); os.makedirs(d0, exist_ok=True); sha = '1c508bccb2e7df64b2a5cd972a148a696bb8eb68'
+        subprocess.run(['git', 'fetch', '-q', '--depth', '1', 'origin', sha], cwd=root, check=True); open(d0 + '/people.npz', 'wb').write(subprocess.run(['git', 'show', sha + ':shibuya/people/people.npz'], cwd=root, check=True, capture_output=True).stdout); import shutil; shutil.copy(pp.DATA + '/wrinkle.png', d0); new = pp.DATA; pp.DATA = d0; P0 = pp.load(kind == 'ba_night'); pp.DATA = new
+        for i in (0, 2, 16, 18, 20): grid_([(q[i], y, c, r) for r, q in enumerate((P0, P)) for c, y in enumerate((0, -.785, -math.pi / 2))], 3, 2, '%s_%s' % (kind, P[i]['name'][:3]), 1680, 1120)
 elif kind == 'asset':                                                         # アセット庫へ渡す blend。保存して開き直し、中身を確かめてから撮る
     import numpy as np
     def child(name, parent): c = bpy.data.collections.new(name); parent.children.link(c); return c
