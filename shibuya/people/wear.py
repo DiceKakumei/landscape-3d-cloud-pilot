@@ -23,7 +23,7 @@ def mixp(A, C, t): return np.asarray(A)[None] * (1 - t)[:, None, None] + np.asar
 def collar(M, ez, col, a0=8, zq=.846, h=.030, d=.045, tip=.030, tile='plain', rough=.85, n=21, drop=.0):
     """折り返し襟(台襟+羽根)。tip=前の羽根の長さの追加"""
     B_, O, t = neckline(M, ez, zq, a0, n, drop=drop); k = d + tip * ss(.45, 1., t); th = np.arctan2(O[:, 1], O[:, 0]); r = lambda z: np.linalg.norm((M.garment(z, th, ez) - B_)[:, :2] * O[:, :2], axis=1)      # 羽根は肩の傾きに沿わせる
-    prof = [np.stack((x + 0 * t, z + 0 * t), 1) for x, z in ((-.002, -.006), (0, h), (.004, h + .003), (.009, h - .001))] + [np.stack((np.maximum(r(B_[:, 2] - k * q), .006) + .008, -k * q), 1) for q in (.35, .7, 1.)] + [np.stack((np.maximum(r(B_[:, 2] - k), .006) + .002, -k - .002), 1), np.stack((.004 + 0 * t, h - .012 + 0 * t), 1)]; band(M, B_, O, np.stack(prof, 1), col, tile, rough)
+    prof = [np.stack((x + 0 * t, z + 0 * t), 1) for x, z in ((-.002, -.006), (0, h), (.004, h + .003), (.009, h - .001))] + [np.stack((np.clip(r(B_[:, 2] - k * q), .006, .034 + .022 * q) + .010, -k * q), 1) for q in (.35, .7, 1.)] + [np.stack((np.clip(r(B_[:, 2] - k), .006, .056) + .001, -k - .002), 1), np.stack((.004 + 0 * t, h - .012 + 0 * t), 1)]; band(M, B_, O, np.stack(prof, 1), col, tile, rough)
 
 
 def stand(M, ez, col, h=.055, a0=4, zq=.842, tile='plain', rough=.6, out=.018, n=21, drop=0.): B_, O, t = neckline(M, ez, zq, a0, n, drop=drop); band(M, B_, O, ((-.004, -.012), (0, h * .5), (.002, h), (out * .5, h + .006), (out, h), (out + .004, h * .5), (out, -.012)), col, tile, rough)
@@ -51,10 +51,10 @@ def flap(M, G, x, z, w, h, col, off=.007, tilt=.0, rough=.85, tile='plain'):
 
 def welt(M, G, x, z, l, col, rough=.85, w=.020):
     """斜めの玉縁ポケット"""
-    for sx in (1, -1): t = np.linspace(-.5, .5, 4)[:, None]; u = np.linspace(-.5, .5, 3); M.plate(G, sx * (x - t * l * .38 + u * w), z + t * l + u * w * .3, .005, col, 'plain', rough)
+    for sx in (1, -1): t = np.linspace(-.5, .5, 4)[:, None]; u = np.linspace(-.5, .5, 3); M.plate(G, sx * (x - t * l * .38 + u * w), z + t * l + u * w * .3, .006, col, 'plain', rough, flat=3)
 
 
-def strip(M, G, x0, z0, z1, w, col, off=.004, rough=.85, n=9, tile='plain'): z = np.linspace(z0, z1, n)[:, None]; M.plate(G, np.repeat((x0 + np.linspace(-w / 2, w / 2, 3))[None], n, 0), np.repeat(z, 3, 1), off, col, tile, rough)
+def strip(M, G, x0, z0, z1, w, col, off=.004, rough=.85, n=17, tile='plain', flat=0): z = np.linspace(z0, z1, n)[:, None]; M.plate(G, np.repeat((x0 + np.linspace(-w / 2, w / 2, 3))[None], n, 0), np.repeat(z, 3, 1), off + .002, col, tile, rough, flat=flat)
 
 
 def tie(M, G, zb, col):
@@ -63,7 +63,7 @@ def tie(M, G, zb, col):
 
 def inner(M, kind, col, zb=.55, tcol=None):
     H = M.H; e = fl(.009, neck=.6); G = M.shell(zb * H, (.846 if kind == 'shirt' else .842) * H, e, col, 'plain' if kind == 'shirt' else 'rib', nr=6, nc=15, front=1.35)
-    if kind == 'shirt': collar(M, e, col, a0=6, zq=.846, h=.018, d=.022, tip=.030, n=17, drop=.012); tie(M, G, zb * H, tcol) if tcol is not None else [M.button(G, 0, q * H, .005, (.9, .9, .88)) for q in np.arange(zb + .03, .82, .045)]
+    if kind == 'shirt': collar(M, e, col, a0=6, zq=.846, h=.020, d=.016, tip=.024, n=17, drop=.012); tie(M, G, zb * H, tcol) if tcol is not None else [M.button(G, 0, q * H, .005, (.9, .9, .88)) for q in np.arange(zb + .03, .82, .045)]
     elif kind == 'turtle': turtle(M, col)
     else: turtle(M, col, False)
     return G
@@ -71,7 +71,7 @@ def inner(M, kind, col, zb=.55, tcol=None):
 
 def outer(M, kind, col, col2=None, **o):
     """上着一式。胴の情報 G と、髪を外へ逃がす厚みを返す"""
-    H = M.H; g = M.g; col = np.asarray(col); dk = col * .8; col2 = dk if col2 is None else np.asarray(col2); hem = o.get('hem'); btn = o.get('btn', (.10, .085, .07)); by = .0; ex = .03
+    H = M.H; g = M.g; M.b.lay = .016; col = np.asarray(col); dk = col * .8; col2 = dk if col2 is None else np.asarray(col2); hem = o.get('hem'); btn = o.get('btn', (.10, .085, .07)); by = .0; ex = .03
     if kind in ('chester', 'suit', 'blazer', 'double'):
         ez = fl(.020 if kind in ('chester', 'double') else .015, .020 if kind in ('chester', 'double') else .006); hem = hem or (.325 if kind in ('chester', 'double') else .455); zv = o.get('zv', .665 if kind != 'suit' else .655) * H; zn = .846 * H; ow = o.get('open', 0.)
         op = lambda z: max(np.interp(z, (zv, zn), (0, .058 if M.m else .050)), ow * ss(hem * H - .1, zv, z) + ow * .8 if ow else 0.)
@@ -87,12 +87,12 @@ def outer(M, kind, col, col2=None, **o):
             hood(M, ez, col * .97, size=1.05, tile='plain'); flap(M, G, .098, .55 * H, .135, .16, col * .97, .006); flap(M, G, .098, .555 * H, .145, .05, col * .95, .010)
             for q in (.79, .72, .65, .58): t = np.linspace(-.045, .045, 5); c = M.on(G, t, np.full(5, q * H), .014); V, F, UV = grid(tube(c[1:4], np.array((.004, .0065, .004))[:, None].repeat(2, 1), 6, (0, 0, 1)), True); M.b.add(V, F, CLOTH, (.55, .40, .25), M.torso_w(V), UV, 'plain', .45, flip=vol(V, F) < 0); V, F, UV = grid(tube(M.on(G, np.linspace(-.075, .075, 7), np.full(7, q * H), .008), (.0028, .0028), 4, (0, 0, 1)), True); M.b.add(V, F, CLOTH, (.12, .09, .07), M.torso_w(V), UV, 'plain', .7, flip=vol(V, F) < 0)
         else:
-            collar(M, ez, col * .96, a0=9, h=.034, d=.052, tip=.034); [M.button(G, .006, q * H, .0105, btn) for q in np.arange(hem + .12, .82, .082)]; welt(M, G, .100, .575 * H, .15, col * .95)
+            collar(M, ez, col * .96, a0=5, h=.034, d=.052, tip=.034); [M.button(G, .006, q * H, .0105, btn) for q in np.arange(hem + .12, .82, .082)]; welt(M, G, .100, .575 * H, .15, col * .95)
             if kind == 'trench': z = .625 * H; n = 24; th = np.linspace(0, math.tau, n + 1) + math.pi / 2; P = M.garment(np.full(n + 1, z), th, lambda q: ez(q) + .004); band(M, P, np.stack((np.cos(th), np.sin(th), 0 * th), 1), ((0, -.018), (0, .018), (.006, .017), (.006, -.017)), col * .93); M.plate(G, np.array((-.03, 0, .03)) + np.zeros((3, 1)), z + np.array((-.023, 0, .023))[:, None], .014, (.16, .11, .08), 'plain', .4)
         s_e, tl, bl, cuff = .015, 'sleeve', None, (.90, col * .92) if kind != 'trench' else (.88, col * .9)
     elif kind in ('down', 'longdown', 'vest'):
         nb = o.get('nb', 10); hem = hem or (.47 if kind != 'longdown' else .30); nb = nb if kind != 'longdown' else 15; z0, z1 = hem * H, .848 * H; ph = lambda z: np.clip((z - z0) / (z1 - z0), 0, 1) * nb; zs = np.unique(np.concatenate([z0 + (z1 - z0) * (np.arange(nb) + q) / nb for q in (.03, .30, .70)] + [(z0, z1)])); ez = fl(.022, 0, neck=.35); eb = lambda z, th: .017 * np.abs(np.sin(math.pi * ph(z))) ** .6 * (1 - .5 * ss(nb - 2, nb, ph(z)))
-        G = M.shell(z0, z1, ez, col, 'down', eb=eb, zs=zs, rough=.45, nc=32, tilev=lambda q: np.clip((q * H - z0) / (z1 - z0), 0, 1) * .999); strip(M, G, 0, z0 + .005, z1 - .01, .030, dk, .008, .4, n=12); strip(M, G, 0, z0 + .01, z1 - .015, .007, (.55, .55, .56), .0105, .3, n=6)
+        G = M.shell(z0, z1, ez, col, 'down', eb=eb, zs=zs, rough=.45, nc=32, tilev=lambda q: np.clip((q * H - z0) / (z1 - z0), 0, 1) * .999); strip(M, G, 0, z0 + .005, z1 - .01, .030, col * .9, .003, .45, n=40, flat=6); strip(M, G, 0, z0 + .005, z1 - .01, .008, (.55, .55, .56), .006, .3, n=40, flat=6)
         if o.get('hood', 1): hood(M, ez, col, size=.95, tile='down', rough=.45); stand(M, ez, col, .045, rough=.45, out=.020)
         else: stand(M, ez, col, .062, rough=.45, out=.022)
         welt(M, G, .115, (.55 if kind != 'longdown' else .56) * H, .15, dk, .45); s_e, tl, bl, cuff = .020, 'sleeve_down', lambda t: .012 * np.abs(np.sin(math.pi * t * 9)) ** .6 * (1 - ss(.9, 1, t)), None; ex = .045
@@ -119,13 +119,13 @@ def outer(M, kind, col, col2=None, **o):
     for q in 'RL': M.sleeve(q, s_e, col if kind != 'vest' else np.asarray(o['scol']), tl, bulge=bl, cuff=cuff, nr=np.unique(np.concatenate([(np.arange(9) + q) / 9 for q in (.03, .30, .70)] + [(0, 1.)])) if tl == 'sleeve_down' else 15, nc=12 if tl == 'sleeve_down' else 14, rough=.45 if tl == 'sleeve_down' else (r if kind in ('ma1', 'leather', 'coach') else .88))
     if kind in ('chester', 'soutien', 'suit', 'blazer', 'double', 'trench', 'duffle'):                      # 袖口のボタン・袖タブ
         for q, sx in (('R', 1), ('L', -1)): W = M.J[B['hand' + q]]; c = W + np.array((sx * .030, -.030, .035)); V, F, UV = grid(tube(np.stack((c, c + (sx * .007, -.007, 0))), (.007, .007), 7, (0, 0, 1)), True); V, F, UV = cap(V, F, UV, range(7, 14), True); M.b.add(V, F, CLOTH, btn, bone(len(V), **{'farm' + q: 1.}), None, 'plain', .35, flip=vol(V, F) < 0)
-    pk = M.on(G, .140 if M.m else .124, .575 * H, -.006).reshape(3); g['pk'] = [float(x) for x in pk]; M.G = G; M.hem = hem; return G
+    M.b.lay = 0.; pk = M.on(G, .140 if M.m else .124, .575 * H, -.006).reshape(3); g['pk'] = [float(x) for x in pk]; M.G = G; M.hem = hem; return G
 
 
 def back(M, ez, extra=.012, collar_r=.078):
     """髪が服にめり込まないように外へ出す"""
-    def f(P):
-        P = P.copy(); q = P.reshape(-1, 3); z = np.minimum(q[:, 2], .87 * M.H); a, fr, bk, c = M.sec(z); e = ez(z / M.H) + extra; a, b = np.maximum(a + e, collar_r), np.maximum(np.where(q[:, 1] > c, fr, bk) + e, collar_r); r = np.hypot(q[:, 0] / a, (q[:, 1] - c) / b); k = np.maximum(r, 1 + .14 * r) / np.maximum(r, .2); k = 1 + (k - 1) * ss(.875, .855, q[:, 2] / M.H); q[:, 0] *= k; q[:, 1] = c + (q[:, 1] - c) * k; return P
+    def f(P, front=False):
+        P = P.copy(); q = P.reshape(-1, 3); w = ss(.865, .825, q[:, 2] / M.H); lim = .085 if front else .105; q[:, 0] += w * (lim * np.tanh(q[:, 0] / lim) - q[:, 0]); q[:, 1] += w * (.05 if front else -.05); z = np.minimum(q[:, 2], .87 * M.H); a, fr, bk, c = M.sec(z); e = ez(z / M.H) + extra; a, b = np.maximum(a + e, collar_r), np.maximum(np.where(q[:, 1] > c, fr, bk) + e, collar_r); r = np.hypot(q[:, 0] / a, (q[:, 1] - c) / b); k = np.maximum(r, 1 + .14 * r) / np.maximum(r, .2); k = 1 + (k - 1) * ss(.875, .855, q[:, 2] / M.H); q[:, 0] *= k; q[:, 1] = c + (q[:, 1] - c) * k; return P
     return f
 
 
@@ -206,14 +206,14 @@ def mask(M, col=(.93, .93, .92)):
         for i, z in ((1, .010), (7, -.030)): V, F, _ = grid(tube(np.array((P[i, j], (sx * .0755 * s.f['w'], .020, z * .6 - .004), (sx * .0785 * s.f['w'], -.008, z))), (.0012, .0012), 4, (0, 0, 1)), True); on_face(M, V, F, CLOTH, col)
 
 
-def beanie(M, col, pom=False):
-    s = M.face; col = np.asarray(col); nc = 40; az = np.arange(nc) / nc * 360 - 180; low = 30 - 26 * ss(20, 95, np.abs(az)) - 14 * ss(100, 180, np.abs(az)); R = []
+def beanie(M, col):
+    s = M.face; M.hat = True; col = np.asarray(col); nc = 40; az = np.arange(nc) / nc * 360 - 180; low = 30 - 26 * ss(20, 95, np.abs(az)) - 14 * ss(100, 180, np.abs(az)); R = []
     for t, o in ((0, .030), (.18, .026), (.4, .020), (.65, .017), (.85, .016), (.86, .021), (1., .021), (1.02, .012)): D = dirs(az, 89 + (low - 89) * t); R.append(s.cast(D, 0., False) + D * (o + .0012 * (np.arange(nc) % 2))[:, None])
     V, F, UV = grid(np.stack(R), True); V, F, UV = cap(V, F, UV, range(nc), False); on_face(M, V, F, CLOTH, np.concatenate((np.repeat(np.array((1, 1, 1, 1, .9, .92, .92, .7))[:, None], nc, 1).ravel(), (1,)))[:, None] * col, 'plain', .95, UV)
 
 
 def ballcap(M, col):
-    s = M.face; col = np.asarray(col); nc = 28; az = np.arange(nc) / nc * 360 - 180; low = 27 - 14 * ss(30, 100, np.abs(az)) - 6 * ss(100, 180, np.abs(az)); R = [s.cast(dirs(az, 89 + (low - 89) * t), 0., False) + dirs(az, 89 + (low - 89) * t) * o for t, o in ((0, .020), (.3, .021), (.6, .020), (.9, .017), (1, .015), (1.01, .008))]; V, F, UV = grid(np.stack(R), True); V, F, UV = cap(V, F, UV, range(nc), False); on_face(M, V, F, CLOTH, col, 'plain', .85, UV)
+    s = M.face; M.hat = True; col = np.asarray(col); nc = 28; az = np.arange(nc) / nc * 360 - 180; low = 27 - 14 * ss(30, 100, np.abs(az)) - 6 * ss(100, 180, np.abs(az)); R = [s.cast(dirs(az, 89 + (low - 89) * t), 0., False) + dirs(az, 89 + (low - 89) * t) * o for t, o in ((0, .020), (.3, .021), (.6, .020), (.9, .017), (1, .015), (1.01, .008))]; V, F, UV = grid(np.stack(R), True); V, F, UV = cap(V, F, UV, range(nc), False); on_face(M, V, F, CLOTH, col, 'plain', .85, UV)
     a = np.linspace(-62, 62, 13); e = s.cast(dirs(a, 27 - 14 * ss(30, 100, np.abs(a)) + 1), 0., False) + dirs(a, 24) * .013; out = np.stack((e[:, 0] * 1.02, e[:, 1] + .062 * np.cos(np.radians(a * 1.35)), e[:, 2] - .016 * np.cos(np.radians(a)) - .006), 1); m = (e + out) / 2 + (0, 0, .004); G = np.stack((e, m, out, out - (0, .001, .003), m - (0, 0, .004), e - (0, 0, .003))); V, F, UV = grid(G); on_face(M, V, F, CLOTH, col * .95, 'plain', .85, UV)
 
 

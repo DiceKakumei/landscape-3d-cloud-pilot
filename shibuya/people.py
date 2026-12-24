@@ -57,8 +57,8 @@ def foot_track(p, g):
     A, A_ = np.array(pose(STANCE, TO)), np.array(pose(STANCE - e, pit(STANCE - e))); C, C_ = np.array(pose(0, HS)), np.array(pose(e, pit(e)))
     y, z = hermite(A, (A - A_) / e * d, C, (C_ - C) / e * d, t)
     a = TO * 1.12 * (1 - smooth(.05, .62, t)) + HS * smooth(.42, .97, t) if t > .08 else TO * (1 + .12 * t / .08)
-    c, s = math.cos(a), math.sin(a); low = min(z + (-hl) * s - az * c, z + tl * s * (1 if a > 0 else .55) - az * c)
-    z += max(0., .016 * math.sin(math.pi * t) - low); return y, z, a, a * smooth(.0, .35, t)
+    c, s = math.cos(a), math.sin(a); toe = a * smooth(.0, .35, t); b_ = z + bl * s - az * c; low = min(z - hl * s - az * c, b_, b_ + (tl - bl) * math.sin(toe))
+    z += max(0., .016 * math.sin(math.pi * t) - low); return y, z, a, toe
 
 
 def leg(R, P, J, s, A, pitch, toe, yaw=0.):
@@ -101,7 +101,7 @@ def pose(J, g, kind, p=0.):
     if w:
         ft = [foot_track((p + o) % 1., g) for o in (0., .5)]; P[0] = J[0] + (.016 * m, 0, g['bob0'] - g['bob'] * math.cos(2 * tau * (p - .05)))
         R[0] = Rz(.11 * c) @ Ry(-.045 * m) @ Rx(-.02); lean = -.045 - el * .55
-    else: P[0] = J[0] + (g.get('hipx', .02), 0, -.012); R[0] = Rz(.05) @ Ry(-.05); lean = .01 - el * .55
+    else: P[0] = J[0] + (g.get('hipx', .02), 0, -.005); R[0] = Rz(.05) @ Ry(-.05); lean = .01 - el * .55
     R[1] = Rz(-.02 * c) @ Rx(lean * .6); R[2] = Rz(-.10 * c if w else -.03) @ Ry(.02 * m if w else .02) @ Rx(lean - el * .45); R[3] = Rz(-.03 * c) @ Rx(lean * .5 + head * .45); R[4] = Rz(.0 if w else g.get('look', .15) * (kind != 'phone')) @ Rx(head)
     for a, b in ((0, 1), (1, 2), (2, 3), (3, 4)): P[b] = P[a] + R[a] @ (J[b] - J[a])
     for q, s in enumerate('RL'):
@@ -130,8 +130,8 @@ def skin(d, R, T, P):
         v = V[k]; o = P[0][:2]; dv = v[:, :2] - o; r = np.linalg.norm(dv, axis=1) + 1e-6; u = dv / r[:, None]; q = r.copy(); rl = d['legr']
         for s in 'RL':
             H, K, A = P[B['thigh' + s]], P[B['shin' + s]], P[B['foot' + s]]; up = v[:, 2] > K[2]; t1 = np.clip((H[2] - v[:, 2]) / max(H[2] - K[2], .05), 0, 1); t2 = np.clip((K[2] - v[:, 2]) / max(K[2] - A[2], .05), 0, 1)
-            L = np.where(up[:, None], H + (K - H) * t1[:, None], K + (A - K) * t2[:, None])[:, :2] - o; rr = np.where(up, rl[0] + (rl[1] - rl[0]) * t1, rl[1] + (rl[2] - rl[1]) * t2)
-            dot = (u * L).sum(1); perp = np.abs(u[:, 0] * L[:, 1] - u[:, 1] * L[:, 0]); h = dot + rr * np.exp(-.55 * (perp / rr) ** 2); q = np.maximum(q, h) + .012 * np.exp(-((q - h) / .02) ** 2)
+            L = np.where(up[:, None], H + (K - H) * t1[:, None], K + (A - K) * t2[:, None])[:, :2] - o; tl = np.where(up, np.linalg.norm(K - H) / max(H[2] - K[2], .05), min(1.5, np.linalg.norm(A - K) / max(K[2] - A[2], .05))); rr = np.where(up, rl[0] + (rl[1] - rl[0]) * t1, rl[1] + (rl[2] - rl[1]) * t2) * tl + .014 + d['y'][k]   # tl: 傾いた脚の水平断面は太い
+            dot = (u * L).sum(1); perp = np.abs(u[:, 0] * L[:, 1] - u[:, 1] * L[:, 0]); h = dot + rr * np.exp(-.42 * (perp / rr) ** 2); q = np.maximum(q, h) + .012 * np.exp(-((q - h) / .02) ** 2)
         V[k, :2] += u * ((q - r) * c[k])[:, None]
     return V
 
@@ -144,7 +144,7 @@ def materials(night=False):
     for name in ('skin', 'cloth', 'hair', 'eye', 'screen'):
         m = bpy.data.materials.new('ppl_' + name); m.use_nodes = True; nt = m.node_tree; nd = lambda t, **k: _node(nt, t, k); ln = nt.links.new; b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); I = b.inputs
         a = nd('ShaderNodeVertexColor', layer_name='Col'); col = a.outputs['Color']; ln(a.outputs['Alpha'], I['Roughness'])
-        if name == 'skin': I['Subsurface Weight'].default_value = .12; I['Subsurface Radius'].default_value = (.012, .005, .003); I['Subsurface Scale'].default_value = 1.; I['Specular IOR Level'].default_value = .35
+        if name == 'skin': I['Subsurface Weight'].default_value = .12; I['Subsurface Radius'].default_value = (.012, .005, .003); I['Subsurface Scale'].default_value = 1.; I['Specular IOR Level'].default_value = .25
         elif name == 'screen': I['Emission Strength'].default_value = 3. if night else 1.; ln(col, I['Emission Color'])
         elif name in ('cloth', 'hair'):
             t = nd('ShaderNodeTexImage'); t.image = bpy.data.images.load(path, check_existing=True); t.image.colorspace_settings.name = 'Non-Color'; bu = nd('ShaderNodeBump'); bu.inputs['Strength'].default_value = 1. if name == 'cloth' else .7; bu.inputs['Distance'].default_value = .022 if name == 'cloth' else .006; ln(t.outputs['Color'], bu.inputs['Height']); ln(bu.outputs[0], I['Normal'])
@@ -165,7 +165,7 @@ def _node(nt, t, k):
 def read(i, z):
     """i 人目のデータ(圧縮を戻す)"""
     g = lambda k: z['%02d_%s' % (i, k)]; f = g('f'); w = g('w').astype(np.float32); w /= w.sum(1, keepdims=True)
-    return dict(v=g('v').astype(np.float64), f=f, m=g('m'), uv=g('uv').astype(np.float32) / 65535, col=g('col').astype(np.float32) / 255, w=w, i=g('i'), c=g('c').astype(np.float32) / 255, J=g('J').astype(np.float64), legr=g('legr'))
+    return dict(v=g('v').astype(np.float64), f=f, m=g('m'), uv=g('uv').astype(np.float32) / 65535, col=g('col').astype(np.float32) / 255, w=w, i=g('i'), c=g('c').astype(np.float32) / 255, y=g('y') / 1000, J=g('J').astype(np.float64), legr=g('legr'))
 
 
 def poses(d, g):

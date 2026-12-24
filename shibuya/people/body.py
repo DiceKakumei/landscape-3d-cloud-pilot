@@ -3,6 +3,7 @@
 import os, sys, json, math
 import numpy as np
 from scipy.spatial import Delaunay, cKDTree
+from scipy.ndimage import maximum_filter1d, gaussian_filter1d
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 import people as pp
 from people import B, unit
@@ -15,9 +16,9 @@ hexc = lambda h: np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)])
 
 class Body:
     """部品をためて1つの面データにする"""
-    def __init__(s): s.v, s.f, s.m, s.uv, s.col, s.w, s.c, s.n = [], [], [], [], [], [], [], 0
+    def __init__(s): s.v, s.f, s.m, s.uv, s.col, s.w, s.c, s.n = [], [], [], [], [], [], [], 0; s.lay, s.y = 0., []      # lay=重ね着の順(m)。裾を押し出しても内と外が入れ替わらない
 
-    def add(s, V, F, mat, col, W, uv=None, tile='plain', rough=.85, coll=0., flip=None):
+    def add(s, V, F, mat, col, W, uv=None, tile='plain', rough=.85, coll=0., flip=None, lay=0.):
         """V 頂点、F 四角(三角は4つ目が-1)、col=1色/頂点ごと/('f',面ごと)、W=骨の重み(頂点×骨)、uv=角ごと"""
         V = np.asarray(V, float).reshape(-1, 3); F = np.asarray(F, int).reshape(-1, 4); n = len(V)
         if flip: F = np.where((F[:, 3] < 0)[:, None], F[:, [2, 1, 0, 3]], F[:, ::-1]); uv = None if uv is None else np.where((F[:, 3] < 0)[:, None, None], uv[:, [2, 1, 0, 3]], uv[:, ::-1])
@@ -25,11 +26,11 @@ class Body:
         if isinstance(col, tuple) and isinstance(col[0], str): C = np.repeat(np.asarray(col[1], float)[:, None], 4, 1)
         else: col = np.asarray(col, float); C = np.broadcast_to(col, F.shape + (3,)) if col.ndim == 1 else col[np.where(ok, F, 0)]
         r = np.asarray(rough, float); r = np.broadcast_to(r, F.shape) if r.ndim == 0 else r[np.where(ok, F, 0)]
-        s.v.append(V); s.f.append(np.where(ok, F + s.n, -1)); s.m.append(np.full(len(F), mat)); s.uv.append(uv[ok]); s.col.append(np.concatenate((C, r[..., None]), -1)[ok]); s.w.append(np.broadcast_to(W, (n, len(pp.BONES)))); s.c.append(np.broadcast_to(np.asarray(coll, float), (n,))); s.n += n
+        s.v.append(V); s.f.append(np.where(ok, F + s.n, -1)); s.m.append(np.full(len(F), mat)); s.uv.append(uv[ok]); s.col.append(np.concatenate((C, r[..., None]), -1)[ok]); s.w.append(np.broadcast_to(W, (n, len(pp.BONES)))); s.c.append(np.broadcast_to(np.asarray(coll, float), (n,))); s.y.append(np.broadcast_to(np.asarray(s.lay + np.asarray(lay, float)), (n,))); s.n += n
 
     def done(s):
         W = np.concatenate(s.w); I = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, I, 1); w /= w.sum(1, keepdims=True)
-        return dict(v=np.concatenate(s.v).astype(np.float32), f=np.concatenate(s.f).astype(np.int32), m=np.concatenate(s.m).astype(np.uint8), uv=(np.concatenate(s.uv) * 65535).round().astype(np.uint16), col=(np.clip(np.concatenate(s.col), 0, 1) * 255).round().astype(np.uint8), w=(w * 255).round().astype(np.uint8), i=I.astype(np.uint8), c=(np.clip(np.concatenate(s.c), 0, 1) * 255).round().astype(np.uint8))
+        return dict(v=np.concatenate(s.v).astype(np.float32), f=np.concatenate(s.f).astype(np.int32), m=np.concatenate(s.m).astype(np.uint8), uv=(np.concatenate(s.uv) * 65535).round().astype(np.uint16), col=(np.clip(np.concatenate(s.col), 0, 1) * 255).round().astype(np.uint8), w=(w * 255).round().astype(np.uint8), i=I.astype(np.uint8), c=(np.clip(np.concatenate(s.c), 0, 1) * 255).round().astype(np.uint8), y=(np.concatenate(s.y) * 1000).round().astype(np.int8))
 
 
 def bone(n=1, **k):
@@ -76,7 +77,7 @@ class Man:
         sole = g.get('sole', .025); s.ank = .040 * H + sole; s.sole = sole
         for q, sx in (('R', 1), ('L', -1)):
             sh = np.array((sx * s.shx, -.012, .800 * H)); ab = g.get('abd', 0.); el = sh + np.array((sx * (.048 + ab), -.012, -.170 * H)); wr = el + np.array((sx * (.018 + ab * .4), .022, -.145 * H)); hip = np.array((sx * .050 * H, 0, .515 * H)); an = np.array((sx * .047 * H, -.004, s.ank)); kn = np.array((sx * .049 * H, .012, s.ank + .247 * H))
-            for b, p in (('sh', sh), ('uarm', sh), ('elb', el), ('farm', el), ('hand', wr), ('f1', wr + (sx * .002, .004, -.050 * H)), ('f2', wr + (sx * -.002, .004, -.074 * H)), ('th', wr + (0, .022, -.014 * H)), ('thigh', hip), ('knee', kn), ('shin', kn), ('foot', an), ('toe', (an[0], .078 * H * g.get('foot', 1.), .02))): J[B[b + q]] = p
+            for b, p in (('sh', sh), ('uarm', sh), ('elb', el), ('farm', el), ('hand', wr), ('f1', wr + (sx * .002, .004, -.050 * H)), ('f2', wr + (sx * -.002, .004, -.074 * H)), ('th', wr + (0, .022, -.014 * H)), ('thigh', hip), ('knee', kn), ('shin', kn), ('foot', an), ('toe', (an[0], .078 * H * g.get('foot', 1.), .008))): J[B[b + q]] = p
         s.J = J; s.hh = (.236 if s.m else .223) * (.55 + .45 * k); s.cz = H - s.hh * .505 - .012; s.J[B['head']][2] = s.cz - .045; s.b = Body(); s.cy = .022
         s.legr = (.098, .068, .052)
 
@@ -114,7 +115,7 @@ class Man:
         if not front: d = np.stack((np.cos(th[0]), np.sin(th[0]), 0 * th[0]), -1); G = np.concatenate(((G[0] - d * thick + (0, 0, .035))[None], (G[0] - d * thick * .8 + (0, 0, .002))[None], G)); v = np.concatenate(((v[0],) * 2, v))              # 裾の折り返し
         V, F, UV = grid(G, False, u, v); W = s.torso_w(V); C = np.broadcast_to(col, (len(V), 3)).copy()
         if trim: C = np.where(((V[:, 2] < trim[0]) | (V[:, 2] > trim[1]))[:, None], trim[2], C)
-        s.b.add(V, F, CLOTH, C, W, UV, tile, rough, s.coll(V[:, 2])); fr = P.reshape(-1, 3); fz = fr[fr[:, 1] > s.sec(fr[:, 2])[3]]
+        s.b.add(V, F, CLOTH, C, W, UV, tile, rough, s.coll(V[:, 2]), lay=0. if front else np.where(np.arange(len(V)) < 2 * G.shape[1], -.010, 0.)); fr = P.reshape(-1, 3); fz = fr[fr[:, 1] > s.sec(fr[:, 2])[3]]
         from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
         L = LinearNDInterpolator(fz[:, [0, 2]] * (1, .8), fz[:, 1]); Nn = NearestNDInterpolator(fz[:, [0, 2]] * (1, .8), fz[:, 1])
         def surf(x, z_): q = np.stack((np.asarray(x, float), np.asarray(z_, float) * .8), -1); y = L(q); return np.where(np.isnan(y), Nn(q), y)
@@ -122,13 +123,15 @@ class Man:
 
     def on(s, G, x, z, off=0.): x, z = np.broadcast_arrays(np.atleast_1d(np.asarray(x, float)), np.asarray(z, float)); return np.stack((x, G['surf'](x, z) + off, z), -1)
 
-    def plate(s, G, x, z, off, col, tile='plain', rough=.85, uv=None, w=None):
+    def plate(s, G, x, z, off, col, tile='plain', rough=.85, uv=None, w=None, flat=0):
         """胴の前面に貼る、縁の丸い当て布。x,z = [行, 列] の格子"""
-        P = s.on(G, x, z, off); off = float(np.max(off)); r, c = P.shape[:2]; Q = np.empty((r + 2, c + 2, 3)); Q[1:-1, 1:-1] = P; Q[0, 1:-1] = P[0]; Q[-1, 1:-1] = P[-1]; Q[:, 0] = Q[:, 1]; Q[:, -1] = Q[:, -2]; Q[0, :, 1] -= off + .004; Q[-1, :, 1] -= off + .004; Q[1:-1, 0, 1] -= off + .004; Q[1:-1, -1, 1] -= off + .004
-        V, F, UV = grid(Q); n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 3]] - V[F[:, 0]])[:, 1].sum(); s.b.add(V, F, CLOTH, col, s.torso_w(V) if w is None else w, UV if uv is None else uv, tile, rough, s.coll(V[:, 2]), flip=n < 0)
+        P = s.on(G, x, z, off); off = float(np.max(off));
+        if flat: P[..., 1] = gaussian_filter1d(maximum_filter1d(P[..., 1], flat, axis=0, mode='nearest'), flat / 3, axis=0, mode='nearest')      # 段の山をならして渡す
+        r, c = P.shape[:2]; Q = np.empty((r + 2, c + 2, 3)); Q[1:-1, 1:-1] = P; Q[0, 1:-1] = P[0]; Q[-1, 1:-1] = P[-1]; Q[:, 0] = Q[:, 1]; Q[:, -1] = Q[:, -2]; dd = off + .012; Q[0, :, 1] -= dd; Q[-1, :, 1] -= dd; Q[1:-1, 0, 1] -= dd; Q[1:-1, -1, 1] -= dd
+        V, F, UV = grid(Q); n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 3]] - V[F[:, 0]])[:, 1].sum(); s.b.add(V, F, CLOTH, col, s.torso_w(V) if w is None else w, UV if uv is None else uv, tile, rough, s.coll(V[:, 2]), flip=n < 0, lay=off)
 
     def button(s, G, x, z, r, col, off=.006, rough=.35):
-        a = np.arange(8) / 8 * math.tau; c = s.on(G, x, z, off).reshape(3); R = np.stack([c + np.stack((np.cos(a) * q, np.full(8, o), np.sin(a) * q), 1) for q, o in ((r, -.006), (r, .001), (r * .72, .0025), (r * .55, .0012))]); V, F, UV = grid(R, True); V, F, UV = cap(V, F, UV, range(24, 32), True); s.b.add(V, F, CLOTH, col, np.repeat(s.torso_w(c[None]), len(V), 0), None, 'plain', rough, s.coll(np.full(len(V), z)))
+        a = np.arange(8) / 8 * math.tau; c = s.on(G, x, z, off).reshape(3); R = np.stack([c + np.stack((np.cos(a) * q, np.full(8, o), np.sin(a) * q), 1) for q, o in ((r, -.006), (r, .001), (r * .72, .0025), (r * .55, .0012))]); V, F, UV = grid(R, True); V, F, UV = cap(V, F, UV, range(24, 32), True); s.b.add(V, F, CLOTH, col, np.repeat(s.torso_w(c[None]), len(V), 0), None, 'plain', rough, s.coll(np.full(len(V), z)), lay=off + V[:, 1] - c[1])
 
     # ---- 袖・手
     def sleeve(s, q, ease, col, tile='sleeve', nr=15, nc=14, bulge=None, cuff=None, rough=.85, end=0., thick=.008):
@@ -160,22 +163,23 @@ class Man:
             if hem: i = P[:1] * (1, 1, 1); ctr = i.mean(1, keepdims=True); P = np.concatenate((ctr + (i - ctr) * .86 + (0, 0, .03), ctr + (i - ctr) * .9 + (0, 0, .002), P))
             v = np.concatenate(((0, 0), (z - z0) / (z[-1] - z0))) if hem else (z - z0) / (z[-1] - z0); V, F, UV = grid(P, True, None, v); zz = V[:, 2]; W = np.zeros((len(V), len(pp.BONES))); kz, az = J[B['shin' + sd]][2], s.ank; up = ss(.445, .545, zz / H + .03 * ss(.06, .16, np.abs(V[:, 0])) - .02 * ss(.0, .05, V[:, 1]) + .02 * ss(0, .06, -V[:, 1])); a1 = 1 - ss(kz + .010, kz + .065, zz); a2 = 1 - ss(kz - .065, kz - .010, zz); a3 = (1 - ss(az - .005, az + .04, zz)) * (.7 if not hem else .25)
             W[:, 0] = up; W[:, B['thigh' + sd]] = (1 - up) * (1 - a1); W[:, B['knee' + sd]] = a1 - a2; W[:, B['shin' + sd]] = a2 * (1 - a3); W[:, B['foot' + sd]] = a2 * a3; s.b.add(V, F, mat, col if colf is None else colf(V), W, UV, tile, rough, flip=vol(V, F) < 0)
-        s.legr = tuple(float(np.interp(x, q, np.maximum(rx, ry))) + .008 for x in (.46, an + .247, .10))
+        s.over = mat != CLOTH or not hem; s.calf = lambda z_: (np.interp(z_, z, rx), np.interp(z_, z, ry), np.interp(z_, z, oy)); s.legr = tuple(float(np.interp(x, q, np.maximum(rx, ry))) + .008 for x in (.46, an + .247, .10))
 
     def shoes(s, kind, col, sole_col, col2=None):
-        H = s.H; L = .147 * H * s.g.get('foot', 1.) + .010; hl = .255 * L; tl = L - hl; so = s.sole; col2 = col if col2 is None else col2; boot = {'boot': .165, 'long': .255}.get(kind, 0) * H; w = (.0275 if s.m else .0258) * H
+        H = s.H; L = .147 * H * s.g.get('foot', 1.) + .010; hl = .255 * L; tl = L - hl; so = s.sole; col2 = col if col2 is None else col2; boot = {'boot': .165 if getattr(s, 'over', False) else .088, 'long': .255}.get(kind, 0) * H; w = (.0275 if s.m else .0258) * H
         lev = [(.0, .94, .93, .95), (.004, 1., 1., 1.), (so * .75, 1.01, 1., 1.), (so, 1., .99, 1.), (so + .002, .965, .955, .95), (so + .018, .97, .97, .98), (so + .036, .90, .97, .95), (so + .052, .68, .95, .88), (so + .068, .42, .93, .80), (so + .085, .20, .92, .72)] + ([] if boot else [(so + (.098 if kind == 'sneaker' else .088), .15, .93, .70), (so + .075, .10, .85, .60)])
         pt = {'leather': 2.05, 'pump': 1.9}.get(kind, 2.5); nc = 22; a = np.arange(nc) / nc * math.tau
         for sd, sx in (('R', 1), ('L', -1)):
             A = s.J[B['foot' + sd]]; R = []
             for z, fr, bk, wd in lev:
                 C, S = np.cos(a), np.sin(a); y = np.where(S > 0, tl * fr, hl * bk) * se(S, pt); yy = y / tl; ww = w * wd * np.where(S > 0, np.interp(yy, (0, .45, .8, 1), (.86, 1.06, .92, .7)), .82); x = ww * se(C, 2.3) * np.where(C * 1 < 0, .92, 1.03); tw = .07; R.append(np.stack((A[0] + sx * (x + .012 * np.maximum(yy, 0) ** 2 * -1 + y * tw), y, np.full(nc, z) + .008 * ss(.55, 1., yy) * (z > .001) * (z < so + .01)), 1))
-            if boot: [R.append(np.stack((A[0] + rx * np.cos(a), A[1] - .006 + oy + ry * np.sin(a), np.full(nc, z)), 1)) for z, rx, ry, oy in [(so + .115, .043, .053, .006)] + [(z, *(np.interp(z / H, (.09, .16, .26), (.044, .056, .060)) * np.array((1, 1.06))), -.008) for z in np.linspace(s.ank + .07, boot, 3 if kind == 'boot' else 5)] + [(boot - .012, .050, .054, -.008)]]
+            if boot: [R.append(np.stack((A[0] + rx * np.cos(a), A[1] - .006 + oy + ry * np.sin(a), np.full(nc, z)), 1)) for z, rx, ry, oy in [(so + .105, .040, .052, .006)] + ([(z, float(s.calf(z)[0]) + .010, float(s.calf(z)[1]) + .012, float(s.calf(z)[2]) - A[1] + .006) for z in list(np.linspace(s.ank + .07, boot, 3 if kind == 'boot' else 5)) + [boot - .010]] if boot > .1 * H else [(so + .125, .036, .044, .0)])]
             P = np.stack(R); V, F, UV = grid(P, True); C = np.where((V[:, 2] <= so + .0005)[:, None], sole_col, col); C = np.repeat(C[:, None], 1, 1).reshape(-1, 3); fc = C[F[:, 0]].copy(); fz = V[F].mean(1); fc[(fz[:, 2] > so) & (fz[:, 1] < -hl * .55) & (kind == 'sneaker')] = col2; V, F, UV = cap(V, F, UV, range(nc), False); fc = np.concatenate((fc, np.broadcast_to(sole_col, (nc, 3)))); W = np.zeros((len(V), len(pp.BONES))); t = ss(s.J[B['toe' + sd]][1] - .012, s.J[B['toe' + sd]][1] + .018, V[:, 1]); up = ss(s.ank + .01, s.ank + .06, V[:, 2]) if boot else 0 * t
             W[:, B['toe' + sd]] = t; W[:, B['foot' + sd]] = (1 - t) * (1 - up); W[:, B['shin' + sd]] = (1 - t) * up; s.b.add(V, F, CLOTH, ('f', fc), W, UV, 'leather' if kind != 'sneaker' else 'plain', .62 if kind == 'sneaker' else .32, flip=vol(V, F) < 0)
             if kind in ('sneaker', 'leather', 'boot') and s.g.get('lace', 1):
                 for i in range(4 if kind != 'leather' else 3):                        # ひも
                     y = tl * (.50 - .115 * i); zt = so + np.interp(y / tl, (.10, .15, .20, .42, .68, .9), (.098, .098, .085, .068, .052, .036)) + .0035; q = np.array(((-.022, y - .004, zt - .007), (-.012, y, zt), (0, y + .001, zt + .003), (.012, y, zt), (.022, y - .004, zt - .007))); q[:, 0] = A[0] + q[:, 0] + sx * y * .07; V, F, UV = grid(tube(q, (.0030, .0022), 4, (0, 0, 1)), True); s.b.add(V, F, CLOTH, s.g.get('lacec', (.85, .84, .82) if kind == 'sneaker' else col * .7), bone(5, **{'foot' + sd: 1.})[:1], None, 'plain', .8, flip=vol(V, F) < 0)
+        if boot > .1 * H: s.legr = (s.legr[0], s.legr[1] + .014, .075)
         s.foot = dict(ank=float(s.ank), heel=float(hl), ball=float(s.J[B['toeR']][1] + .004), toe=float(tl))
 
 
