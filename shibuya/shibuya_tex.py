@@ -21,7 +21,7 @@ def fit(d, w, size, maxw):
 
 def aged(im, k=.10):
     """内照式の看板らしい明るさのむらと汚れ"""
-    w, h = im.size; g = Image.new('L', (w // 16 + 1, h // 16 + 1)); g.putdata([int(255 * (1 - k - R.random() * k)) for _ in range(g.width * g.height)]); g = g.resize((w, h), Image.BICUBIC); return ImageChops.multiply(im, Image.merge('RGB', (g, g, g)))
+    w, h = im.size; g = Image.new('L', (w // 64 + 2, h // 64 + 2)); g.putdata([int(255 * (1 - k - R.random() * k)) for _ in range(g.width * g.height)]); g = g.resize((w, h), Image.BICUBIC); return ImageChops.multiply(im, Image.merge('RGB', (g, g, g)))
 
 
 W, H = 192, 1152                                              # 縦の袖看板 16枚
@@ -50,26 +50,57 @@ for i, w in enumerate(HW):
 im.save(f'{O}/sign_h.png')
 
 
-def grad(w, h, a, b, ang):
-    im = Image.new('RGB', (w, h)); p = im.load(); c, s = math.cos(ang), math.sin(ang)
-    for y in range(h):
-        for x in range(w):
-            t = min(1, max(0, (x / w * c + y / h * s))); p[x, y] = tuple(int(a[k] + (b[k] - a[k]) * t) for k in range(3))
+import numpy as np
+N = np.random.default_rng(5); W, H = 1280, 720; Y, X = np.mgrid[0:H, 0:W] / np.array([H, W]).reshape(2, 1, 1); C3 = lambda *c: np.array(c, float) / 255
+
+
+def fbm1(n, seed, r=.55, k0=3):
+    """山の稜線"""
+    g = np.random.default_rng(seed); y = np.zeros(n); a = 1.
+    for o in range(8): k = k0 * 2 ** o + 2; y += a * np.interp(np.linspace(0, k - 1, n), np.arange(k), g.uniform(-1, 1, k)); a *= r
+    return y
+
+
+def fbm2(seed, k0=4):
+    g = np.random.default_rng(seed); o = np.zeros((H, W)); a = 1.
+    for i in range(6): k = k0 * 2 ** i; o += a * np.asarray(Image.fromarray(g.uniform(0, 1, (k // 2 + 2, k + 2)).astype(np.float32)).resize((W, H), Image.BICUBIC)); a *= .5
+    return (o - o.min()) / (o.max() - o.min())
+
+
+def sky(top, bot): return C3(*top) * (1 - Y[..., None]) + C3(*bot) * Y[..., None]
+
+
+def ridges(im, cols, base, amp, snow=0):
+    for i, c in enumerate(cols):
+        y = base[i] + amp[i] * fbm1(W, 20 + i); m = Y > y[None]; col = np.broadcast_to(C3(*c), im.shape).copy(); f = fbm2(40 + i, 10)
+        if snow and i < snow: s = np.clip((1 - (Y - y[None]) / .22) * 1.5 + (f - .55) * 3.2, 0, 1)[..., None] * m[..., None]; col = col * (1 - s) + C3(238, 226, 236) * (.72 + .38 * f[..., None]) * s
+        im = np.where(m[..., None], col * (.86 + .28 * f[..., None]), im)
     return im
 
 
-S = Image.new('RGB', (3 * 1024, 2 * 576))                     # 大型ビジョン 6枚
-spec = [((255, 40, 120), (60, 20, 160), 'SHIBUYA', '渋谷で、会おう。'), ((0, 200, 230), (0, 60, 190), '青い冬。', 'WINTER 2026'), ((255, 190, 0), (240, 60, 20), 'NEW BEAT', '音楽は、街で鳴る。'),
-        ((20, 160, 110), (180, 240, 90), '抹茶ラテ', 'ほっと、ひと息。'), ((30, 20, 60), (240, 90, 200), 'NIGHT CITY', '眠らない交差点'), ((245, 245, 245), (190, 215, 255), 'しろくま', '冬の動物図鑑')]
-for i, (a, b, t1, t2) in enumerate(spec):
-    g = grad(1024, 576, a, b, .6); d = ImageDraw.Draw(g, 'RGBA')
-    for _ in range(26):
-        x, y, r = R.randint(0, 1024), R.randint(0, 576), R.randint(20, 170); c = R.choice([a, b, (255, 255, 255)]); d.ellipse([x - r, y - r, x + r, y + r], fill=(*c, R.randint(25, 80)))
-    if i == 5:                                                # しろくまの顔
-        for x, y, r, c in [(700, 190, 60, '#fff'), (900, 190, 60, '#fff'), (800, 320, 190, '#fff'), (800, 385, 80, '#eef'), (730, 290, 17, '#223'), (870, 290, 17, '#223'), (800, 350, 28, '#223')]: d.ellipse([x - r, y - r, x + r, y + r], fill=c)
-    fg = '#123' if i == 5 else '#fff'; x = 330 if i == 5 else 512
-    s = 190
-    while d.textlength(t1, font=F(s)) > (560 if i == 5 else 900): s -= 6
-    d.text((x, 250), t1, font=F(s), fill=fg, anchor='mm'); d.text((x, 440), t2, font=F(62), fill=fg, anchor='mm')
-    S.paste(g, (i % 3 * 1024, i // 3 * 576))
+def bokeh(bg, cols, n, r0, r1, seed, ylo=0., yhi=1.):
+    g = np.random.default_rng(seed); im = bg.copy()
+    for _ in range(n):
+        x, y, r = g.uniform(0, W), g.uniform(ylo, yhi) * H, g.uniform(r0, r1); y0, y1, x0, x1 = max(0, int(y - r)), min(H, int(y + r) + 1), max(0, int(x - r)), min(W, int(x + r) + 1); d = np.hypot(X[y0:y1, x0:x1] * W - x, Y[y0:y1, x0:x1] * H - y); k = np.clip((r - d) / 3, 0, 1) * (.65 + .5 * np.clip(d / r, 0, 1) ** 4) * g.uniform(.08, .5); im[y0:y1, x0:x1] = 1 - (1 - im[y0:y1, x0:x1]) * (1 - k[..., None] * C3(*cols[g.integers(len(cols))]))
+    return im
+
+
+def water(im, y0, seed):
+    k = int(y0 * H); src = im[:k][::-1]; d = fbm2(seed, 40)
+    for y in range(k, H): t = (y - k) / (H - k); im[y] = np.roll(src[min(int((y - k) * .9), k - 1)], int((d[y, 0] - .5) * 60 * t)) * (.72 + .5 * d[y][:, None])
+    return im
+
+
+a0 = ridges(sky((70, 90, 150), (250, 170, 150)), [(120, 110, 150), (62, 66, 104), (24, 30, 50)], (.46, .64, .82), (.13, .10, .05), 2)
+sun = np.exp(-((X - .68) ** 2 * 3.2 + (Y - .52) ** 2) / .004)[..., None]; a1 = np.clip(sky((30, 60, 130), (255, 150, 70)) + sun * C3(255, 220, 150) * 1.3 + (fbm2(3)[..., None] - .5) * .25 * C3(255, 150, 120), 0, 1); a1 = water(a1, .62, 8)
+a2 = bokeh(sky((14, 8, 30), (70, 20, 60)), [(255, 120, 60), (255, 60, 140), (255, 200, 120), (90, 120, 255)], 130, 14, 85, 4)
+lf = fbm2(11, 5); a3 = bokeh(np.clip(C3(40, 92, 30) * (.45 + 1.3 * lf[..., None]), 0, 1), [(200, 240, 120), (240, 255, 200), (120, 200, 80)], 90, 20, 110, 6)
+a4 = bokeh(sky((8, 12, 34), (30, 22, 60)), [(255, 190, 110), (255, 230, 190), (90, 180, 255), (255, 70, 110)], 260, 5, 40, 9, .45, 1.)
+au = sum(np.exp(-((X - .5 - .28 * np.sin(Y * 3 + p) - .09 * q[None]) / .055) ** 2) * np.clip(1.15 - Y * 1.5, 0, 1) for p, q in ((0, fbm1(W, 71)), (1.3, fbm1(W, 72)), (2.4, fbm1(W, 73)))); a5 = sky((6, 10, 34), (22, 46, 80)) + au[..., None] * C3(60, 230, 150) * .55 + (N.random((H, W)) > .9992)[..., None] * .8; a5 = ridges(np.clip(a5, 0, 1), [(20, 34, 56), (8, 14, 26)], (.72, .86), (.08, .05), 1)
+S = Image.new('RGB', (3 * W, 2 * H)); spec = [(a0, '冬の旅', '白い山と、湯けむり。', 'l'), (a1, '海まで90分', '週末、列車で。', 'l'), (a2, 'SHIBUYA SOUND', '12.31 COUNTDOWN LIVE', 'c'), (a3, '抹茶日和', '石臼びき、ひと口目の香り。', 'c'), (a4, 'NIGHT CITY', '眠らない街の、眠らないラジオ。', 'c'), (a5, 'オーロラ', '星空の写真展　1.10 - 2.28', 'r')]
+for i, (a, t1, t2, al) in enumerate(spec):
+    g = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)); s = 150; d = ImageDraw.Draw(g)
+    while d.textlength(t1, font=F(s)) > W * .62: s -= 4
+    x, an = {'l': (70, 'lm'), 'c': (W / 2, 'mm'), 'r': (W - 70, 'rm')}[al]; y = 190 if al != 'c' else 330; sh = Image.new('L', (W, H)); q = ImageDraw.Draw(sh); q.text((x, y), t1, font=F(s), fill=150, anchor=an); q.text((x, y + s * .85), t2, font=F(46), fill=150, anchor=an); g = Image.composite(Image.new('RGB', (W, H)), g, sh.filter(ImageFilter.GaussianBlur(14))); d = ImageDraw.Draw(g)
+    d.text((x, y), t1, font=F(s), fill='#fff', anchor=an); d.text((x, y + s * .85), t2, font=F(46), fill='#fff', anchor=an); S.paste(g, (i % 3 * W, i // 3 * H))
 S.save(f'{O}/screen.png')

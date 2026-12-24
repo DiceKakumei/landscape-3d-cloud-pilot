@@ -7,6 +7,7 @@ import building_kit as bk
 
 HERE = os.path.dirname(os.path.abspath(__file__)); TEX = os.path.join(HERE, 'tex')
 NIGHT = False
+MEAN = dict(concrete=.242, asphalt=.0096)                                 # 素材写真の平均の明るさ(線形)。色は使わず、むらだけを使う
 ACC = {}; MATS = {}
 
 
@@ -32,6 +33,11 @@ def img(nt, file, vec, data=False):
     nt.links.new(vec, t.inputs['Vector']); return t.outputs['Color']
 
 
+def lum(nb, f, vec):
+    """素材写真のむら(平均1)"""
+    b = nb.node('ShaderNodeRGBToBW'); nb.nt.links.new(img(nb.nt, f + '_diff.jpg', vec), b.inputs[0]); return nb.m('DIVIDE', b.outputs[0], MEAN[f])
+
+
 def bump(nt, b, h, dist=.02, strength=.6):
     n = nt.nodes.new('ShaderNodeBump'); n.inputs['Distance'].default_value = dist; n.inputs['Strength'].default_value = strength; nt.links.new(h, n.inputs['Height']); nt.links.new(n.outputs[0], b.inputs['Normal'])
 
@@ -55,7 +61,7 @@ def wall(name, col, kind='conc', rough=.7, metal=0., dirt=1.):
         w_, h_, gp = {'tile': (.24, .068, .006), 'brick': (.225, .075, .009), 'panel': (1.8, .9, .012)}[kind]
         f, bc = brick(nb, uv, w_, h_, gp, 0. if kind == 'panel' else .5); c = nb.vop('MULTIPLY', c, bc); h = M('ADD', M('MULTIPLY', M('SUBTRACT', 1., f), 1.), M('MULTIPLY', fine, .10))
     else:
-        c = nb.vop('MULTIPLY', c, nb.vscale(img(nt, 'concrete_diff.jpg', nb.vscale(uv, .33)), 2.1)) if os.path.exists(os.path.join(TEX, 'concrete_diff.jpg')) else c
+        c = nb.vscale(c, lum(nb, 'concrete', nb.vscale(uv, .33)))
     # 汚れは少し茶色に寄せる
     c = nb.vmix(c, nb.vop('MULTIPLY', c, nb.rgb((.74, .66, .56))), d); nt.links.new(c, b.inputs['Base Color']); bump(nt, b, h, .008 if kind != 'panel' else .012, .55)
     nt.links.new(M('ADD', rough - .1, M('MULTIPLY', fine, .22)), b.inputs['Roughness']); nt.links.new(b.outputs[0], out.inputs[0]); MATS[name] = m; return m
@@ -73,7 +79,7 @@ def glass(name, W=3., H=3.6, tint=(.75, .82, .82), refl=.10, lit=.45, temp=(3300
     lamp = M('MULTIPLY', ceil, M('MULTIPLY', M('LESS_THAN', M('FRACT', M('DIVIDE', M('ADD', hz, r3), 1.7)), .17), M('LESS_THAN', M('FRACT', M('DIVIDE', hx, 1.5)), .75)))
     so = nb.vec(M('ADD', hx, M('MULTIPLY', cu, 7.3)), M('ADD', hy, M('MULTIPLY', cv, 5.1)), M('ADD', hz, M('MULTIPLY', r2, 40.)))
     if shop:                                                                  # 棚と商品
-        a, b_, c_ = nb.sep(nb.vop('MULTIPLY', so, nb.rgb((3.2, 2.6, 3.2)))); pn = nb.node('ShaderNodeTexWhiteNoise', noise_dimensions='3D'); nt.links.new(nb.vec(M('FLOOR', a), M('FLOOR', b_), M('FLOOR', c_)), pn.inputs['Vector']); goods = nb.vmix(pn.outputs['Color'], nb.rgb((.75, .70, .62)), .55); wallc = nb.vmix(goods, nb.rgb((.80, .76, .70)), M('GREATER_THAN', hy, 2.3))
+        a, b_, c_ = nb.sep(nb.vop('MULTIPLY', so, nb.rgb((6.5, 2.4, 6.5)))); pn = nb.node('ShaderNodeTexWhiteNoise', noise_dimensions='3D'); nt.links.new(nb.vec(M('FLOOR', a), M('FLOOR', b_), M('FLOOR', c_)), pn.inputs['Vector']); sh_ = nb.white(M('FLOOR', M('DIVIDE', cu, 3.)), cv, 51.); goods = nb.vscale(nb.vmix(pn.outputs['Color'], nb.vmix(nb.rgb((.42, .38, .33)), nb.rgb((.12, .12, .13)), sh_), .80), M('MULTIPLY', M('GREATER_THAN', M('FRACT', b_), .16), M('ADD', .25, M('MULTIPLY', nb.noise(so, 5., 4.), 1.3)))); wallc = nb.vmix(goods, nb.vmix(nb.rgb((.70, .68, .64)), nb.rgb((.34, .24, .16)), nb.white(M('FLOOR', M('DIVIDE', cu, 3.)), cv, 77.)), M('GREATER_THAN', hy, M('ADD', 1.2, M('MULTIPLY', sh_, 1.4))))
     else:
         dark = M('MULTIPLY', M('LESS_THAN', hy, M('ADD', .7, M('MULTIPLY', nb.noise(so, 1.6, 2.), 1.4))), .72); wallc = nb.vscale(nb.vmix(nb.rgb((.72, .70, .66)), nb.rgb((.58, .47, .36)), r4), M('SUBTRACT', 1., dark))
     room = nb.vop('ADD', nb.vop('ADD', nb.vscale(wallc, M('MULTIPLY', wl, .75)), nb.vscale(nb.rgb((.80, .80, .78)), M('MULTIPLY', ceil, .75))), nb.vscale(nb.rgb((.24, .20, .17)), floor)); room = nb.vscale(room, M('DIVIDE', 1., M('ADD', 1., M('MULTIPLY', hz, .16))))
@@ -96,8 +102,8 @@ def ground(name, file, col, scale=.28, rough=.85, tiles=None, patch=0.):
     """舗装。file=実写の路面、tiles=(幅,奥行,目地) でブロック敷き。座標は m"""
     if name in MATS: return MATS[name]
     m, nt, out = bk.new_material('gr_' + name); nb = bk.NB(nt); M = nb.m; g = nb.node('ShaderNodeNewGeometry'); P = g.outputs['Position']; x, y, _ = nb.sep(P); b = bk.principled(nt)
-    tx = img(nt, file + '_diff.jpg', nb.vscale(P, scale)); bw = nb.node('ShaderNodeRGBToBW'); nt.links.new(tx, bw.inputs[0]); big, mid = nb.noise(P, .07, 5.), nb.noise(P, .9, 5.); spot = nb.sstep(nb.noise(P, 2.3, 2.), .70, .74)
-    k = M('MULTIPLY', M('ADD', .35, M('MULTIPLY', bw.outputs[0], 2.2)), M('ADD', .62, M('MULTIPLY', M('ADD', big, mid), .38))); c = nb.vscale(nb.rgb(col), M('SUBTRACT', k, M('MULTIPLY', spot, .16))); h = bw.outputs[0]
+    L_ = lum(nb, file, nb.vscale(P, scale)); big, mid = nb.noise(P, .07, 5.), nb.noise(P, .9, 5.); spot = nb.sstep(nb.noise(P, 2.3, 2.), .70, .74)
+    k = M('MULTIPLY', M('ADD', .45, M('MULTIPLY', L_, .55)), M('ADD', .62, M('MULTIPLY', M('ADD', big, mid), .38))); c = nb.vscale(nb.rgb(col), M('SUBTRACT', k, M('MULTIPLY', spot, .16))); h = L_
     if patch:                                                                 # 掘り返して埋めた跡(四角い色違い)とひび
         a, c_ = M('FLOOR', M('DIVIDE', M('ADD', x, M('MULTIPLY', y, .3)), 3.7)), M('FLOOR', M('DIVIDE', M('SUBTRACT', y, M('MULTIPLY', x, .3)), 9.)); c = nb.vscale(c, M('SUBTRACT', 1., M('MULTIPLY', M('GREATER_THAN', nb.white(a, c_, 1.), .80), patch)))
         vo = nb.node('ShaderNodeTexVoronoi', feature='DISTANCE_TO_EDGE'); vo.inputs['Scale'].default_value = .22; nt.links.new(nb.vop('ADD', P, nb.vscale(nb.vec(mid, big, 0.), 1.6)), vo.inputs['Vector']); c = nb.vscale(c, M('SUBTRACT', 1., M('MULTIPLY', M('LESS_THAN', vo.outputs['Distance'], .0045), .5)))
@@ -122,7 +128,7 @@ def roofmat(name, col):
 
 def haze(night):
     """全材質の出口に、カメラからの距離で強まるかすみを足す"""
-    D = 2600. if night else 3600.; col = (.030, .026, .034) if night else (.50, .60, .74)
+    D = 4200. if night else 6500.; col = (.022, .018, .026) if night else (.40, .50, .64)
     for m in bpy.data.materials:
         nt = m.node_tree
         if nt is None: continue
@@ -130,6 +136,16 @@ def haze(night):
         if o is None or not o.inputs[0].links: continue
         nb = bk.NB(nt); M = nb.m; src = o.inputs[0].links[0].from_socket; cd = nb.node('ShaderNodeCameraData'); lp = nb.node('ShaderNodeLightPath'); em = nb.node('ShaderNodeEmission'); em.inputs[0].default_value = (*col, 1); mx = nb.node('ShaderNodeMixShader')
         f = M('SUBTRACT', 1., M('EXPONENT', M('DIVIDE', cd.outputs['View Distance'], -D))); nt.links.new(M('MULTIPLY', f, lp.outputs['Is Camera Ray']), mx.inputs[0]); nt.links.new(src, mx.inputs[1]); nt.links.new(em.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], o.inputs[0])
+
+
+def farmat(i):
+    """遠くの建物の壁(窓は模様)"""
+    k = 'far%d' % i
+    if k in MATS: return MATS[k]
+    m, nt, out = bk.new_material(k); nb = bk.NB(nt); M = nb.m; u, v = nb.uv(); cu, cv = M('FLOOR', M('DIVIDE', u, 2.7)), M('FLOOR', M('DIVIDE', v, 3.3)); fu, fv = M('FRACT', M('DIVIDE', u, 2.7)), M('FRACT', M('DIVIDE', v, 3.3)); b = bk.principled(nt, Roughness=.7)
+    w = M('MULTIPLY', M('MULTIPLY', M('GREATER_THAN', fu, .2), M('LESS_THAN', fu, .8)), M('MULTIPLY', M('GREATER_THAN', fv, .3), M('LESS_THAN', fv, .78))); r = nb.white(cu, cv, 2.); nt.links.new(nb.vmix(nb.rgb([(.55, .54, .50), (.40, .39, .37), (.46, .38, .29), (.62, .62, .60), (.26, .17, .13)][i]), nb.rgb((.05, .06, .07)), w), b.inputs['Base Color'])
+    if NIGHT: nt.links.new(nb.blackbody(M('ADD', 2900., M('MULTIPLY', nb.white(cu, cv, 5.), 2600.))), b.inputs['Emission Color']); nt.links.new(M('MULTIPLY', w, M('MULTIPLY', M('LESS_THAN', r, .30), .8)), b.inputs['Emission Strength'])
+    m.cycles.emission_sampling = 'NONE'; nt.links.new(b.outputs[0], out.inputs[0]); MATS[k] = m; return m
 
 
 # ---------------------------------------------------------------- 窓を1つずつ凹ませた外壁
@@ -199,7 +215,7 @@ def cloth(name, col, rough=.88, pat=0):
     k = nb.m('MULTIPLY', nb.m('ADD', .60, nb.m('MULTIPLY', fold, .8)), nb.m('ADD', .65, nb.m('MULTIPLY', oi.outputs['Random'], .7))); nt.links.new(nb.vscale(nb.rgb(col), k), b.inputs['Base Color']); bump(nt, b, fold, .035, .8); nt.links.new(b.outputs[0], out.inputs[0]); MATS[name] = m; return m
 
 
-COATS = [(.025, .025, .028), (.018, .022, .040), (.30, .22, .14), (.52, .47, .39), (.10, .10, .105), (.04, .06, .045), (.22, .05, .05), (.62, .60, .56), (.05, .08, .16), (.14, .09, .06)]
+COATS = [(.02, .02, .022), (.03, .03, .034), (.045, .042, .04), (.02, .025, .04), (.025, .025, .028), (.018, .022, .040), (.30, .22, .14), (.52, .47, .39), (.10, .10, .105), (.04, .06, .045), (.12, .035, .035), (.42, .40, .37), (.05, .08, .16), (.14, .09, .06)]
 
 
 def people(n=28, seed=4):
@@ -219,7 +235,7 @@ def people(n=28, seed=4):
         if r.random() < .4: loft(bm, 6, [((0, lean, 1.40), .085, .085), ((0, lean + .005, 1.44), .10, .10), ((0, lean + .005, 1.485), .083, .085)], 10)
         hy = lean + .02; hz = 1.615; E = lambda mi, c, a, b_, h, k=7, n_=12: loft(bm, mi, [((c[0], c[1], c[2] - h * math.cos(j / k * math.pi)), max(a * math.sin(j / k * math.pi), .003), max(b_ * math.sin(j / k * math.pi), .003)) for j in range(k + 1)], n_, False)
         E(2, (0, hy, hz), .076, .094, .118); E(2, (0, hy + .092, hz - .015), .012, .018, .025, 4, 6)
-        E(3, (0, hy - .018, hz + .025), .088, .100, .112)                     # 髪
+        E(3, (0, hy - .026, hz + .018), .092, .102, .122)                     # 髪
         if fem: loft(bm, 3, [((0, hy - .055, r.choice((1.30, 1.42, 1.48))), .070, .038), ((0, hy - .050, 1.56), .088, .062), ((0, hy - .035, 1.64), .087, .075)], 10)
         for sx in (-1, 1):                                                    # 腕・手
             S = np.array((sx * .180 * w, lean, 1.355)); a = -sx * st * .75
@@ -239,7 +255,7 @@ def people(n=28, seed=4):
 
 # ---------------------------------------------------------------- 木
 def leaf_material(cx):
-    m, nt, out = bk.new_material('real_leaf'); nb = bk.NB(nt); oi = nb.node('ShaderNodeObjectInfo'); g = nb.node('ShaderNodeNewGeometry'); r = oi.outputs['Random']; k = nb.m('ADD', .5, nb.m('MULTIPLY', g.outputs['Random Per Island'], 1.)); col = nb.vscale(nb.vmix(nb.vmix(nb.rgb((.045, .085, .020)), nb.rgb((.12, .12, .025)), r), nb.rgb((.22, .075, .018)), nb.sstep(r, .72, .95)), k)
+    m, nt, out = bk.new_material('real_leaf'); nb = bk.NB(nt); oi = nb.node('ShaderNodeObjectInfo'); g = nb.node('ShaderNodeNewGeometry'); r = oi.outputs['Random']; k = nb.m('ADD', .5, nb.m('MULTIPLY', g.outputs['Random Per Island'], 1.)); col = nb.vscale(nb.vmix(nb.vmix(nb.rgb((.085, .15, .035)), nb.rgb((.20, .19, .045)), r), nb.rgb((.34, .12, .03)), nb.sstep(r, .72, .95)), k)
     b = bk.principled(nt, Roughness=.55); t = nb.node('ShaderNodeBsdfTranslucent'); mx = nb.node('ShaderNodeMixShader'); mx.inputs[0].default_value = .35; nt.links.new(col, b.inputs['Base Color']); nt.links.new(col, t.inputs[0]); nt.links.new(b.outputs[0], mx.inputs[1]); nt.links.new(t.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], out.inputs[0]); return cx.reg(m)
 
 
@@ -256,7 +272,7 @@ def tree_protos(mat_leaf, mat_trunk):
             if lv < 3:
                 for j in range(4 if lv else 5): a = r.random() * math.tau; e = r.uniform(.5, 1.1); branch(q, Vector((math.cos(a) * math.sin(e), math.sin(a) * math.sin(e), math.cos(e))), L * r.uniform(.55, .75), rad * .5, lv + 1)
         branch(Vector((0, 0, 0)), Vector((0, 0, 1)), .34, .020, 0); T = [t for t in tips]
-        for _ in range(9000):
-            c = r.choice(T) + Vector((r.gauss(0, .028), r.gauss(0, .028), r.gauss(0, .024))); u = Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, .6))).normalized(); w = u.orthogonal().normalized(); s = r.uniform(.006, .011); f = bm.faces.new([bm.verts.new(c + x) for x in (-u * s, w * s * .6, u * s, -w * s * .6)]); f.material_index = 0
+        for _ in range(11000):
+            c = r.choice(T) + Vector((r.gauss(0, .028), r.gauss(0, .028), r.gauss(0, .024))); u = Vector((r.gauss(0, 1), r.gauss(0, 1), r.gauss(0, .6))).normalized(); w = u.orthogonal().normalized(); s = r.uniform(.009, .015); f = bm.faces.new([bm.verts.new(c + x) for x in (-u * s, w * s * .6, u * s, -w * s * .6)]); f.material_index = 0
         me = bpy.data.meshes.new('real_tree%d' % k); bm.to_mesh(me); bm.free(); me.materials.append(mat_leaf); me.materials.append(bark); out.append((me, max(v.co.z for v in me.vertices)))
     return out
