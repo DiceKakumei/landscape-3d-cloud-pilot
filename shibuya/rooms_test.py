@@ -30,7 +30,7 @@ if ARG[1] == 'check':
     for c in sc.collection.children:
         for v, o in enumerate(c.objects):
             o.hide_render = False; w2 = o.dimensions.x / 2
-            for tag, p, a, f in (('斜め前', (-w2 * .85, 6.6, 1.9), (.5, -.6, 1.25), 68), ('正面', (0, 6.7 * w2 / 3.6, 1.6), (0, 0, 1.5), 78)): p, a = o.location + Vector(p), o.location + Vector(a); cam.location = p; cam.rotation_euler = (a - p).to_track_quat('-Z', 'Y').to_euler(); cam.data.angle = math.radians(f); sc.render.filepath = f'{OUT}/prev_{list(NAMES)[[n[0] for n in NAMES.values()].index(c.name[3:])]}{v}_{"ab"[tag == "正面"]}.jpg'; bpy.ops.render.render(write_still=True)
+            for tag, p, a, f in (('斜め前', (-w2 * .85, 6.6, 1.9), (.5, -.6, 1.25), 68), ('正面', (0, 6.7 * w2 / 3.6, 1.6), (0, 0, 1.5), 78)): p, a = o.location + Vector(p), o.location + Vector(a); cam.location = p; cam.rotation_euler = (a - p).to_track_quat('-Z', 'Y').to_euler(); cam.data.angle = math.radians(f); sc.render.filepath = f'{OUT}/prev_{list(NAMES)[[n[0] for n in NAMES.values()].index(c.name[3:])]}{v}{"ab"[tag == "正面"]}.jpg'; bpy.ops.render.render(write_still=True)
             o.hide_render = True
     sys.exit()
 w = sc.world = bpy.data.worlds.new('w'); w.use_nodes = True; bg = next(n for n in w.node_tree.nodes if n.type == 'BACKGROUND'); bg.inputs[0].default_value = (.72, .85, 1., 1); bg.inputs[1].default_value = .02 if NIGHT else 1.1

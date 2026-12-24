@@ -159,8 +159,8 @@ UP = np.array([0., 0., 1.])
 
 
 class Room:
-    def __init__(s, W, H, seed):
-        s.W, s.H, s.r = W, H, random.Random(seed); s.T = (0., 0., 0., 1., 0.); s.amb = .30; s.key = .20; s.hc = H - .5
+    def __init__(s, W, H, seed, corner=False):
+        s.corner, s.mute = corner, False; s.W, s.H, s.r = W, H, random.Random(seed); s.T = (0., 0., 0., 1., 0.); s.amb = .30; s.key = .20; s.hc = H - .5
         s.V, s.F, s.C, s.M, s.U, s.G, s.SM, s.CS, s.SP, s.SN, s.L, s.OP = [], [], [], [], [], [], [], [], [], [], [], []
 
     # ---- 座標
@@ -171,9 +171,13 @@ class Room:
         try: yield
         finally: s.T = o
 
+    @contextlib.contextmanager
     def wall(s, k):
         """壁を正面に見た座標にする。x=壁沿い(右が+)、y=0 が壁の面で手前が −"""
-        return s.at(0, D - .07) if k == 'B' else s.at(.05, 0, math.pi / 2) if k == 'L' else s.at(s.W - .05, D, -math.pi / 2)
+        m = s.mute; s.mute = m or (s.corner and k == 'R')                       # 角の部屋は右どなりもガラス。右の壁につくものは作らない
+        try:
+            with s.at(0, D - .07) if k == 'B' else s.at(.05, 0, math.pi / 2) if k == 'L' else s.at(s.W - .05, D, -math.pi / 2): yield
+        finally: s.mute = m
 
     def p(s, q): x, y, z, c, n = s.T; return (x + c * q[0] - n * q[1], y + n * q[0] + c * q[1], z + q[2])
 
@@ -182,6 +186,7 @@ class Room:
     # ---- 面
     def add(s, P, faces, col, m='paint', uv=None, nrm=None, glow=0., flat=None):
         """P=点。nrm があれば丸い面(点ごとに明るさを計算)、なければ面の中心で計算"""
+        if s.mute: return
         n = len(s.V); k = len(s.SP); P = [s.p(q) for q in P]; s.V += P; mi = MATS.index(m); o = glow == 0 and m not in ('glass',)
         if nrm is not None: s.SP += P; s.SN += [s.dirn(q) for q in nrm]
         for i, f in enumerate(faces):
@@ -269,6 +274,7 @@ class Room:
     # ---- 明かり
     def lite(s, x, y, z, p=1., aim=None, cone=0., col=(1., 1., 1.)):
         """点の明かり。aim=向き、cone=広がりの半角(度)。0 なら全方向"""
+        if s.mute: return
         q = s.p((x, y, z)); a = s.dirn(aim) if aim else (0., 0., 0.); l = math.sqrt(sum(v * v for v in a)) or 1.; s.L.append((q, tuple(v / l for v in a), math.cos(math.radians(cone)) if cone else -2., p, col))
 
     def down(s, x, y, p=1., r=.05, col=(1, 1, 1)):
@@ -304,10 +310,11 @@ class Room:
     # ---- 部屋の外側
     def shell(s, floor, back, side, ceil, hc=None, base=None, part=True, slab=CHAR):
         """床・奥の壁・横の壁・天井。それぞれ (色, 材質, 目の大きさ)"""
-        W, H = s.W, s.H; s.part = part; s.hc = hc = hc or min(H - .42, 3.35); f = lambda t: dict(col=t[0], m=t[1], us=t[2] if len(t) > 2 else (1, 1))
+        W, H = s.W, s.H; s.part = part; s.floor, s.ceil = floor, ceil; s.hc = hc = hc or min(H - .42, 3.35); f = lambda t: dict(col=t[0], m=t[1], us=t[2] if len(t) > 2 else (1, 1))
         s.q((0, 0, .06), (W, 0, .06), (W, D, .06), (0, D, .06), **f(floor), cell=.36); s.q((0, 0, 0), (W, 0, 0), (W, 0, .06), (0, 0, .06), IRON, 'metal', cell=9); s.q((0, D - .07, .06), (W, D - .07, .06), (W, D - .07, hc), (0, D - .07, hc), **f(back), cell=.36); s.q((0, D, hc), (W, D, hc), (W, 0, hc), (0, 0, hc), **f(ceil), cell=.5)
         s.q((0, .02, hc - .01), (W, .02, hc - .01), (W, .02, H), (0, .02, H), slab, cell=9); s.q((0, D, H - .002), (W, D, H - .002), (W, 0, H - .002), (0, 0, H - .002), slab, cell=9); s.q((0, D, 0), (W, D, 0), (W, D, H), (0, D, H), slab, cell=9)
-        if part: s.q((.05, 0, .06), (.05, D, .06), (.05, D, hc), (.05, 0, hc), **f(side), cell=.36); s.q((W - .05, D, .06), (W - .05, 0, .06), (W - .05, 0, hc), (W - .05, D, hc), **f(side), cell=.36); [s.q((x, 0, .0), (x + .05, 0, 0), (x + .05, 0, H), (x, 0, H), slab, cell=9) for x in (0, W - .05)]
+        if part: s.q((.05, 0, .06), (.05, D, .06), (.05, D, hc), (.05, 0, hc), **f(side), cell=.36); s.corner or s.q((W - .05, D, .06), (W - .05, 0, .06), (W - .05, 0, hc), (W - .05, D, hc), **f(side), cell=.36); [s.q((x, 0, .0), (x + .05, 0, 0), (x + .05, 0, H), (x, 0, H), slab, cell=9) for x in (0, W - .05)[:2 - s.corner]]
+        if s.corner: s.q((W, 0, hc - .01), (W, D, hc - .01), (W, D, H), (W, 0, H), slab, cell=9); s.q((W, 0, 0), (W, D, 0), (W, D, .06), (W, 0, .06), IRON, 'metal', cell=9)
         if base:
             with s.wall('B'): s.box(W / 2, -.008, .06, W, .016, .09, base, skip='klr')
             if part:
@@ -483,13 +490,14 @@ class Room:
             if r.random() < .5: s.loft([(0, 0, 1.43, .115, .10), (0, 0, 1.49, .10, .092), (0, 0, 1.53, .075, .075)], r.choice(WEAR), 'cloth', 12, False)
 
     # ---- アセット庫の部品(rooms_parts.npz)
-    def asset(s, name, x, y, z, a=0., k=1., cols=(), bend=0., keep=None):
+    def asset(s, name, x, y, z, a=0., k=1., cols=(), bend=0., keep=None, edit=None):
         """k=倍率。cols={材質名の頭: (色, 材質)}、'' はその他。bend: 水平に広げたそでを下ろす角度"""
         if not PARTS: PARTS.update(np.load(os.path.join(HERE, 'rooms_parts.npz')))
         V, N, F_, M_, K = (PARTS[f'{name}_{q}'] for q in 'VNFMK'); V, N = V.astype(float), N.astype(float)
         if name == 'seat': ok = V[F_][:, :, 0].max(1) < 0; F_, M_ = F_[ok], M_[ok]; V[:, 0] -= (V[F_][:, :, 0].min() + V[F_][:, :, 0].max()) / 2          # 2脚1組の片方だけ
         if bend:                                                               # 肩を中心に回し、そでをマネキンの腕の長さへのばす
-            x0, zs = V[:, 0], V[:, 2].max() * .84; g = np.sign(x0); u = np.abs(x0); w = .125; t = np.clip((u - w) / .07, 0, 1); an = np.radians(bend) * t * t * (3 - 2 * t); l = np.maximum(u - w, 0) * (1 + .42 * t); dz = V[:, 2] - zs; ca, sa = np.cos(an), np.sin(an); V[:, 0] = g * (np.minimum(u, w) + l * ca + dz * sa * .85); V[:, 2] = zs - l * sa + dz * np.where(t > 0, ca * .85 + .15 * (1 - t), 1.); nx = N[:, 0] * g; N[:, 0], N[:, 2] = g * (nx * ca + N[:, 2] * sa), -nx * sa + N[:, 2] * ca
+            x0 = V[:, 0].copy(); zs, w0 = (.342, .155) if name == 'shirt' else (.505, .18); g = np.sign(x0); u = np.abs(x0); w = w0; t = np.clip((u - w) / .07, 0, 1); an = np.radians(bend) * t * t * (3 - 2 * t); l = np.maximum(u - w, 0) * (1 + .42 * t); dz = V[:, 2] - zs; ca, sa = np.cos(an), np.sin(an); V[:, 0] = g * (np.minimum(u, w) + l * ca + dz * sa); V[:, 2] = zs - l * sa + dz * ca; nx = N[:, 0] * g; N[:, 0], N[:, 2] = g * (nx * ca + N[:, 2] * sa), -nx * sa + N[:, 2] * ca
+        if edit: V = edit(V)
         if keep: ok = keep(V[F_].mean(1)); F_, M_ = F_[ok], M_[ok]
         with s.at(x, y, a, z):
             for i in sorted(set(M_.tolist())):
@@ -499,8 +507,12 @@ class Room:
         """アセット庫のマネキン(女性)に、シャツかパーカー・パンツ・編み上げ靴を着せる"""
         c, l, b = cols or s.r.sample(WEAR, 3); top = top or s.r.choice(('shirt', 'parka')); dark = tuple(v * .45 for v in c)
         with s.at(x, y, a, z):
-            s.turn(0, .02, 0, [(.19, 0), (.19, .012)], STEEL, 'metal', 18); s.asset('woman', 0, 0, .03, 0, 1.06, {'': (skin, 'gloss')}, 0., lambda c: (c[:, 2] > (1.2 if top == 'shirt' else .9)) | ((abs(c[:, 0]) > .22) & (c[:, 2] > .6))); s.asset('pants', 0, -.035, .10, 0, 1.0, {'': (l, 'cloth'), 'C_button': (STEEL, 'metal')}); s.asset('boots', 0, .01, .012, 0, 1.0, {'': (b, 'gloss'), 'C_lace': (CREAM, 'cloth'), 'C_sole': (BLACK, 'gloss'), 'C_silver': (STEEL, 'metal')})
-            s.asset(top, 0, -.035, .98 if top == 'shirt' else .86, 0, 1.12 if top == 'shirt' else 1.02, {'': (c, 'cloth'), 'C_rib': (dark, 'cloth'), 'C_silver': (STEEL, 'metal'), 'C_button': (WHITE, 'gloss')}, 80)
+            def grip(V): V = V.copy(); q = (abs(V[:, 0]) > .2) & (V[:, 2] < .95); V[q] += np.stack([np.sign(V[q, 0]) * hx, np.full(q.sum(), hy), np.full(q.sum(), hz)], 1); return V          # 手をそで口へ寄せる
+            sh = top == 'shirt'; hx, hy, hz = (-.052, -.005, .065) if sh else (-.055, -.045, .115); s.turn(0, 0, 0, [(.19, 0), (.19, .012)], STEEL, 'metal', 18)
+            s.asset('woman', 0, -.055, .03, 0, 1.06, {'': (skin, 'gloss')}, 0., lambda c: (c[:, 2] > 1.36) | ((c[:, 2] > 1.312) & (abs(c[:, 0]) < .05)) | (abs(c[:, 0]) > .19) & (c[:, 2] < .75 + hz), grip)          # 服から出る頭・首・手だけ
+            s.asset('pants', 0, -.035, .10, 0, 1.0, {'': (l, 'cloth'), 'C_button': (STEEL, 'metal')}); s.asset('boots', 0, -.063, .012, 0, 1.0, {'': (b, 'gloss'), 'C_lace': (CREAM, 'cloth'), 'C_sole': (BLACK, 'gloss'), 'C_silver': (STEEL, 'metal')})
+            sh or s.asset('shirt', 0, -.02, .955, 0, 1.08, {'': (s.r.choice((WHITE, CREAM, NAVY)), 'cloth'), 'C_button': (WHITE, 'gloss')}, 0., lambda c: (abs(c[:, 0]) < .12) & (c[:, 1] < .03))          # パーカーの下に見えるシャツ
+            s.asset(top, 0, -.035, .955 if sh else .835, 0, 1.12 if sh else 1.02, {'': (c, 'cloth'), 'C_rib': (dark, 'cloth'), 'C_silver': (STEEL, 'metal'), 'C_button': (WHITE, 'gloss')}, 80, (lambda c: (c[:, 2] > .04) | (abs(c[:, 0]) > .16)) if sh else None)
 
     def hang(s, x, y, z, col, top='shirt', k=1.05):
         """壁に正面を見せてかけた服(アセット庫のシャツ・パーカー)。z=すそ"""
@@ -1131,7 +1143,7 @@ def game(s, v):
     def cab(x, y, a, c):
         """ビデオゲームの筐体"""
         with s.at(x, y, a, .06):
-            s.box(0, .05, 0, .66, .72, .70, BLACK, 'gloss', e=.02); s.box(0, -.32, .60, .68, .34, .12, c, 'gloss', e=.02); s.box(0, .10, .70, .66, .52, .85, BLACK, 'gloss', e=.03); s.card(0, -.225, .90, .54, .44, 'game', None, 1.5, .10); s.box(0, -.06, 1.42, .70, .30, .24, c, 'gloss', e=.02); s.card(0, -.214, 1.44, .64, .20, 'marq', None, 1.1); s.tube([(-.18, -.34, .72), (-.18, -.34, .80)], .008, STEEL); s.blob(-.18, -.34, .79, .02, .02, .035, RED, 'gloss')
+            s.box(0, .05, 0, .66, .72, .70, BLACK, 'gloss', e=.02); s.box(0, -.32, .60, .68, .34, .12, c, 'gloss', e=.02); s.box(0, .10, .70, .66, .52, .85, BLACK, 'gloss', e=.03); s.card(0, -.225, .90, .54, .44, 'game', None, .8, .10); s.box(0, -.06, 1.42, .70, .30, .24, c, 'gloss', e=.02); s.card(0, -.214, 1.44, .64, .20, 'marq', None, 1.1); s.tube([(-.18, -.34, .72), (-.18, -.34, .80)], .008, STEEL); s.blob(-.18, -.34, .79, .02, .02, .035, RED, 'gloss')
             [s.cyl(.02 + (k % 3) * .06, -.36 + (k // 3) * .06, .72, .018, .012, lin(q), 'gloss', n=8, glow=.8) for k, q in enumerate(('#ff4fa0', '#ffe14a', '#5ff0ff', '#7bff6b', '#ff6b4a', '#ffffff'))]; s.box(.15, -.314, .28, .16, .008, .22, IRON, 'metal', e=0); [s.box(.11 + q * .08, -.320, .42, .035, .006, .05, RED, 'gloss', glow=.8) for q in (0, 1)]; [s.box(q * .335, .02, .10, .006, .60, 1.35, c, 'gloss', e=0) for q in (-1, 1)]; s.lite(0, -.55, 1.1, .16, col=(.6, .75, 1.)); s.lite(0, -.45, 1.35, .10, col=(1, .7, .8))
     if v == 0:                                                                # クレーンゲームの並ぶ明るい店
         s.shell((lin('#c9a86a'), 'tile', (.5, .5)), (lin('#d94a7a'), 'paint'), (lin('#5a3a8e'), 'paint'), (lin('#d9d5cf'), 'paint'), base=WHITE); s.key = .25; pal = [lin(c) for c in ('#e4007f', '#0097a7', '#f2b600', '#6a3a8e', '#0a4d9c')]
@@ -1148,7 +1160,7 @@ def game(s, v):
             with s.wall(k): neon([(.2, -.04, 2.05), (D - .2, -.04, 2.05)], pk); neon([(.2, -.04, .30), (D - .2, -.04, .30)], cy); [s.card(.9 + i * .95, -.02, .95, .62, .86, 'poster', BLACK, .35) for i in range(4)]
         for y in (1.3, 3.2): neon([(.4, y, s.hc - .05), (2.6, y, s.hc - .05), (3.4, y + .6, s.hc - .05), (W - .4, y + .6, s.hc - .05)], cy if y > 2 else pk, .016)
         for x in (1.2, 5.9):                                                  # 窓ぎわの大型機
-            with s.at(x, .95, 0, .06): s.box(0, .1, 0, 1.25, .8, .20, lin('#22222a'), 'gloss', e=.02); [s.box(-.42 + i * .28, -.05, .201, .24, .36, .006, q, glow=.9) for i, q in enumerate((pk, cy, pk, cy))]; [s.tube([(q * .5, .0, .2), (q * .5, .0, 1.0), (q * .3, .0, 1.05)], .022, STEEL, n=8) for q in (-1, 1)]; s.box(0, .38, .20, 1.2, .26, 1.75, BLACK, 'gloss', e=.03); s.card(0, .245, .95, 1.05, .70, 'game', None, 1.1); s.card(0, .24, 1.68, 1.1, .24, 'marq:3', None, 1.2); s.lite(0, -.1, 1.2, .3, col=(.7, .6, 1.)); [s.turn(q * .45, .25, .40, [(.12, 0), (.02, .001)], IRON, 'metal', 14, False) for q in ()]
+            with s.at(x, .95, 0, .06): s.box(0, .1, 0, 1.25, .8, .20, lin('#22222a'), 'gloss', e=.02); [s.box(-.42 + i * .28, -.05, .201, .24, .36, .006, q, glow=.9) for i, q in enumerate((pk, cy, pk, cy))]; [s.tube([(q * .5, .0, .2), (q * .5, .0, 1.0), (q * .3, .0, 1.05)], .022, STEEL, n=8) for q in (-1, 1)]; s.box(0, .38, .20, 1.2, .26, 1.75, BLACK, 'gloss', e=.03); s.card(0, .245, .95, 1.05, .70, 'game', None, .7); s.card(0, .24, 1.68, 1.1, .24, 'marq:3', None, 1.2); s.lite(0, -.1, 1.2, .3, col=(.7, .6, 1.)); [s.turn(q * .45, .25, .40, [(.12, 0), (.02, .001)], IRON, 'metal', 14, False) for q in ()]
         [s.down(x, y, .35, col=(1., .75, .9)) for x in (1.2, 3.6, 6.0) for y in (1.4, 3.6)]; cab(3.1, .95, 0, pal[3]); cab(4.0, .95, 0, pal[2])
     else:                                                                     # カプセルトイの壁
         s.shell((lin('#d9d6cf'), 'tile', (.6, .6)), (lin('#ffd400'), 'paint'), (WHITE, 'paint'), (WHITE, 'paint'), base=lin('#e4007f')); s.key = .28; s.amb = .45
@@ -1285,29 +1297,37 @@ def materials(night):
             j = M('MAXIMUM', M('LESS_THAN', M('MINIMUM', fu, M('SUBTRACT', 1., fu)), gu), M('LESS_THAN', M('MINIMUM', fv, M('SUBTRACT', 1., fv)), gv)); q = M('ADD', .72 if k != 'tile' else .90, M('MULTIPLY', w, .52 if k != 'tile' else .18))
             if k == 'plank': q = M('MULTIPLY', q, M('ADD', .72, M('MULTIPLY', nb.noise(nb.vec(M('ADD', M('MULTIPLY', u2, 2.), M('MULTIPLY', w, 40.)), M('MULTIPLY', v, 5.), 0.), 1., 3.), .56)))
             wear = M('SUBTRACT', 1., M('MULTIPLY', nb.sstep(nb.noise(nb.vec(u, v, 0.), .9 if k == 'tile' else 1.4, 5., .7), .52, .74), .20)); base = nb.vscale(col, M('MULTIPLY', wear, M('ADD', M('MULTIPLY', q, M('SUBTRACT', 1., j)), M('MULTIPLY', j, dk))))          # 踏まれて黒ずんだ所
-        b = bk.principled(nt, Roughness=dict(metal=.28, gloss=.16, tile=.22, plank=.36, print=.40, wood=.42, cloth=.9, conc=.75, brick=.55).get(k, .55), Metallic=.9 if k == 'metal' else 0.); L(base, b.inputs['Base Color']); L(nb.vscale(nb.vop('MULTIPLY', nb.vop('MULTIPLY', base, lit), oi), 4. * (.45 if k == 'metal' else 1.)), b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = .56 if night else .62; m.cycles.emission_sampling = 'NONE'; L(b.outputs[0], o.inputs[0]); out.append(m)
+        b = bk.principled(nt, Roughness=dict(metal=.28, gloss=.16, tile=.22, plank=.36, print=.40, wood=.42, cloth=.9, conc=.75, brick=.55).get(k, .55), Metallic=.9 if k == 'metal' else 0.); L(base, b.inputs['Base Color']); L(nb.vscale(nb.vop('MULTIPLY', nb.vop('MULTIPLY', base, lit), oi), 4. * (.45 if k == 'metal' else 1.)), b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = .48 if night else .60; m.cycles.emission_sampling = 'NONE'; L(b.outputs[0], o.inputs[0]); out.append(m)
     return out
 
 
-FREE = {}                                                                     # ひな形ごとの、人が立てる空いた床(幅・奥行きに対する割合)
+LF = {}; FREE = {}                                                                     # ひな形ごとの、人が立てる空いた床(幅・奥行きに対する割合)
 
 
-def build(kind, v, H):
+def build(kind, v, H, corner=False):
     """ひな形を1つ組み立て、部屋の外へはみ出していないこと・面数の上限を確かめる"""
-    s = Room(me_w(kind), H, v * 7 + len(kind) * 3 + ord(kind[0])); MAKE[kind](s, v); V = np.array(s.V, float); lo, hi = V.min(0), V.max(0); e = .13                      # 隣と続く事務所の椅子や紙が数cm 出るぶんは、端へ寄せる
+    s = Room(me_w(kind), H, v * 7 + len(kind) * 3 + ord(kind[0]), corner); MAKE[kind](s, v); V = np.array(s.V, float); lo, hi = V.min(0), V.max(0); e = .13                      # 隣と続く事務所の椅子や紙が数cm 出るぶんは、端へ寄せる
     assert lo[0] > -e and hi[0] < s.W + e and lo[1] > -.002 and hi[1] < D + .002 and lo[2] > -.002 and hi[2] < H + .002, f'部屋からはみ出し {kind}{v} {H} {lo} {hi}'
     assert len(s.F) <= 60000, f'面が多すぎる {kind}{v} {len(s.F)}'
     s.V = [(min(max(float(a), 0.), s.W), float(b), float(c)) for a, b, c in s.V]; return s
 
 
-def template(kind, v, H, mats):
-    H = FLOORS[H > 4.05]; key = (kind, v, H)
+def template(kind, v, H, mats, corner=False):
+    H = FLOORS[H > 4.05]; key = (kind, v, H, corner)
     if key not in TEMPL:
-        s = build(kind, v, H); Lit, ln = s.bake(); me = bpy.data.meshes.new('room_%s%d_%.1f' % key); me.from_pydata(s.V, [], s.F); one = np.ones((len(Lit), 1), np.float32); assert len(me.polygons) == len(s.F)
-        for nm, c in (('Col', np.repeat(np.array(s.C, np.float32), ln, 0)), ('Lit', Lit.astype(np.float32) / 4)): me.color_attributes.new(nm, 'BYTE_COLOR', 'CORNER').data.foreach_set('color', np.hstack([np.clip(c, 0, 1), one]).ravel())
-        me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array(s.U, np.float32).ravel()); me.polygons.foreach_set('material_index', np.array(s.M, np.int32)); me.polygons.foreach_set('use_smooth', np.array(s.SM, bool)); [me.materials.append(m) for m in mats]; me.update(); TEMPL[key] = me
+        s = build(*key); Lit, ln = s.bake(); me = bpy.data.meshes.new('room_%s%d_%.1f%s' % (kind, v, H, '_corner' * corner)); me.from_pydata(s.V, [], s.F); one = np.ones((len(Lit), 1), np.float32); C = np.array(s.C, np.float32); w = np.isin(np.array(s.M), [MATS.index('wood'), MATS.index('brick')])[:, None] * .22; C = C * (1 - w) + (C @ np.array([.21, .72, .07], np.float32))[:, None] * w;          # 木とれんがは彩度を少し下げる
+        assert len(me.polygons) == len(s.F)
+        for nm, c in (('Col', np.repeat(C, ln, 0)), ('Lit', Lit.astype(np.float32) / 4)): me.color_attributes.new(nm, 'BYTE_COLOR', 'CORNER').data.foreach_set('color', np.hstack([np.clip(c, 0, 1), one]).ravel())
+        me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array(s.U, np.float32).ravel()); me.polygons.foreach_set('material_index', np.array(s.M, np.int32)); me.polygons.foreach_set('use_smooth', np.array(s.SM, bool)); [me.materials.append(m) for m in mats]; me.update(); TEMPL[key] = me; fa = np.repeat(np.arange(len(s.F)), ln); lv = np.array([[s.V[j][2] for j in f[:3]] for f in s.F]); LF[key] = s.floor, s.ceil, s.hc, *(Lit[np.isin(fa, np.flatnonzero((abs(lv - z) < 1e-4).all(1)))].mean(0) for z in (.06, s.hc))          # 床と天井の色・平均の明るさ(角のすき間をふさぐのに使う)
         V = np.array(s.V); V = V[(V[:, 2] > .25) & (V[:, 2] < 1.75)]; FREE[key] = [(x / s.W, y / D) for x in np.arange(.5, s.W - .4, .3) for y in np.arange(.6, 3.4, .3) if not ((abs(V[:, 0] - x) < .30) & (abs(V[:, 1] - y) < .30)).any()]
     return TEMPL[key], H
+
+
+def wedge(kind, v, H, mats, P, z0, sz):
+    """角の部屋と次の面の部屋のすき間に、床と天井を足す"""
+    (fc, fm, *fu), (cc, cm, *_), hc, fl, cl = LF[kind, v, H, True]; m = len(P); me = bpy.data.meshes.new('room_corner_gap'); V = [(*p, z0 + z * sz) for z in (.06, hc) for p in P]; me.from_pydata(V, [], [tuple(range(m)), tuple(range(2 * m - 1, m - 1, -1))]); u = fu[0] if fu else (1, 1)
+    for nm, a, b in (('Col', fc, cc), ('Lit', fl / 4, cl / 4)): me.color_attributes.new(nm, 'BYTE_COLOR', 'CORNER').data.foreach_set('color', np.array([[*np.clip(a, 0, 1), 1]] * m + [[*np.clip(b, 0, 1), 1]] * m, np.float32).ravel())
+    me.uv_layers.new(name='UVMap').data.foreach_set('uv', np.array([(x / u[0], y / u[1]) for x, y in P] + [tuple(p) for p in P[::-1]], np.float32).ravel()); [me.materials.append(mats[MATS.index(k)]) for k in (fm, cm)]; me.polygons[1].material_index = 1; return me
 
 
 def kelvin(k):
@@ -1324,26 +1344,30 @@ def floor_plan(bid, use, j, night):
 
 def place(root, night, folks=(), people_near=70.):
     """rl.relief がためた壁(WALLS)の奥に部屋を並べる"""
-    mats = materials(night); n = np_ = nl = 0; col = bpy.data.collections.new('Interiors'); bpy.context.scene.collection.children.link(col)
-    ends = {}
+    mats = materials(night); n = np_ = nl = nc = 0; col = bpy.data.collections.new('Interiors'); bpy.context.scene.collection.children.link(col)
+    ends = {}; turn = lambda q, w: math.atan2(q['d'][0] * w['d'][1] - q['d'][1] * w['d'][0], float(q['d'] @ w['d'])); deep = lambda w: max(.28 * D, min(D, w['depth'] * .47)); r_ = lambda w: w['rec'] + .04
     for w in WALLS: ends.setdefault((w['bid'], round(w['z0'], 1)), []).append(w)
     for w in WALLS:
-        a, d, no, L = w['a'], w['d'], w['n'], w['L']; dep = max(.28 * D, min(D, w['depth'] * .47)); before = [q for q in ends[(w['bid'], round(w['z0'], 1))] if q is not w and math.dist(q['a'] + q['d'] * q['L'], a) < .5 and q['d'][0] * d[1] - q['d'][1] * d[0] > .5]; s0 = min(dep, L * .45) if before else 0.
+        a, d, no, L = w['a'], w['d'], w['n'], w['L']; dep = deep(w); near = [q for q in ends[(w['bid'], round(w['z0'], 1))] if q is not w]; before = [t for q in near if math.dist(q['a'] + q['d'] * q['L'], a) < .5 and (t := turn(q, w)) > .14]; after = [(q, t) for q in near if math.dist(q['a'], a + d * L) < .5 and (t := turn(w, q)) > .14]          # 外へ折れる角(8度以上)
+        skip = lambda q, t: min(deep(q) * (math.sin(t) if t < math.pi / 2 else 1.), q['L'] * .45); s0 = skip(w, before[0]) if before else 0.; L -= r_(w) * math.tan(min(after[0][1], 2.) / 2) if after else 0.
         for j in range(w['nf']):
             street = w['use'] == 'shop'; kind, v, lit, c = floor_plan(w['bid'], 'mix' if street else w['use'], j, night); W = 7.2 if street else WIDTH.get(kind, 7.2); m = max(1, round((L - s0) / W)); sx = (L - s0) / m
             for i in range(m):
                 r = random.Random(w['bid'] * 13 + i * 101 + j * 7 + int(abs(a[0]) * 3))
                 if street: kind = r.choice(STREET); v = r.randrange(3); lit = True; lo, hi, k = LIGHT[kind]; c = kelvin(r.uniform(lo, hi)) * k * 1.15; W = 7.2
                 elif kind == 'hotel': lit = r.random() < .45; c = kelvin(r.uniform(2600, 3000)) * .5
-                me, H = template(kind, v, w['fh'], mats); p = a + d * (s0 + i * sx) - no * (w['rec'] + .04); dp = dep
+                corner = bool(after) and i == m - 1 and kind != 'hotel'; me, H = template(kind, v, w['fh'], mats, corner); p = a + d * (s0 + i * sx) - no * (w['rec'] + .04); dp = dep
                 while dp > 1. and not all(inside(w['poly'], p + d * k - no * dp) for k in (.1, sx - .1)): dp *= .8          # とがった角で外へ突き出さない
                 up = .16 if w['z0'] < 1 else 0.; o = bpy.data.objects.new('Room', me); o.location = (*p, w['z0'] + j * w['fh'] + up); o.rotation_euler = (0, 0, math.atan2(d[1], d[0])); o.scale = (sx / me_w(kind), dp / D, (w['fh'] - up) / H); e = c if lit else c * 0 + (.012 if night else .03); o.color = (*map(float, e), 1.); o.parent = root; col.objects.link(o); n += 1
+                if corner:                                                    # 2面ガラスの角: 次の面の部屋が始まるまでの三角のすき間
+                    q, t = after[0]; c0 = a + d * L - no * r_(w); P = [c0, q['a'] + q['d'] * skip(q, t) - q['n'] * r_(q), c0 - no * dp]; ar = .5 * ((P[1] - P[0])[0] * (P[2] - P[0])[1] - (P[1] - P[0])[1] * (P[2] - P[0])[0]); nc += 1
+                    if ar > .15: g = bpy.data.objects.new('RoomGap', wedge(kind, v, H, mats, P, w['z0'] + j * w['fh'] + up, (w['fh'] - up) / H)); g.color = o.color; g.parent = root; col.objects.link(g)
                 mid = p + d * sx / 2
                 if lit and folks and kind != 'hotel' and math.hypot(*mid) < people_near + 60 and (street or r.random() < .5):      # 中の人
-                    for u_, v_ in r.sample(FREE[kind, v, H], min(len(FREE[kind, v, H]), r.randint(1, 3))): q = p + d * u_ * sx - no * dp * v_; f = bpy.data.objects.new('Guest', r.choice(folks)); f.location = (*q, w['z0'] + j * w['fh'] + up + .06); f.rotation_euler = (0, 0, r.uniform(0, 6.3)); f.parent = root; col.objects.link(f); np_ += 1
+                    for u_, v_ in r.sample(FREE[kind, v, H, corner], min(len(FREE[kind, v, H, corner]), r.randint(1, 3))): q = p + d * u_ * sx - no * dp * v_; f = bpy.data.objects.new('Guest', r.choice(folks)); f.location = (*q, w['z0'] + j * w['fh'] + up + .06); f.rotation_euler = (0, 0, r.uniform(0, 6.3)); f.parent = root; col.objects.link(f); np_ += 1
                 if night and street and math.hypot(*mid) < 130:              # 店の明かりが歩道にこぼれる
                     l = bpy.data.lights.new('shop', 'AREA'); l.shape = 'RECTANGLE'; l.size = sx * .8; l.size_y = 1.6; l.energy = 95 * float(c.mean()); l.color = tuple(c / c.max()); f = bpy.data.objects.new('ShopLight', l); f.location = (*(mid + no * (w['rec'] + .12)), w['z0'] + 2.2); f.rotation_euler = (-math.radians(60), 0, math.atan2(d[1], d[0])); f.parent = root; col.objects.link(f); f.visible_camera = False; f.visible_glossy = False; nl += 1
-    print('SHIBUYA 内装', n, '部屋 / ひな形', len(TEMPL), '面', sum(len(m.polygons) for m in TEMPL.values()), '中の人', np_, '店の灯り', nl, flush=True)
+    print('SHIBUYA 内装', n, '部屋(うち角', nc, ') / ひな形', len(TEMPL), '面', sum(len(m.polygons) for m in TEMPL.values()), '中の人', np_, '店の灯り', nl, flush=True)
 
 
 def inside(P, q):
@@ -1368,4 +1392,4 @@ def me_w(kind): return WIDTH.get(kind, 7.2)
 if __name__ == '__main__' and bpy is None:
     if len(sys.argv) > 1: draw_atlas(sys.argv[1])                              # python3 rooms.py <tex フォルダ>
     else:                                                                      # python3 rooms.py: 全ひな形のはみ出しと面数の検査
-        n = {(k, v, H): len(build(k, v, H).F) for k in MAKE for v in range(3) for H in FLOORS}; assert sum(n.values()) <= 3_000_000; print('ひな形', len(n), '面の合計', sum(n.values()), '最大', max(n.items(), key=lambda q: q[1]))
+        n = {(k, v, H, c): len(build(k, v, H, c).F) for k in MAKE for v in range(3) for H in FLOORS for c in (False, True)}; assert sum(n.values()) <= 3_000_000; print('ひな形', len(n), '面の合計', sum(n.values()), '最大', max(n.items(), key=lambda q: q[1]))

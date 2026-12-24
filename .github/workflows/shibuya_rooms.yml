@@ -32,7 +32,9 @@ jobs:
         env: { MODE: "${{ matrix.mode }}", SAMPLES: "${{ inputs.samples }}", KINDS: "${{ inputs.kinds }}", WIDTH: "${{ inputs.width }}" }
         run: |
           set -o pipefail
-          blender/blender --background --factory-startup --python-exit-code 1 --python shibuya/rooms_test.py -- out "$MODE" "$SAMPLES" "$KINDS" "$WIDTH" 2>&1 | tee log_$MODE.txt | grep -E "SHIBUYA|Error|Traceback|File \""
+          for m in $MODE $([ "$MODE" = asset ] && echo check); do      # asset は保存のあと、別の起動で開き直して検査する
+            blender/blender --background --factory-startup --python-exit-code 1 --python shibuya/rooms_test.py -- out "$m" "$SAMPLES" "$KINDS" "$WIDTH" 2>&1 | tee log_$m.txt | grep -E "SHIBUYA|Error|Traceback|File \""
+          done
       - name: 業種ごとの一覧(上=正面、下=斜め近く)
         if: always()
         run: |
@@ -52,4 +54,4 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ inputs.tag }}" }
         run: |
           gh release create "$TAG" --title "$TAG" --notes "Shibuya rooms" -R "$GITHUB_REPOSITORY" || true
-          gh release upload "$TAG" $(ls out/* log_*.txt) --clobber -R "$GITHUB_REPOSITORY"
+          gh release upload "$TAG" $(find out -maxdepth 1 -type f; ls log_*.txt) --clobber -R "$GITHUB_REPOSITORY"
