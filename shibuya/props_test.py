@@ -32,15 +32,15 @@ ITEMV = {'eq': ((-13, -87, 9), (-12.3, -99, .6), 52), 'eqeye': ((-7, -93.5, 1.8)
 
 def grid(H):
     """一覧: 3つの列に並べる。(物, 幅)"""
-    P = [[(('vrf', 0), 1.6), (('vrf', 1), 1.9), (('split', 0), 1.4), (('split', 1), 1.4), (('cubicle', 3), 4.6), (('tank', 3, 2, 2), 4.4), (('tower', 0), 3.6), (('tower', 1), 3.4), 'n', (('ventfan', 0), 1.8), (('ventfan', 1), 1.), (('ventfan', 2), 1.), (('ventfan', 3), 2.2), (('antenna', 0), 2.), (('antenna', 1), 2.2), (('antenna', 2), 1.8), (('antenna', 3), 2.), (('ductbit', 1), .95), (('ductbit', 0), 1.2), ('pipes', 3.), (('walk', 0), 2.8), ('gondola', 3.), (('garden', 1), 3.4)],
-         [(('vending', 'red', 0), 1.15), (('vending', 'white', 1), 1.2), (('vending', 'blue', 0), 1.3), (('bins', 0), 1.4), (('bins', 1), .9), (('nobori', 'red', '営業中'), .9), (('nobori', 'green', '新茶あり'), .9), (('nobori', 'navy', '大売出し'), .9), (('astand', 0), .95), (('astand', 1), .9), (('astand', 2), .9)] + [(('stuff', i), 1.3) for i in (0, 1, 2)] + ['n'] + [(('stuff', i), 1.6) for i in (4, 5, 3)] + [(('planter', i), 1.5) for i in (0, 1, 2)] + [(('trafo', 0), 1.5), (('bench', 0), 2.4), (('bollard', 0), .6), (('bollard', 1), .7), ('guard', 2.3)],
+    P = [[(('vrf', 0), 1.6), (('vrf', 1), 1.9), (('split', 0), 1.4), (('split', 1), 1.4), (('cubicle', 3), 4.6), (('tank', 3, 2, 2), 4.4), (('tower', 0), 3.6), (('tower', 1), 3.4), 'n', (('ventfan', 0), 1.8), (('ventfan', 1), 1.), (('ventfan', 2), 1.), (('ventfan', 3), 2.2), (('antenna', 0), 2.), (('antenna', 1), 2.2), (('antenna', 2), 1.8), (('antenna', 3), 2.), (('ductbit', 1), .95), (('ductbit', 0), 1.2), ('pipes', 3.), (('walk', 0), 2.8), ('gondola', 3.), (('garden', 1), 3.4), 'n', ('hato', 1.4), (('panel', 0), 1.5), (('panel', 1), 1.3), (('ductbit', 2), 1.4), (('pipes', 1), 1.2)],
+         [(('vending', 'red', 0), 1.15), (('vending', 'white', 1), 1.2), (('vending', 'blue', 0), 1.3), (('bins', 0), 1.4), (('bins', 1), .9), (('nobori', 'red', '営業中'), .9), (('nobori', 'green', '新茶あり'), .9), (('nobori', 'navy', '大売出し'), .9), (('astand', 0), .95), (('astand', 1), .9), (('astand', 2), .9)] + [(('stuff', i), 1.3) for i in (0, 1, 2)] + ['n'] + [(('stuff', i), 1.6) for i in (4, 5, 3)] + [(('planter', i), 1.5) for i in (0, 1, 2)] + [(('planter', 3), 1.9), (('trafo', 0), 1.5), (('bench', 2), 2.1), ('table', 1.5), (('astand', 3), .9), (('bench', 0), 2.4), (('bollard', 0), .6), (('bollard', 1), .7), ('guard', 2.3)],
          [(('shelter', 0), 4.02), (('shelter', 1), 4.02), (('shelter', 2), 5.), (('buspole', '51'), 1.), ('subsign', 1.2), (('board', 0), 2.5), (('board', 1), 1.4), 'n'] + [(('sign', q), 1.1) for q in ('stop', 'nopark', 'speed', 'cross', 'oneway')] + [('hydrant', 1.2), ('polecam', 1.2), (('lamp', 0), 2.4), (('guide', 0), 4.), ('dog', 2.2)]]
     for j, row in enumerate(P):
         x, y = 0., 0.
         for q in row:
-            if q == 'n': x, y = 0., -4.2 if j == 0 else -2.6; continue
-            k, w = q; x += w / 2; props.put(k, H, -x + j * 60, -y - 100, .0, 0); x += w / 2
-    for i, k in enumerate((('awning', 3, 'red'), ('cctv', 0), ('cctv', 1), 'wallac', ('conduit', 5))): props.put(k, H, 43 - i * 1.6 + (0 if i else .8), -101.5, 2.6 if i < 4 else 0, 0)
+            if q == 'n': x, y = 0., y + (4.2 if j == 0 else 2.6) * (-1); continue
+            k, w = q; x += w / 2; o = props.put(k, H, -x + j * 60, -y - 100, .0, 0); x += w / 2; k == 'dog' and ITEMV.update(dog=((o.location[0] + 1.3, o.location[1] + 2.5, 1.75), (o.location[0], o.location[1], 1.45), 44))
+    for i, k in enumerate((('awning', 3, 'red'), ('cctv', 0), ('cctv', 1), 'wallac', ('conduit', 5), 'hatch')): props.put(k, H, 43 - i * 1.6 + (0 if i else .8), -101.5, 2.6 if i != 4 else 0, 0)
     props.signal((-140, -100), (0, 1), (1, 0), H)
     for k, x, y in ((('tactdot', 8), -140, -97.5), ('tactline', -143, -97.5), (('lid', 0), -142, -96.6), (('lid', 1), -143.4, -96.6), ('grate', -140.5, -96.6)): props.put(k, H, x, y, .008, 0)
 

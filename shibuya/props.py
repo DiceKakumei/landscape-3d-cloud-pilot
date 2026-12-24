@@ -1,4 +1,4 @@
-"""道ばたの小物と屋上の設備。全部この中の形状計算で作る(生成AI・外部モデルは使わない)。文字は一般的な語と地名だけ。
+"""道ばたの小物と屋上の設備。全部 Python の形状計算で作る(生成AIは使わない)。配管・制御盤・点検口・計器・ベンチ・草木・立て看板の一部は、アセット庫の自作部品(props_parts.py)を色替えして使う。文字は一般的な語と地名だけ。
   roof(poly, z, rng, k, H)      1つの屋上に設備を置く(roofstuff の置き換え)
   street(C, root, night, H)     交差点まわりに小物を並べる -> [(x, y, 半径)] 人がよける場所
   signal(p, f, n, H)            信号機
@@ -12,6 +12,8 @@ from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
 import building_kit as bk
 import city_kit as ck
+import props_parts as pp
+import real as rl
 
 TAU = math.tau
 ENTRANCES = {142438894: 'A7', 142438895: 'A6', 155807209: 'A8', 155807210: 'A2', 155807211: 'A5', 155807215: 'A9'}      # 地下出入口の上屋。街側はこの建物を作らない
@@ -21,15 +23,17 @@ DOG = (3.2, -47.)
 
 # ---------------------------------------------------------------- 材質: (色, 粗さ, 金属, 夜の光, 昼の光, 汚れ)
 T = dict(
-    ac=((.62, .63, .60), .5, .1, 0, 0, .5), ac2=((.50, .49, .44), .55, .1, 0, 0, .7), fin=((.10, .105, .11), .5, .5, 0, 0, .3), dark=((.022, .022, .024), .6, 0, 0, 0, 0), black=((.012, .012, .013), .35, 0, 0, 0, 0),
-    steel=((.36, .37, .38), .42, .7, 0, 0, .5), galv=((.52, .54, .55), .4, .75, 0, 0, .35), rust=((.20, .105, .055), .85, .1, 0, 0, .8), lag=((.66, .67, .68), .3, .85, 0, 0, .3), white=((.76, .76, .74), .45, 0, 0, 0, .3), frp=((.62, .60, .50), .5, 0, 0, 0, .6),
-    conc=((.40, .40, .38), .88, 0, 0, 0, .7), granite=((.36, .35, .34), .55, 0, 0, 0, .5), cub=((.55, .54, .46), .45, .2, 0, 0, .5), green=((.055, .16, .10), .5, .1, 0, 0, .4), olive=((.30, .33, .25), .5, .2, 0, 0, .4), rail=((.60, .62, .62), .38, .6, 0, 0, .25),
+    ac=((.47, .48, .455), .5, .1, 0, 0, .5), ac2=((.38, .375, .335), .55, .1, 0, 0, .7), fin=((.10, .105, .11), .5, .5, 0, 0, .3), dark=((.022, .022, .024), .6, 0, 0, 0, 0), black=((.012, .012, .013), .35, 0, 0, 0, 0),
+    steel=((.36, .37, .38), .42, .7, 0, 0, .5), galv=((.42, .44, .45), .45, .75, 0, 0, .35), rust=((.20, .105, .055), .85, .1, 0, 0, .8), lag=((.50, .51, .52), .36, .8, 0, 0, .3), white=((.64, .64, .62), .45, 0, 0, 0, .3), frp=((.50, .48, .385), .5, 0, 0, 0, .6),
+    conc=((.31, .305, .285), .88, 0, 0, 0, .7), granite=((.36, .35, .34), .55, 0, 0, 0, .5), cub=((.44, .43, .355), .45, .2, 0, 0, .5), green=((.055, .16, .10), .5, .1, 0, 0, .4), olive=((.30, .33, .25), .5, .2, 0, 0, .4), rail=((.60, .62, .62), .38, .6, 0, 0, .25),
     r_green=((.17, .30, .22), .8, 0, 0, 0, 1.), r_grey=((.33, .34, .34), .85, 0, 0, 0, 1.), r_conc=((.36, .345, .315), .9, 0, 0, 0, 1.), r_sheet=((.20, .205, .21), .8, 0, 0, 0, 1.), r_silver=((.50, .52, .53), .5, .25, 0, 0, 1.), joint=((.05, .05, .048), .9, 0, 0, 0, 0), wet=((.07, .07, .068), .35, 0, 0, 0, .3),
     wallw=((.60, .60, .57), .8, 0, 0, 0, .8), wallg=((.36, .37, .37), .8, 0, 0, 0, .8), wallb=((.44, .37, .29), .8, 0, 0, 0, .8), door=((.30, .33, .35), .45, .3, 0, 0, .5), copper=((.10, .09, .08), .7, 0, 0, 0, .3), wood=((.27, .16, .085), .75, 0, 0, 0, .6), soil=((.075, .05, .032), .95, 0, 0, 0, .5),
     red=((.62, .035, .03), .4, 0, 0, 0, .2), blue=((.02, .10, .42), .4, 0, 0, 0, .2), yellow=((.80, .52, .03), .5, 0, 0, 0, .3), orange=((.85, .17, .03), .5, 0, 0, 0, .3), teal=((.05, .33, .34), .5, 0, 0, 0, .2), navy=((.03, .045, .10), .5, 0, 0, 0, .2), cream=((.72, .66, .52), .6, 0, 0, 0, .3), pole=((.115, .10, .085), .42, .55, 0, 0, .3), brown=((.16, .10, .065), .5, .3, 0, 0, .3),
     card=((.42, .28, .155), .9, 0, 0, 0, .4), cloth_r=((.55, .05, .04), .85, 0, 0, 0, .4), cloth_g=((.05, .20, .12), .85, 0, 0, 0, .4), cloth_n=((.04, .06, .14), .85, 0, 0, 0, .4), cloth_w=((.72, .70, .64), .85, 0, 0, 0, .4), rubber=((.03, .03, .03), .85, 0, 0, 0, 0), iron=((.13, .125, .12), .5, .8, 0, 0, .6), tact=((.74, .50, .06), .7, 0, 0, 0, .4),
     glass=((.30, .36, .37), .06, .2, 0, 0, 0), roofpc=((.62, .68, .70), .25, 0, .25, 0, .2), l_white=((.92, .95, 1.), .3, 0, 7., .25, 0), l_warm=((1., .80, .55), .35, 0, 9., .2, 0), l_face=((.90, .92, .92), .3, 0, 2.2, .1, 0), l_blue=((.03, .14, .50), .35, 0, 1.6, .05, 0), l_yel=((.85, .55, .05), .35, 0, 1.6, .05, 0), l_red=((.80, .04, .03), .35, 0, 1.8, .05, 0),
-    s_green=((.01, .75, .48), .3, 0, 9., 3., 0), s_red=((.95, .04, .02), .3, 0, 9., 3., 0), s_off=((.05, .045, .035), .25, 0, 0, 0, 0), flood=((1., .96, .88), .3, 0, 14., 0, 0), led_o=((1., .38, .04), .4, 0, 5., 1.2, 0), can1=((.70, .05, .04), .3, .3, 0, 0, 0), can2=((.05, .20, .55), .3, .3, 0, 0, 0), can3=((.10, .38, .12), .3, .3, 0, 0, 0), can4=((.78, .74, .62), .3, .2, 0, 0, 0), can5=((.10, .06, .04), .3, .3, 0, 0, 0))
+    s_green=((.01, .75, .48), .3, 0, 5., 1.6, 0), s_red=((.95, .02, .01), .3, 0, 5., 1.6, 0), chalk=((.03, .085, .055), .85, 0, 0, 0, .3), brass=((.42, .30, .13), .4, .8, 0, 0, .4), s_off=((.05, .045, .035), .25, 0, 0, 0, 0), flood=((1., .96, .88), .3, 0, 14., 0, 0), led_o=((1., .38, .04), .4, 0, 5., 1.2, 0), can1=((.70, .05, .04), .3, .3, 0, 0, 0), can2=((.05, .20, .55), .3, .3, 0, 0, 0), can3=((.10, .38, .12), .3, .3, 0, 0, 0), can4=((.78, .74, .62), .3, .2, 0, 0, 0), can5=((.10, .06, .04), .3, .3, 0, 0, 0))
+RUST = dict(ac=.35, ac2=.5, galv=.35, steel=.5, frp=.3, cub=.3, olive=.3, rail=.3, wallw=.25, wallg=.25)
+rl.MEAN.setdefault('roof', .094)
 MT = {}
 
 
@@ -41,7 +45,10 @@ def M(k, night):
     if dirt:                                                                   # 雨だれ・ほこり・物ごとの色の差
         g = nb.node('ShaderNodeNewGeometry').outputs['Position']; r = nb.node('ShaderNodeObjectInfo').outputs['Random']; roof = k.startswith('r_')
         a, f = nb.noise(g, .35 if roof else 1.3, 6., .65), nb.noise(nb.vop('MULTIPLY', g, nb.rgb((7., 7., 1.4))), 1., 5., .6); d = q('MULTIPLY', q('ADD', q('MULTIPLY', nb.sstep(a, .45, .68), .6), q('MULTIPLY', nb.sstep(f, .50, .75), .4)), dirt * .55)
-        col = nb.vscale(nb.rgb(c), q('ADD', .90 - .12 * dirt, q('MULTIPLY', r, .22 * dirt))); col = nb.vmix(col, nb.vop('MULTIPLY', col, nb.rgb((.42, .36, .29))), d); nt.links.new(col, b.inputs['Base Color']); nt.links.new(q('ADD', ro - .06, q('MULTIPLY', f, .16)), b.inputs['Roughness'])
+        col = nb.vscale(nb.rgb(c), q('ADD', .90 - .12 * dirt, q('MULTIPLY', r, .22 * dirt))); col = nb.vmix(col, nb.vop('MULTIPLY', col, nb.rgb((.42, .36, .29))), d)
+        if k in RUST: col = nb.vmix(col, nb.rgb((.16, .07, .03)), q('MULTIPLY', q('MULTIPLY', nb.sstep(nb.noise(nb.vop('MULTIPLY', g, nb.rgb((11., 11., .55))), 1., 3., .5), .60, .74), nb.sstep(a, .50, .66)), RUST[k]))              # 縦に垂れるさび
+        if roof or k == 'conc': L = rl.lum(nb, 'concrete' if k in ('conc', 'r_conc') else 'roof', nb.vscale(g, 1 / 6. if roof else 1 / 2.5)); col = nb.vscale(col, L)                                                    # 素材写真のむらだけを使う
+        nt.links.new(col, b.inputs['Base Color']); nt.links.new(q('ADD', ro - .06, q('MULTIPLY', f, .16)), b.inputs['Roughness'])
     MT[k] = m; return m
 
 
@@ -55,6 +62,19 @@ def bronze():
 
 
 # ---------------------------------------------------------------- 形をためる
+def elbows(P, r):
+    """折れ線の 35 度を超える角を、曲げ半径 2r 以上(短い区間では長さの45%まで)の円弧にする"""
+    P = [np.array(p, float) for p in P]; Q = [P[0]]
+    for a, p, b in zip(P, P[1:], P[2:]):
+        u, v = p - a, b - p; m, n = np.linalg.norm(u), np.linalg.norm(v); u, v = u / m, v / n; t = math.acos(max(-1, min(1, float(u @ v))))
+        if t < .61 or t > 3.: Q.append(p); continue
+        k = min(max(2.2 * r, .03) * math.tan(t / 2), .45 * m, .45 * n); A, B = p - u * k, p + v * k; Q += [A * (1 - w) ** 2 + p * 2 * w * (1 - w) + B * w * w for w in (np.linspace(0, 1, 6 if r > .025 else 4))]
+    return Q + [P[-1]]
+
+
+PMAT = dict(steel_dark='steel', steel='galv', brass_ox='brass', brass_pol='galv', cabinet='ac', void='dark', screen='glass', led_g='s_green', led_r='s_off', led_t='l_blue', gauge_w='white', ink='black', wood_d='wood', leaf1='leaf', leaf2='leaf', leaf3='leaf', stem='leaf', aw_cream='cream', cream='white', pipe_a='lag', pipe_b='green', pipe_c='galv')
+
+
 class G:
     def __init__(s): s.V, s.F, s.I, s.S, s.K, s.n = [], [], [], [], [], 0
 
@@ -87,7 +107,7 @@ class G:
 
     def tube(s, m, P, r, n=8, cap=True, r1=None):
         """点の列に沿う丸棒"""
-        P = [np.array(p, float) for p in P]; N = len(P); up = None; V = []
+        P = elbows(P, r) if r >= .012 else [np.array(p, float) for p in P]; N = len(P); up = None; V = []
         for i, p in enumerate(P):
             t = P[min(i + 1, N - 1)] - P[max(i - 1, 0)]
             if 0 < i < N - 1: a, b = P[i] - P[i - 1], P[i + 1] - P[i]; t = a / np.linalg.norm(a) + b / np.linalg.norm(b)
@@ -133,6 +153,19 @@ class G:
                 g = [o.F[j] for j in f if o.S[j] == sm]
                 if not g: continue
                 u = sorted({v for q in g for v in q}); w = {v: j for j, v in enumerate(u)}; s.add(m, [(loc[0] + o.V[v][0] * a - o.V[v][1] * b, loc[1] + o.V[v][0] * b + o.V[v][1] * a, loc[2] + o.V[v][2] * k) for v in u], [tuple(w[v] for v in q) for q in g], sm)
+
+    def parts(s, B, loc=(0, 0, 0), rz=0., k=1., cut=1e9, **mats):
+        """アセット庫の部品(材質名→bmesh)を取り込む。cut より上は捨てる"""
+        o = G()
+        for m, bm in B.items():
+            bm.normal_update(); bm.verts.index_update(); V = [tuple(v.co) for v in bm.verts]; m = mats.get(m) or PMAT.get(m, m); assert m in T or m == 'leaf', m
+            for sm in (False, True): F = [tuple(v.index for v in f.verts) for f in bm.faces if max(v.co.z for v in f.verts) < cut and (len(f.verts) == 4 and sum(0 < e.calc_face_angle(0.) < .7 for e in f.edges) > 1) == sm]; F and o.add(m, V, F, sm)
+            bm.free()
+        B.clear(); s.join(o, loc, rz, k)                                       # join が使わない点を落とす
+
+    def pipe(s, runs, fit=(), loc=(0, 0, 0), rz=0.):
+        """pipekit の組み方(runs, fittings)で配管を組む"""
+        sp = dict(runs=[dict(id=str(i), **r) for i, r in enumerate(runs)], fittings=list(fit)); bad = pp.check(sp); assert not bad, bad; s.parts(pp.build(sp).B, loc, rz)
 
     def mesh(s, name, night):
         me = bpy.data.meshes.new('pr_' + name); me.from_pydata(s.V, [], s.F); me.polygons.foreach_set('material_index', s.I); me.polygons.foreach_set('use_smooth', s.S); [me.materials.append(M(k, night)) for k in s.K]; me.update(); return me
@@ -260,7 +293,8 @@ def tower(v=0):
         x, zt = 1.0, 3.3
     for y in (-.18, .18): g.tube('galv', [(x + .06, y, .1), (x + .06, y, zt)], .016, 5)          # はしご
     for i in range(int(zt / .3)): g.tube('galv', [(x + .06, -.18, .25 + i * .3), (x + .06, .18, .25 + i * .3)], .010, 4)
-    for y, r in ((-.5, .09), (.1, .09), (.55, .05)): g.tube('lag' if r > .06 else 'green', [(-1.0, y, .95), (-1.40, y, .95), (-1.48, y, .87), (-1.48, y, .0)], r, 10); g.lathe('red', [(.09, 0), (.09, .02), (0, .02)], (-1.48, y, 1.04), 10)
+    W_, FL = dict(type='wall'), dict(type='floor'); xe = -1.12 if v else -1.18
+    g.pipe([dict(level='branch', r=r, mat=m, pts=[[xe, y, .95], [-1.55, y, .95], [-1.55, y, 0]], start=W_, end=FL) for y, r, m in ((-.55, .085, 'pipe_a'), (.05, .085, 'pipe_a'), (.55, .045, 'pipe_b'))], [dict(type='valve', p=[-1.55, y, .5], r=r, stem=[-1, 0, 0]) for y, r in ((-.55, .055), (.05, .055), (.55, .04))]); pp.gauge(0, 0, 0, .06); g.parts(pp.B, (-1.55 - .17, .05, .78), math.pi / 2)
     return g
 
 
@@ -272,14 +306,16 @@ def cubicle(n=3):
         x = (i - (n - 1) / 2) * 1.1; g.box('cub', (x, 0, .3 + h / 2), (1.085, d, h), .012)
         for sy in (1, -1):
             for dx in (-.265, .265): g.box('cub', (x + dx, sy * (d / 2 + .008), .3 + h * .5), (.51, .022, h - .16), .006)
-            g.box('dark', (x + .045, sy * (d / 2 + .03), 1.3), (.03, .03, .16), .006)
+            g.box('galv', (x + .045, sy * (d / 2 + .022), 1.3), (.06, .012, .24), .004); g.box('dark', (x + .045, sy * (d / 2 + .036), 1.3), (.026, .03, .15), .006)
+            for dx in (-.525, .525): [g.tube('galv', [(x + dx, sy * (d / 2 + .02), z - .06), (x + dx, sy * (d / 2 + .02), z + .06)], .012, 6) for z in (.6, 1.4, 2.2)]
+            for dx in (-.4, .4): g.box('galv', (x + dx, sy * (d / 2 + .03), .225), (.10, .10, .05), .006)
             for dx in (-.265, .265):
                 for z in ((.55, 2.1) if sy > 0 else (.55,)):
                     g.box('dark', (x + dx, sy * (d / 2 + .02), z), (.36, .004, .24), 0)
                     for j in range(5): g.box('cub', (x + dx, sy * (d / 2 + .026), z - .1 + j * .05), (.38, .016, .02), 0)
         g.box('yellow', (x - .27, d / 2 + .024, 1.62), (.17, .006, .20), 0); g.plate('black', [(-.05, -.04), (.05, -.04), (0, .055)], d / 2 + .02, d / 2 + .030, (x - .27, 1.63))
         g.box('ac2', (x, 0, 2.60), (.34, .34, .10), .02); g.box('cub', (x, 0, 2.68), (.46, .46, .05), .012)
-    g.box('cub', (0, 0, 2.53), (W + .16, d + .24, .06), .015); g.box('galv', (W / 2 + .12, .3, .7), (.16, .3, 1.2), .01); g.tube('steel', [(W / 2 + .12, .3, .2), (W / 2 + .12, .3, .08), (W / 2 + .12, -1.0, .08)], .05, 8); return g
+    g.box('cub', (0, 0, 2.53), (W + .16, d + .24, .06), .015); g.box('galv', (W / 2 + .12, .3, .7), (.16, .3, 1.2), .01); g.box('conc', (W / 2 + .12, .3, .05), (.3, .44, .1), .012); g.pipe([dict(level='branch', r=.04, mat='steel_dark', pts=[[W / 2 + .12, y, 1.25], [W / 2 + .12, y, 1.5], [W / 2, y, 1.5]], start=dict(type='cap'), end=dict(type='cap')) for y in (.2, .38)]); return g
 
 
 @item
@@ -300,11 +336,17 @@ def tank(a=3, b=2, c=2):
         for j in range(b): pan((x, j - b / 2 + .5, z0 + c - .04), (1, 0, 0), (0, 1, 0), (0, 0, 1))
     for j in range(b):
         for k in range(c): y, z = j - b / 2 + .5, z0 + k + .5; pan((a / 2 - .04, y, z), (0, 1, 0), (0, 0, 1), (1, 0, 0)); pan((-a / 2 + .04, y, z), (0, -1, 0), (0, 0, 1), (-1, 0, 0))
+    for x in (-1, 1):
+        for y in (-1, 1): g.box('galv', (x * (a / 2 - .015), y * (b / 2 - .015), z0 + c / 2), (.07, .07, c), .008)
+        for z in (z0 + .02, z0 + c - .02): g.box('galv', (x * (a / 2 - .015), 0, z), (.066, b, .066), .008)
+    for y in (-1, 1):
+        for z in (z0 + .02, z0 + c - .02): g.box('galv', (0, y * (b / 2 - .015), z), (a, .066, .066), .008)
     zt = z0 + c; g.lathe('frp', [(.34, 0), (.34, .16), (.38, .17), (.38, .22), (.30, .26), (0, .28)], (a / 2 - .55, 0, zt), 20); g.box('steel', (a / 2 - .20, 0, zt + .19), (.05, .08, .08), .008); g.lathe('galv', [(.05, 0), (.05, .28), (.13, .28), (.13, .36), (0, .42)], (-a / 2 + .5, .3, zt), 12)
     x = a / 2 + .12
     for y in (-.2, .2): g.tube('galv', [(x, y, 0), (x, y, zt + .8), (x - .12, y, zt + .95), (x - .4, y, zt + .95), (x - .5, y, zt + .8), (x - .5, y, zt)], .017, 6)
     for i in range(int(zt / .3)): g.tube('galv', [(x, -.2, .25 + .3 * i), (x, .2, .25 + .3 * i)], .011, 4)
-    g.tube('lag', [(-a / 2, .4, z0 + .3), (-a / 2 - .25, .4, z0 + .3), (-a / 2 - .3, .4, z0 + .2), (-a / 2 - .3, .4, .05)], .06, 8); g.tube('green', [(-a / 2, -.3, zt - .3), (-a / 2 - .2, -.3, zt - .3), (-a / 2 - .24, -.3, zt - .4), (-a / 2 - .24, -.3, .05)], .035, 8); return g
+    xe, x = -a / 2 + .02, -a / 2 - .34; g.pipe([dict(level='branch', r=.055, mat='pipe_a', pts=[[xe, .4, z0 + .3], [x, .4, z0 + .3], [x, .4, 0]], start=dict(type='wall'), end=dict(type='floor')), dict(level='branch', r=.032, mat='pipe_b', pts=[[xe, -.35, zt - .3], [x, -.35, zt - .3], [x, -.35, 0]], start=dict(type='wall'), end=dict(type='floor'), clamp_every=.9, clamp_offset=.9, mount=[1, 0, 0])], [dict(type='valve', p=[x, .4, .55], r=.045, stem=[-1, 0, 0]), dict(type='valve', p=[x, -.35, 1.1], r=.03, stem=[-1, 0, 0])])
+    g.tube('glass', [(-a / 2 - .12, .05, z0 + .15), (-a / 2 - .12, .05, zt - .15)], .014, 6); [g.tube('galv', [(-a / 2, .05, z), (-a / 2 - .13, .05, z)], .018, 6) for z in (z0 + .15, zt - .15)]; return g
 
 
 @item
@@ -363,19 +405,50 @@ def ductbit(v=0):
         for x in (-.58, 0, .58): g.box('galv', (x, 0, .85), (.035, .68, .58), .004)
         g.box('steel', (0, 0, .57), (.05, .8, .05), .004)
         for y in (-.36, .36): g.box('steel', (0, y, .29), (.05, .05, .56), .004); g.box('conc', (0, y, .04), (.2, .2, .08), .01)
+    elif v == 2:                                                               # 吹き出し口: 下向きの雨よけと網
+        g.box('galv', (0, 0, .85), (.10, .68, .58), .006); g.add('galv', [(x, y, z) for y in (-.3, .3) for x, z in ((0, .60), (.42, .50), (.42, .74), (0, 1.10))], [(0, 1, 2, 3), (7, 6, 5, 4), (1, 0, 4, 5), (3, 2, 6, 7)]); g.quad('dark', [(.40, .28, .52), (.40, -.28, .52), (.40, -.28, .73), (.40, .28, .73)][::-1])
+        for i in range(8): g.tube('galv', [(.425, -.28 + i * .08, .5), (.425, -.28 + i * .08, .74)], .006, 4)
+        g.tube('galv', [(.42, -.3, .5), (.42, .3, .5)], .012, 5); g.tube('galv', [(.42, -.3, .74), (.42, .3, .74)], .012, 5)
     else:
         g.box('galv', (.05, 0, .55), (.6, .6, 1.1), .012); g.box('galv', (.05, 0, .08), (.74, .74, .16), .012); g.box('galv', (.05, 0, .62), (.66, .66, .035), .004)
     return g
 
 
+RACK = ((-.25, .062, 'lag', .345), (-.09, .062, 'lag', .345), (.07, .045, 'white', .33), (.19, .035, 'copper', .32), (.28, .028, 'green', .31), (-.22, .035, 'cream', .52), (-.12, .035, 'cream', .52), (.10, .05, 'lag', .535))
+
+
+@item
+def hato():
+    """配管の取り出し口(ハト小屋)。-X 側から管が入る"""
+    g = G(); g.box('conc', (0, 0, .30), (.62, .62, .60), .02); g.box('conc', (0, 0, .63), (.78, .78, .09), .025); g.box('galv', (0, 0, .69), (.80, .80, .03), .01); g.box('steel', (-.315, 0, .20), (.02, .40, .26), .005)
+    for y in (-.1, .1): g.tube('lag', [(-.42, y, .16), (-.30, y, .16)], .042, 8)
+    return g
+
+
+@item
+def panel(v=0):
+    """屋外の制御盤(アセット庫 sky_maint)。0=観音開き 1=片開き"""
+    w, h = ((.95, 1.75), (.62, 1.35))[v]; g = G(); pp.cabinet(0, w, h, random.Random(v), v); g.parts(pp.B, (0, pp.WL - .24, .10), math.pi, cut=h + .14); g.box('conc', (0, 0, .05), (w + .24, .62, .10), .015); g.tube('steel', [(-w / 2 - .06, -.1, h * .6), (-w / 2 - .06, -.1, .0)], .026, 7); g.box('steel', (-w / 2 - .02, -.1, h * .6), (.10, .09, .12), .008); return g
+
+
+@item
+def hatch():
+    """壁の点検口(アセット庫 sky_maint)。原点=壁、中心"""
+    pp.hatch(0, 0, .55, .95, random.Random(1)); g = G(); g.parts(pp.B, (0, pp.WL, 0), math.pi); return g
+
+
 @item
 def pipes(v=0):
-    """配管ラック 2m(X方向)"""
+    """配管ラック 2m(X方向)。1=端: 管がエルボで下り、床の立ち上がりに入る"""
     g = G()
+    if v:
+        g.box('conc', (.32, 0, .09), (.44, .92, .18), .02); g.box('galv', (.32, 0, .185), (.36, .84, .02), .006)
+        for y, r, m, z in RACK: x = .32 + (.09 if z > .4 else -.07); g.tube(m, [(0, y, z), (x, y, z), (x, y, .18)], r, 8); g.lathe('rubber', [(r + .02, 0), (r + .015, .03), (r, .035)], (x, y, .19), 10)
+        return g
     for x in (-.5, .5):
         for y in (-.34, .34): g.box('conc', (x, y, .05), (.22, .18, .10), .012); g.box('galv', (x, y, .27), (.045, .045, .36), .003)
         for z in (.26, .46): g.box('galv', (x, 0, z), (.05, .76, .045), .003)
-    for y, r, m, z in ((-.25, .062, 'lag', .345), (-.09, .062, 'lag', .345), (.07, .045, 'white', .33), (.19, .035, 'copper', .32), (.28, .028, 'green', .31), (-.22, .035, 'cream', .52), (-.12, .035, 'cream', .52), (.10, .05, 'lag', .535)):
+    for y, r, m, z in RACK:
         g.tube(m, [(-1, y, z), (1, y, z)], r, 8, False)
         if r > .04: g.box('galv', (0, y, z), (.05, r * 2 + .02, r * 2 + .02), r * .5)
     g.box('galv', (0, .16, .51), (2., .2, .05), .004); return g
@@ -429,7 +502,7 @@ def hull(r, a, b, z0, z1):
 def garden(v=0):
     """屋上緑化 3×2m: 見切り・土・低木・下草・板敷き"""
     g = G(); g.box('soil', (0, 0, .12), (2.9, 1.9, .2), 0)
-    for sx, sy, w, d in ((0, 1, 3, .08), (0, -1, 3, .08), (1, 0, .08, 2), (-1, 0, .08, 2)): g.box('wood' if v else 'conc', (sx * 1.46, sy * .96, .16), (w, d, .32), .012)
+    for sx, sy, w, d in ((0, 1, 3, .08), (0, -1, 3, .08), (1, 0, .075, 1.86), (-1, 0, .075, 1.86)): g.box('wood' if v else 'conc', (sx * 1.46, sy * .96, .16), (w, d, .32), .012)
     leaves(g, 2600, lambda r: (r.uniform(-1.4, 1.4), r.uniform(-.9, .9), .23 + r.random() ** 2 * .1), .045, 1); q = random.Random(v)
     for i in range(6): x, y, a = q.uniform(-1.1, 1.1), q.uniform(-.6, .6), q.uniform(.22, .42); leaves(g, 420, lambda r: tuple(np.add(hull(r, a, a, .2, .2 + a * 1.9), (x, y, 0))), .05, i)
     return g
@@ -485,7 +558,8 @@ def roof(poly, z, rng, k, H):
             for s in np.arange(-e / 2 + step / 2, e / 2, step):
                 for a, b in scan(P, ax, s):
                     w = .03 if kind == 'r_conc' else .025; a, b = a + .3, b - .3
-                    if b > a: g.quad('joint', [((s - w, a), (s + w, a), (s + w, b), (s - w, b))[i] + (z0,) if ax == 0 else ((a, s - w), (b, s - w), (b, s + w), (a, s + w))[i] + (z0,) for i in range(4)])
+                    q = ((s - w, a), (s + w, a), (s + w, b), (s - w, b)) if ax == 0 else ((a, s - w), (b, s - w), (b, s + w), (a, s + w))
+                    if b > a and all(inside(P, p) for p in q): g.quad('joint', [(*p, z0) for p in q])
     if min(eu, ev) > 4:
         a, b = offset(P, .34), offset(P, .56)
         for i in range(len(P)): j = (i + 1) % len(P); all(inside(P, q) for q in (a[i], a[j], b[j], b[i])) and g.quad('wet', [(*q, z0 + .004) for q in (a[i], a[j], b[j], b[i])])
@@ -506,19 +580,25 @@ def roof(poly, z, rng, k, H):
                 for i in range(13): B('galv', .25 * w, .03, .95 + i * .092, (1.24, .05, .022), 0)
             for a in (-.18, .18): g.tube('galv', [(x + w / 2 + .15, y + a, z0 + .2), (x + w / 2 + .15, y + a, z0 + h + .9)], .018, 5)
             for i in range(int(h / .3)): g.tube('galv', [(x + w / 2 + .15, y - .18, z0 + .3 + i * .3), (x + w / 2 + .15, y + .18, z0 + .3 + i * .3)], .011, 4)
-            g.tube('cream', [(x - w / 2 - .06, y + .3 * d, z0 + h - .05), (x - w / 2 - .06, y + .3 * d, z0 + .1)], .045, 7); top = z0 + h + .165 - z0
+            at('hatch', x - w / 2, y - .05 * d, math.pi / 2, dz=1.25); g.tube('cream', [(x - w / 2 + .05, y + .3 * d, z0 + h - .1), (x - w / 2 - .07, y + .3 * d, z0 + h - .1), (x - w / 2 - .07, y + .3 * d, z0 + .08), (x - w / 2 - .30, y + .3 * d, z0 + .04)], .045, 8); [g.box('galv', (x - w / 2 - .04, y + .3 * d, z0 + q), (.08, .12, .03), .004) for q in (.7, 1.9)]; top = z0 + h + .165 - z0
             if w > 3.8 and d > 3.2 and rng.random() < .55: at(('tank', 2, 2, 2), x - .2, y, dz=top)
             elif rng.random() < .5: at(('antenna', rng.choice((1, 2))), x, y, dz=top)
             if rng.random() < .5: at(('ventfan', 1), x + w * .3, y - d * .3, dz=top)
         for _ in range(n(min(7, .7 + A / 170) * k)):                            # 空調の列。1〜3列、同じ向きにそろえて共通の架台に載せる
             t = rng.randrange(2); w = (.93, 1.24)[t] + .12; r, m = rng.choice(((1, 3), (1, 4), (2, 3), (2, 4), (2, 5), (3, 4), (1, 6))); q = None
-            while m > 1 and not q: rot = rng.random() < .3; W, D = m * w + .3, r * 1.75 - .3; q = fit(*((D, W) if rot else (W, D)), 16); m -= not q
+            while m > 1 and not q: rot = rng.random() < .3; W, D = m * w + 1.15, r * 1.75 - .3; q = fit(*((D, W) if rot else (W, D)), 16); m -= not q
             if not q: continue
             rz = math.pi / 2 if rot else 0.; C_, S_ = math.cos(rz), math.sin(rz); L = lambda a, b: (q[0] + a * C_ - b * S_, q[1] + a * S_ + b * C_)
             for i in range(r):
-                yy = (i - (r - 1) / 2) * 1.75; x0, y0 = L(0, yy)
-                for e in (-.3, .3): p = L(0, yy + e); g.box('conc', (*p, z0 + .07), ((W, .22)[rot], (.22, W)[rot], .14), .015)
-                for j in range(m): at(('vrf', t), *L((j - (m - 1) / 2) * w, yy), rz + (math.pi if i % 2 else 0), dz=.14)
+                yy = (i - (r - 1) / 2) * 1.75; B = m * w + .2; f = -1 if i % 2 else 1
+                for e in (-.3, .3): p = L(-.45, yy + e); g.box('conc', (*p, z0 + .07), ((B, .22)[rot], (.22, B)[rot], .14), .015)
+                for j in range(m): at(('vrf', t), *L((j - (m - 1) / 2) * w - .45, yy), rz + (math.pi if i % 2 else 0), dz=.14)
+                for e in (.41, .61): g.tube('lag', [(*L(-W / 2 + .1, yy + f * e), z0 + .16), (*L(W / 2 - .72, yy + f * e), z0 + .16)], .042, 7)          # 主管 → 取り出し口
+                for x in np.arange(-W / 2 + .5, W / 2 - .8, 1.1): g.box('galv', (*L(x, yy + f * .51), z0 + .06), ((.05, .34)[rot], (.34, .05)[rot], .12), .004)
+                at('hato', *L(W / 2 - .40, yy + f * .51), rz)
+            if rng.random() < .6:
+                q = fit(1.3, .9, 10)
+                if q: at(('panel', rng.randrange(2)), *q, rng.choice((0, math.pi)))
         if A > 110 and rng.random() < .6:
             i = 3 if A > 260 else 2; q = fit(1.1 * i + .5, 2.3)
             if q: at(('cubicle', i), *q, rng.choice((0, math.pi)))
@@ -531,13 +611,13 @@ def roof(poly, z, rng, k, H):
             q = fit(3.9, 2.4)
             if q: at(('tank', 3, 2, 2), *q)
         for _ in range(n(min(4, A / 260))):                                    # ダクト
-            m = rng.randint(3, 7); q = fit(m * 1.2 + .9, .9)
+            m = rng.randint(3, 7); q = fit(m * 1.2 + 1.7, .9)
             if q:
                 for j in range(m): at(('ductbit', 0), q[0] + (j - (m - 1) / 2) * 1.2 + .3, q[1])
-                at(('ductbit', 1), q[0] - m * .6 - .05, q[1])
+                at(('ductbit', 1), q[0] - m * .6 - .05, q[1]); at(('ductbit', 2), q[0] + m * .6 + .3, q[1])
         for _ in range(n(min(4, .5 + A / 260))):                                # 配管ラック
-            m = rng.randint(2, 6); q = fit(m * 2., .85)
-            if q: [at('pipes', q[0] + (j - (m - 1) / 2) * 2, q[1]) for j in range(m)]
+            m = rng.randint(2, 6); q = fit(m * 2. + 1.2, 1.)
+            if q: [at('pipes', q[0] + (j - (m - 1) / 2) * 2, q[1]) for j in range(m)]; at(('pipes', 1), q[0] + m, q[1]); at(('pipes', 2), q[0] - m, q[1], math.pi)
         if A > 180 and rng.random() < .7:
             m = rng.randint(3, 6); q = fit(m * 2., .9)
             if q: [at(('walk', 0), q[0] + (j - (m - 1) / 2) * 2, q[1]) for j in range(m)]
@@ -576,7 +656,7 @@ def roof(poly, z, rng, k, H):
                     L = math.dist(a, b)
                     if L < .6: continue
                     for h in (.55, 1.0, 1.45): g.tube('rail', [(*a, z0 + h), (*b, z0 + h)], .021, 5, False)
-                    for t in np.linspace(0, 1, max(2, round(L / 1.9)) + 1)[:-1]: p = a + (b - a) * t; g.tube('rail', [(*p, z0), (*p, z0 + 1.45)], .021, 5, False); g.box('steel', (*p, z0 + .012), (.13, .13, .024), 0)
+                    for t in np.linspace(0, 1, max(2, round(L / 1.9)) + 1)[:-1]: p = a + (b - a) * t; g.tube('rail', [(*p, z0), (*p, z0 + 1.45)], .021, 5, False); g.box('steel', (*p, z0 + .012), (.13, .13, .024), .004); g.lathe('rail', [(.034, 0), (.022, .03)], (*p, z0 + .024), 6); g.ell('rail', (*p, z0 + 1.45), (.027, .027, .027), 6, 4)
     bpyo = once(g, 'roof', H, (c[0], c[1], z), ang)
     V = np.array([w[:2] for w in g.V]); bad = [p for p in V[~ck.points_in_poly(P * 1.0, V[:, 0], V[:, 1])] if edge_dist(P, p) > .02]; assert not bad, ('屋上からはみ出した形', len(bad), bad[0])
     for o in objs:                                                              # 置いた物の外接箱が輪郭の中にあること
@@ -600,7 +680,7 @@ def billboard(a, b, z0, z1, H, zr=None):
     for z in (zc + .55, zc + 1.05): g.tube('rail', [(.3, -T_, z), (L - .3, -T_, z)], .02, 5)
     for x in X: g.tube('rail', [(x, -T_, zc), (x, -T_, zc + 1.05)], .02, 5)
     for x in np.arange(1., L, 2.4):                                            # 投光器
-        g.tube('steel', [(x, -.2, h + .02), (x, .5, h + .28), (x, 1.0, h + .22)], .022, 5); g.box('dark', (x, 1.05, h + .16), (.36, .22, .12), .02); g.quad('flood', [(x - .15, .96, h + .095), (x - .15, 1.14, h + .095), (x + .15, 1.14, h + .095), (x + .15, .96, h + .095)])
+        g.tube('steel', [(x, -.2, h + .02), (x, .5, h + .28), (x, 1.0, h + .20)], .03, 6); g.box('dark', (x, 1.05, h + .16), (.36, .22, .12), .02); g.quad('flood', [(x - .15, .96, h + .095), (x - .15, 1.14, h + .095), (x + .15, 1.14, h + .095), (x + .15, .96, h + .095)])
     d = (b - a) / L; return once(mirror(g, L), 'billboard', H, (*a, zr), math.atan2(d[1], d[0]))
 
 
@@ -639,7 +719,7 @@ def sigped(s='green'):
 @item
 def sigbox():
     """信号の制御箱(柱つけ)と押しボタン"""
-    g = G(); g.box('ac', (0, .20, 1.55), (.42, .28, .75), .015); g.box('ac2', (0, .345, 1.55), (.36, .012, .66), .004); g.box('dark', (.13, .355, 1.5), (.03, .02, .10), .004)
+    g = G(); g.box('ac', (0, .20, 1.55), (.42, .28, .75), .015); g.box('ac2', (0, .345, 1.55), (.36, .012, .66), .004); g.box('dark', (.13, .355, 1.5), (.03, .02, .10), .004); [g.tube('galv', [(-.185, .345, z - .04), (-.185, .345, z + .04)], .009, 6) for z in (1.3, 1.8)]; g.box('ac', (0, .20, 1.94), (.46, .33, .03), .008)
     for z in (1.3, 1.8): g.lathe('galv', [(.085, -.02), (.085, .02)], (0, 0, z), 12)
     g.tube('dark', [(.1, .2, 1.18), (.1, .1, .9), (.06, .02, .6), (.06, .02, .1)], .018, 5); g.box('yellow', (0, -.12, 1.05), (.16, .11, .30), .02); g.box('red', (0, -.178, 1.02), (.05, .012, .05), .005); g.box('white', (0, -.177, 1.13), (.11, .006, .05), 0); return g
 
@@ -689,7 +769,7 @@ def guide(v=0):
     for z in (5.35, 6.65): g.tube('galv', [(0, 0, z), (2.9, 0, z)], .05, 8)
     x = 1.95; g.box('white', (x, .09, 6.0), (3.4, .05, 1.9), .02); g.box('blue', (x, .118, 6.0), (3.32, .006, 1.82), 0)
     for i in range(4): g.box('galv', (x - 1.2 + i * .8, .045, 6.0), (.06, .04, 1.8), .004)
-    y = .125; W = lambda *P: g.plate('white', P, y - .002, y, (x, 6.0)); W((.09, -.75), (-.09, -.75), (-.09, .30), (-.22, .30), (0, .62), (.22, .30), (.09, .30)) if v == 0 else W((.09, -.75), (-.09, -.75), (-.09, .1), (.09, .1)); W((.95, -.10), (.95, .08), (.08, .08), (.08, -.10)); W((.92, -.24), (.92, .22), (1.22, -.01)); W((-.95, -.10), (-.95, .08), (-.08, .08), (-.08, -.10)); W((-.92, -.24), (-.92, .22), (-1.22, -.01))
+    y = .125; W = lambda *P: g.plate('white', P, y - .002, y, (x, 6.0)); W(*(((.09, -.75), (-.09, -.75), (-.09, -.10), (-.92, -.10), (-.92, -.24), (-1.22, -.01), (-.92, .22), (-.92, .08), (-.09, .08), (-.09, .30), (-.22, .30), (0, .62), (.22, .30), (.09, .30), (.09, .08), (.92, .08), (.92, .22), (1.22, -.01), (.92, -.24), (.92, -.10), (.09, -.10)) if v == 0 else ((.09, -.75), (-.09, -.75), (-.09, -.10), (-.92, -.10), (-.92, -.24), (-1.22, -.01), (-.92, .22), (-.92, .08), (.92, .08), (.92, .22), (1.22, -.01), (.92, -.24), (.92, -.10), (.09, -.10))))
     A = [('原宿', 'Harajuku'), ('道玄坂', 'Dogenzaka'), ('宮益坂', 'Miyamasuzaka')] if v == 0 else [('渋谷駅', 'Shibuya Sta.'), ('神泉', 'Shinsen'), ('青山', 'Aoyama')]
     for (j, e), (tx, tz) in zip(A, ((.0, .74), (1.12, .52), (-1.10, .52))): g.text('white', j, (x + tx, y + .002, 6.0 + tz), .22); g.text('white', e, (x + tx, y + .002, 5.83 + tz), .095)
     return g
@@ -749,7 +829,8 @@ def bins(v=0):
 def bench(v=0):
     """0=背なしの石と木 1=バス停の座面"""
     g = G()
-    if v == 0:
+    if v == 2: pp.bench(0, 0, -1); g.parts(pp.B)                               # 背もたれつき(アセット庫 sky_shop)
+    elif v == 0:
         for x in (-.75, .75): g.box('granite', (x, 0, .19), (.22, .44, .38), .02)
         for i in range(5): g.box('wood', (0, -.18 + i * .09, .41), (2.0, .078, .045), .01)
         for x in (-.33, .33): g.tube('steel', [(x, -.2, .43), (x, -.2, .60), (x, .2, .60), (x, .2, .43)], .016, 6)
@@ -765,12 +846,14 @@ def planter(v=0):
     """植栽ます。0=1.8×0.9 石 1=丸い鉢 2=店先の細長い鉢"""
     g = G()
     if v == 0:
-        for sx, sy, w, d in ((0, 1, 1.8, .14), (0, -1, 1.8, .14), (1, 0, .14, .9), (-1, 0, .14, .9)): g.box('granite', (sx * .83, sy * .38, .20), (w, d, .40), .025)
+        for sx, sy, w, d in ((0, 1, 1.8, .14), (0, -1, 1.8, .14), (1, 0, .13, .64), (-1, 0, .13, .64)): g.box('granite', (sx * .83, sy * .38, .20), (w, d, .40), .025)
         g.box('soil', (0, 0, .28), (1.56, .64, .1), 0); leaves(g, 2600, lambda r: hull(r, .74, .31, .30, .86), .045, 3); g.box('soil', (0, 0, .52), (1.2, .40, .4), .05); leaves(g, 260, lambda r: (r.uniform(-.7, .7), r.choice((-1, 1)) * r.uniform(.26, .32), .37 + r.random() * .05), .03, 5, 'cloth_w')
     elif v == 1: g.lathe('conc', [(.24, 0), (.30, .06), (.36, .46), (.38, .48), (.38, .52), (.33, .52), (.31, .44), (0, .44)], n=22); leaves(g, 1500, lambda r: tuple(np.add(hull(r, .40, .40, .45, 1.15), 0)), .05, 4); g.ell('soil', (0, 0, .78), (.26, .26, .26), 10, 6)
     else:
-        g.box('brown', (0, 0, .2), (.9, .28, .40), .015); g.box('soil', (0, 0, .4), (.84, .22, .02), 0); leaves(g, 1300, lambda r: hull(r, .42, .13, .40, 1.05), .05, 6)
-        for x in (-.28, 0, .28): g.tube('wood', [(x, 0, .38), (x * 1.05, 0, .85)], .012, 5)
+        if v == 3: pp.planter(0, 0, 0); g.parts(pp.B); return g                # 木の箱と草花(アセット庫 sky_shop)
+        g.box('brown', (0, 0, .2), (.9, .28, .40), .015); g.box('soil', (0, 0, .4), (.84, .22, .02), 0); q = random.Random(9)
+        for x, f, k in ((-.30, pp.plant_shrub, 1.25), (-.10, pp.plant_broad, .62), (.12, pp.plant_shrub, 1.4), (.32, pp.plant_narrow, .8)): f((x, 0, .4), q, k)
+        g.parts(pp.B)
     return g
 
 
@@ -782,7 +865,7 @@ def trafo(v=0):
         for x in (-.27, .27):
             g.box(m, (x, sy * .228, .80), (.52, .016, 1.26), .005)
             for i in range(6): g.box('dark', (x, sy * .238, 1.18 + i * .035), (.34, .006, .012), 0)
-        g.box('dark', (.03, sy * .245, .85), (.03, .02, .12), .004)
+        g.box('galv', (.03, sy * .238, .85), (.055, .01, .20), .003); g.box('dark', (.03, sy * .25, .85), (.026, .024, .12), .005); [g.tube('galv', [(x, sy * .24, z - .05), (x, sy * .24, z + .05)], .011, 6) for x in (-.525, .525) for z in (.35, 1.25)]
     g.box('yellow', (-.27, .24, .98), (.13, .004, .13), 0); g.text('navy', '高圧危険', (.27, .24, .98), .07); return g
 
 
@@ -824,8 +907,9 @@ def nobori(c='red', t='営業中'):
 
 @item
 def astand(v=0):
-    """0=A型の立て看板 1=メニュー台 2=光る電飾スタンド"""
+    """0=A型の立て看板 1=メニュー台 2=光る電飾スタンド 3=黒板(アセット庫 sky_shop)"""
     g = G()
+    if v == 3: pp.a_sign(0, 0, 'red', .95, .55); g.parts(pp.B); return g
     if v == 0:
         for s in (1, -1):
             P = lambda x, z: (x, s * (.26 - z * .22), z); g.add('wood', [P(-.28, .03), P(.28, .03), P(.28, 1.02), P(-.28, 1.02)], [(0, 1, 2, 3) if s < 0 else (3, 2, 1, 0)])
@@ -840,6 +924,12 @@ def astand(v=0):
         g.tube('dark', [(0, -.02, 1.32), (0, .02, 1.42), (0, .10, 1.43)], .008, 5); g.box('l_warm', (0, .10, 1.415), (.12, .04, .02), .005)
     else: g.box('dark', (0, 0, .06), (.5, .34, .12), .02); g.box('galv', (0, 0, .82), (.48, .2, 1.4), .02); [g.box('l_face', (0, s * .102, .82), (.42, .006, 1.32), 0) for s in (1, -1)]; g.box('l_red', (0, .107, 1.30), (.42, .004, .30), 0); g.text('white', '喫茶', (0, .111, 1.30), .19); g.text('navy', '軽食', (0, .108, .96), .14); g.text('navy', '二階へどうぞ', (0, .108, .70), .065); g.plate('red', [(-.06, -.05), (.06, -.05), (0, .07)], .10, .109, (0, .48))
     return g
+
+
+@item
+def table():
+    """店先の丸テーブルと椅子(アセット庫 sky_shop)"""
+    pp.table_set(0, 0, random.Random(1)); g = G(); g.parts(pp.B); return g
 
 
 @item
@@ -1057,7 +1147,7 @@ def ringfence(r=2):
     return g
 
 
-SIZE = {'vending': .5, 'bins': .55, 'nobori': .25, 'astand': .35, 'planter': .5, 'stuff': .55, 'trafo': .65, 'board': 1., 'bench': 1., 'polecam': .2, 'hydrant': .2, 'sign': .2, 'guide': .25, 'bollard': .15, 'split': .5, 'lamp': .25, 'buspole': .3, 'subsign': .35}
+SIZE = {'vending': .5, 'bins': .55, 'nobori': .25, 'astand': .35, 'table': .62, 'planter': .5, 'stuff': .55, 'trafo': .65, 'board': 1., 'bench': 1., 'polecam': .2, 'hydrant': .2, 'sign': .2, 'guide': .25, 'bollard': .15, 'split': .5, 'lamp': .25, 'buspole': .3, 'subsign': .35}
 
 
 def seg(p, a, b):
@@ -1159,7 +1249,7 @@ def street(C, root, night, H):
         p = (R.uniform(-62, 44), R.uniform(-14, 13)); not any(seg(p, *x[:2]) < x[2] / 2 + .8 for x in H.CROSS) and not any(inside(P, p) or edge_dist(P, np.array(p)) < .8 for P in SW.values()) and put(('lid', 0), H, *p, .013, R.uniform(0, 6))
     for k in ('nw', 'ne', 'se', 'sw'):                                         # 広場のベンチ・掲示板、歩道の弱電の蓋
         P = SW[k]; lo, hi = P.min(0), P.max(0)
-        for key, n in ((('lid', 1), 14), (('bench', 0), 7 if k == 'se' else 2), (('board', 0), 2), (('board', 1), 2), (('planter', 1), 4)):
+        for key, n in ((('lid', 1), 14), (('bench', 0), 4 if k == 'se' else 1), (('bench', 2), 4 if k == 'se' else 1), (('planter', 3), 2), (('board', 0), 2), (('board', 1), 2), (('planter', 1), 4)):
             for _ in range(n * 8):
                 p = np.array((R.uniform(lo[0], hi[0]), R.uniform(lo[1], hi[1])))
                 if not inside(P, p) or edge_dist(P, p) < 1.6 or math.hypot(*p) > 85: continue
@@ -1184,11 +1274,13 @@ def street(C, root, night, H):
                 p = a + d * s; r = R.random(); K = None
                 if not free(p, 1.2): s += 2.; continue
                 if r < (.10 if big else .20): K, o = ('vending', R.choice(('red', 'white', 'blue')), R.randrange(2)), .46
-                elif r < .30: K, o = ('astand', R.randrange(3)), .75
+                elif r < .30: K, o = ('astand', R.randrange(4)), .75
                 elif r < .40: K, o = ('nobori', *R.choice((('red', '営業中'), ('green', '新茶あり'), ('navy', '大売出し')))), .55
                 elif r < .50: K, o = ('planter', R.choice((1, 2, 2))), .45
                 elif r < .62 and not big: K, o = ('stuff', R.choice((0, 1, 2, 4, 4, 5, 3))), .45
                 elif r < .70 and not big: K, o = ('split', 0), .32
+                elif r < .76: K, o = ('table',), .45
+                elif r < .80: K, o = ('planter', 3), .50
                 if K:
                     q = p + n * o; w = SIZE[K[0]]
                     if place(K, q, n, w, True):
