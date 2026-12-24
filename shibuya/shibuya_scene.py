@@ -25,7 +25,10 @@ for b in C['buildings']:
     BLD.setdefault(b['id'], b)
 
 
-def log(*a): print('SHIBUYA', *a, flush=True)
+def log(*a):
+    try: import resource; g = '%.1fGB' % (resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1048576)
+    except ImportError: g = ''
+    print('SHIBUYA', *a, g, flush=True)
 
 
 # ---------------------------------------------------------------- 材質

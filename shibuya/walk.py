@@ -29,7 +29,7 @@ class Crowd:
 
     def add(s, x, y, z, angs, within=None, stand=False):
         """angs の向きを順に試し、10秒間なににもぶつからず歩ける向きで歩かせる"""
-        r = s.r; k = r.randrange(len(s.P)); p = s.P[k]; size = r.uniform(.97, 1.03); c = r.uniform(.86, 1.10); v = p['stride'] * size * c / 24
+        r = s.r; k = r.randrange(len(s.P)); p = s.P[k]; size = r.uniform(.97, 1.03); c = 1.; v = p['stride'] * size * c / 24
         for a in [] if stand else angs:
             q = np.array([x, y]) + np.outer(T * v, (-math.sin(a), math.cos(a)))
             if s.ok(q, within): break
@@ -38,7 +38,7 @@ class Crowd:
             a, v, c = angs[0], 0., 0.; q = np.repeat([[x, y]], len(T), 0)
             if not s.ok(q, within): return False
         up = np.any([inside(S, q) for S in s.S], 0); h = np.where(up, .15, z); j = np.flatnonzero(h != h[0]); f = float(T[j[0]]) if len(j) else 1e9
-        s.track[s.n] = q; s.n += 1; s.out.append((k, x, y, float(h[0]), float(h[-1]) if len(j) else float(h[0]), f, a, size, v, r.random() * 24, c)); return True
+        s.track[s.n] = q; s.n += 1; s.out.append((k, x, y, float(h[0]), float(h[-1]) if len(j) else float(h[0]), f, a, size, v, r.randrange(4) * 6., c)); return True   # 歩みは4通り: 1コマに使う形を 30人x4 に抑える(24通りだとメモリが足りない)
 
 
 def at(w, f):
