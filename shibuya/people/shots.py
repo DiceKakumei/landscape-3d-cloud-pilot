@@ -42,12 +42,14 @@ elif kind == 'asset':                                                         # 
         k = p['name']; c = child(k, root); x = -(i % 10) * 1.1; y = -(i // 10) * 5.; me = p['stand'][0]; me.name = k; obs = {}
         for n, g in (('立ち', 0), ('スマホ', 1), ('歩き', 0)):
             o = obs[n] = bpy.data.objects.new(k + '_' + n, me); c.objects.link(o); o.location = (x, y - len(obs) * 1.4, 0); o['stride_m'] = p['stride']; o['height_m'] = p['height']; o['sex'] = p['sex']
-        for j, q in enumerate([me, p['stand'][1]] + p['walk']):                  # 1つのメッシュに 立ち・スマホ・歩き24コマ をシェイプキーで持つ。座標は0.24mm刻みに丸めて圧縮を効かせる
-            v = np.empty(len(q.vertices) * 3, np.float32); q.vertices.foreach_get('co', v); kb = obs['立ち'].shape_key_add(name=('立ち', 'スマホ')[j] if j < 2 else '歩き%02d' % (j - 1), from_mix=False); kb.points.foreach_set('co', np.round(v * 4096) / 4096 if j else v)
+        for j, q in enumerate([me, p['stand'][1]] + p['walk']):                  # 1つのメッシュに 立ち・スマホ・歩き24コマ をシェイプキーで持つ。座標は0.49mm刻み(頭は0.24mm)に丸めて圧縮を効かせる
+            v = np.empty(len(q.vertices) * 3, np.float32); q.vertices.foreach_get('co', v); q_ = np.repeat(np.where(v[2::3] > .82 * p['height'], 4096, 2048), 3); kb = obs['立ち'].shape_key_add(name=('立ち', 'スマホ')[j] if j < 2 else '歩き%02d' % (j - 1), from_mix=False); kb.points.foreach_set('co', np.round(v * q_) / q_ if j else v)
+            kb.value = 0.
             if j < 2: continue
             f = j - 1
             for t, w in sorted({1: float(f == 1), 25: float(f == 1), max(f - 1, 1): float(f == 1), f: 1., f + 1: 0. if f < 24 else 0., **({24: 0.} if f == 1 else {})}.items()): kb.value = w; kb.keyframe_insert('value', frame=t)
         for n, g in (('立ち', 0), ('スマホ', 1)): obs[n].show_only_shape_key = True; obs[n].active_shape_key_index = g
+        obs['歩き'].show_only_shape_key = False
         ac = me.shape_keys.animation_data.action; ac.name = k + '_歩き'
         for fc in ac.layers[0].strips[0].channelbag(me.shape_keys.animation_data.action_slot).fcurves:
             fc.modifiers.new('CYCLES')
@@ -58,7 +60,7 @@ elif kind == 'asset':                                                         # 
     def low(o, f): sc.frame_set(f); e = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).data; v = np.empty(len(e.vertices) * 3, np.float32); e.vertices.foreach_get('co', v); return v.reshape(-1, 3)
     for i, c in enumerate(root.children):
         O = {o.name.rsplit('_', 1)[1]: o for o in c.objects}; me = O['歩き'].data; assert len(O) == 3 and len(me.shape_keys.key_blocks) == 26 and me.materials and all(me.materials), c.name
-        for f in (1, 7, 24, 31): e = np.abs(low(O['歩き'], f) - np.array([q.co for q in me.shape_keys.key_blocks['歩き%02d' % ((f - 1) % 24 + 1)].points])).max(); assert e < 2e-4, (c.name, f, e)      # 31コマ目=2周目の7コマ目
+        for f in (1, 7, 24, 31): e = np.abs(low(O['歩き'], f) - np.array([q.co for q in me.shape_keys.key_blocks['歩き%02d' % ((f - 1) % 24 + 1)].points])).max(); assert e < 3e-4, (c.name, f, e)      # 31コマ目=2周目の7コマ目
         for n in ('立ち', 'スマホ'): assert np.abs(low(O[n], 7) - np.array([q.co for q in me.shape_keys.key_blocks[n].points])).max() < 1e-5, n
     print('PEOPLE reopen OK 人', len(root.children), 'メッシュ', len(D.meshes), '材質', len(D.materials), '外部', len(D.libraries), '画像', [(m.name, bool(m.packed_file)) for m in ims], '三角形', sum(len(q.vertices) - 2 for c in root.children for q in c.objects[0].data.polygons), flush=True)
     W = D.worlds.new('w'); sc.world = W; W.use_nodes = True; bg = next(n for n in W.node_tree.nodes if n.type == 'BACKGROUND'); studio(); bg.inputs[1].default_value = 1.; ground((.42, .42, .42)); sc.render.engine = 'CYCLES'; sc.cycles.samples = int(spp); sc.cycles.use_denoising = True; sc.view_settings.view_transform = 'AgX'; sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 92
