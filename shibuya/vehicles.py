@@ -25,14 +25,14 @@ def M(name, col, rough=.5, metal=0., day=0., night=0., ecol=None, coat=0., inner
         nt.links.new(nb.m('MULTIPLY', metal, nb.m('SUBTRACT', 1., g.outputs['Backfacing'])), b.inputs['Metallic'])
         if NIGHT: b.inputs['Emission Color'].default_value = (*inner, 1); nt.links.new(nb.m('MULTIPLY', g.outputs['Backfacing'], .5 if sum(inner) > 1 else 0.), b.inputs['Emission Strength'])
     if dirt:                                                                    # 上面は水あかの筋、すそは泥はね(控えめ)
-        A = nb.m; o = nb.node('ShaderNodeTexCoord').outputs['Object']; x, y, z = nb.sep(o); f = A('MULTIPLY', nb.sstep(nb.noise(nb.vec(A('MULTIPLY', x, 3.), A('MULTIPLY', y, .7), A('MULTIPLY', z, .7)), 1., 5., .62), .42, .74), dirt)
+        A = nb.m; o = nb.node('ShaderNodeTexCoord').outputs['Object']; x, y, z = nb.sep(o); f = A('MULTIPLY', nb.sstep(nb.noise(nb.vec(A('MULTIPLY', x, 7.), A('MULTIPLY', y, .9), A('MULTIPLY', z, 2.)), 1., 5., .62), .42, .74), dirt)
         f = A('ADD', f, A('MULTIPLY', A('SUBTRACT', 1., nb.sstep(z, .15, .75)), min(.35, dirt * 2)), clamp=True); q = b.inputs['Base Color']; src = q.links[0].from_socket if q.links else nb.rgb(col); nt.links.new(nb.vmix(src, nb.vop('MULTIPLY', src, nb.rgb((.42, .38, .33))), f), q); nt.links.new(A('ADD', rough, A('MULTIPLY', f, .3)), b.inputs['Roughness'])
     nt.links.new(b.outputs[0], out.inputs[0])
     if e and not sample or inner: m.cycles.emission_sampling = 'NONE'
     MATS[name] = m; return m
 
 
-def glass(name='glass', tint=(.50, .56, .55), refl=.05):
+def glass(name='glass', tint=(.74, .80, .79), refl=.0):
     """向こうが透ける窓。色つきの素通し+映り込み(屈折なし)"""
     if name in MATS: return MATS[name]
     m, nt, out = bk.new_material('veh_' + name); nb = bk.NB(nt); t = nb.node('ShaderNodeBsdfTransparent'); t.inputs[0].default_value = (*tint, 1); s = nb.node('ShaderNodeBsdfAnisotropic'); s.inputs['Roughness'].default_value = .03
@@ -47,7 +47,7 @@ def dark(): return M('under', (.018, .018, .02), .8)
 def chrome(): return M('chrome', (.72, .73, .75), .12, 1.)
 def alloy(): return M('alloy', (.55, .56, .58), .28, .9)
 def plastic(): return M('plastic', (.09, .09, .095), .6)
-def headl(): return M('headl', (.92, .94, .96), .12, 0., .35, 22., (1., .95, .86), sample=True)
+def headl(): return M('headl', (.62, .64, .67), .08, .3, 0., 22., (1., .95, .86), sample=True)
 def taill(): return M('taill', (.45, .012, .012), .18, 0., .12, 7., (1., .03, .02), coat=.8, sample=True)
 def lens(): return M('lens', (.33, .34, .36), .08, .5, coat=1.)
 def redlens(): return M('redlens', (.30, .008, .01), .15, 0., 0., .5, (1., .02, .015), coat=1.)
@@ -270,14 +270,14 @@ def wheel(g, x, y, r, w, style='alloy', n=28):
 
 def seat(g, x, y, z, w=.50, m=None, tall=.62, d=.48, rake=.18, head=True, r=.045):
     """座面・背もたれ・枕。(x,y)=座面の中心、前が +Y"""
-    m = m or cloth('dark', (.055, .055, .06)); g.box((x, y, z), (w, d, .13), m, r); g.rbox((x, y - d / 2 - .02 - tall * rake / 2, z + tall / 2), (w * .96, .11, tall), m, r, rx=rake)
+    m = m or cloth('dark', (.12, .12, .125)); g.box((x, y, z), (w, d, .13), m, r); g.rbox((x, y - d / 2 - .02 - tall * rake / 2, z + tall / 2), (w * .96, .11, tall), m, r, rx=rake)
     if head: g.rbox((x, y - d / 2 - .04 - tall * rake, z + tall + .10), (w * .52, .09, .17), m, .035, rx=rake)
 
 
-def number(g, c, face, big=False, col=None, no='12-34'):
+def number(g, c, face, big=False, col=None, no='12-34', txt=None):
     """ナンバープレート(架空の番号)。face=1 前、-1 後ろ"""
     w, h = (.44, .22) if big else (.33, .165); g.box(c, (w, .012, h), col or plate(), .004); r = (-face, 0, 0); y = c[1] + face * .0075
-    g.text(no, (c[0] - r[0] * w * .06 + r[0] * .0, y, c[2] - h * .13), h * .62, ink(), r); g.text('渋谷 500', (c[0], y, c[2] + h * .32), h * .22, ink(), r)
+    g.text(no, (c[0] - r[0] * w * .06 + r[0] * .0, y, c[2] - h * .13), h * .62, txt or ink(), r); g.text('渋谷 500', (c[0], y, c[2] + h * .32), h * .22, txt or ink(), r)
 
 
 def torus(g, c, R, r, m, tilt=0., n=18):
@@ -357,6 +357,7 @@ def body(g, p, pm, cap_r=True):
                 if a < d < b: return k if c == 'k' else pm
             return gl if d < pvt else gp
         if i == n0 and p['gs'] - .2 < d < p['ge']: return k                      # 窓下のゴム
+        if p.get('tldrop') and i in (n0 + 1, n0 + 2, n0 + 3) and d > rr + .05: return (taill() if i == n0 + 2 and (d * 100 % 9) < 6 else redlens()) if d < L - e0 - .03 else pm
         if i > n0 + 5: return gl if cowl < d < head else gp if rr < d < back else pm
         if p.get('clad') and (i < 2 or i < 4 and min(abs(d - dw) for dw in p['ax']) < ra + .05): return plastic()
         return k if i == 0 else pm
@@ -376,7 +377,7 @@ def hit_box(g, bv, way, a, b, size, m, out=0., r=.01):
 
 
 def interior(g, p, W, T, B):
-    L = p['L']; Y = lambda d: L / 2 - d; w = p['W']; fl = p['gc'] + .13; cowl = p['cowl']; dk = M('cabin', (.05, .05, .055), .8); end = p.get('floor', L - .25)
+    L = p['L']; Y = lambda d: L / 2 - d; w = p['W']; fl = p['gc'] + .13; cowl = p['cowl']; dk = M('cabin', (.10, .10, .105), .8); end = p.get('floor', L - .25)
     g.box((0, Y((cowl + end) / 2 - .05), fl), (w - .20, end - cowl + .1, .06), dk, 0); zc = B(cowl) - .03
     g.box((0, Y(cowl + .28), zc - .06), (w - .24, .46, .24), M('dash', (.035, .035, .04), .7), .06); g.box((.0, Y(cowl + .50), zc - .02), (.24, .05, .15), M('navi', (.02, .03, .04), .1, 0., .0, .8, (.15, .3, .5)), .012)
     x = w * .215; y0 = p['seats'][0]; torus(g, (x, Y(y0 - .52), p['sz'] + .38), .185, .014, black(), .45); g.tube([(x, Y(y0 - .52), p['sz'] + .38), (x, Y(cowl + .4), zc - .12)], .03, black(), 6)
@@ -397,18 +398,21 @@ def car(name, pm, lamp=None):
     ln, hd = lens(), headl(); decal(g, bv, 'f', p['hl'], M('lampbase', (.06, .062, .066), .1, coat=1.), .004, 9, 4, .25, True); q = np.array(p['hl'], float); mid = lambda u, v: tuple((q[0] * (1 - u) + q[1] * u) * (1 - v) + (q[3] * (1 - u) + q[2] * u) * v)
     for u in (.32, .62):
         c = np.array(mid(u, .5)); h = (mid(u, 1.)[1] - mid(u, 0.)[1]) * .34; decal(g, bv, 'f', [(c[0] - h * 1.15, c[1] - h), (c[0] + h * 1.15, c[1] - h), (c[0] + h * 1.15, c[1] + h), (c[0] - h * 1.15, c[1] + h)], hd, .009, 4, 4, .95, True)
-    line(g, bv, 'f', [mid(u, .08) for u in np.linspace(.04, .96, 8)], .016, M('drl', (.9, .92, .95), .2, 0., .9, 6., (1., 1., 1.)), .008, .06, True); decal(g, bv, 'f', [mid(.80, .25), mid(.95, .3), mid(.95, .85), mid(.80, .85)], amber(), .008, 3, 2, .3, True)
+    line(g, bv, 'f', [mid(u, .08) for u in np.linspace(.04, .96, 8)], .016, M('drl', (.8, .82, .85), .2, 0., .15, 6., (1., 1., 1.)), .008, .06, True); decal(g, bv, 'f', [mid(.80, .25), mid(.95, .3), mid(.95, .85), mid(.80, .85)], amber(), .008, 3, 2, .3, True)
     for Q, bars, br in ((p['gr'], 3, chrome() if name in ('minivan', 'taxi', 'sedan') else plastic()), (p['lo'], 2, plastic())):
         decal(g, bv, 'f', Q, seam, .003, 14, 4, .10); a, b, c, d = np.array(Q, float); h = c[1] - b[1]; nb_ = max(1, int(h / .055))
         for i in range(nb_): v = (i + .5) / nb_; line(g, bv, 'f', [a + (d - a) * v + (.03, 0), b + (c - b) * v - (.03, 0)], .014, br, .009)
     decal(g, bv, 'f', [(hw * .72, .30), (hw * .86, .32), (hw * .86, .42), (hw * .72, .42)], k, .004, 4, 3, .3, True); decal(g, bv, 'f', [(hw * .75, .335), (hw * .82, .335), (hw * .82, .395), (hw * .75, .395)], ln, .008, 3, 3, .9, True)
-    P, _ = cast(bv, 'f', 0, .44 if name != 'minivan' else .36); green = M('plate_green', (.02, .22, .10), .45, 0., 0., .15); pcol = green if lamp or p.get('cargo') else M('plate_y', (.80, .62, .05), .45, 0., 0., .2) if p.get('kei') else None; number(g, (0, P.y + .016, P.z), 1, col=pcol)
+    P, _ = cast(bv, 'f', 0, .44 if name != 'minivan' else .36); green = M('plate_green', (.02, .22, .10), .45, 0., 0., .15); pcol = green if lamp or p.get('cargo') else M('plate_y', (.80, .62, .05), .45, 0., 0., .2) if p.get('kei') else None; pt = plate() if pcol is green else black() if p.get('kei') else None; number(g, (0, P.y + .016, P.z), 1, col=pcol, txt=pt)
     # 後ろ
-    decal(g, bv, 'r', p['tl'], redlens(), .004, 6, 6, .2, True); q = np.array(p['tl'], float); tall = p.get('tldrop'); decal(g, bv, 'r', [mid(.12, .45 if not tall else .62), mid(.9, .45 if not tall else .62), mid(.9, .85), mid(.12, .85)], taill(), .008, 5, 3, .2, True); decal(g, bv, 'r', [mid(.12, .12), mid(.55, .12), mid(.55, .32), mid(.12, .32)], ln, .008, 3, 2, .2, True)
+    q = np.array(p['tl'], float); tall = p.get('tldrop')
+    if not tall: decal(g, bv, 'r', p['tl'], redlens(), .004, 6, 6, .2, True); decal(g, bv, 'r', [mid(.12, .45), mid(.9, .45), mid(.9, .85), mid(.12, .85)], taill(), .008, 5, 3, .2, True); decal(g, bv, 'r', [mid(.12, .12), mid(.55, .12), mid(.55, .32), mid(.12, .32)], ln, .008, 3, 2, .2, True)
     zb = B(L - .1); P, _ = cast(bv, 'r', 0, .74 if p['back'] < L - .25 or tall else .70)
-    decal(g, bv, 'r', [(-.24, P.z - .11), (.24, P.z - .11), (.24, P.z + .11), (-.24, P.z + .11)], k, .003, 6, 3, .1); number(g, (0, P.y - .014, P.z), -1, col=pcol); line(g, bv, 'r', [(-.36, P.z + .135), (.36, P.z + .135)], .03, chrome(), .008)
+    decal(g, bv, 'r', [(-.24, P.z - .11), (.24, P.z - .11), (.24, P.z + .11), (-.24, P.z + .11)], k, .003, 6, 3, .1); number(g, (0, P.y - .014, P.z), -1, col=pcol, txt=pt); line(g, bv, 'r', [(-.36, P.z + .135), (.36, P.z + .135)], .03, chrome(), .008)
     decal(g, bv, 'r', [(-hw * .72, .24), (hw * .72, .24), (hw * .68, .40), (-hw * .68, .40)], plastic(), .004, 12, 3, .1); decal(g, bv, 'r', [(hw * .74, .45), (hw * .88, .45), (hw * .88, .485), (hw * .74, .485)], redlens(), .006, 3, 1, 0, True); line(g, bv, 'r', [(-hw * .92, .565), (hw * .92, .565)], .008, seam)
-    d = p['rr'] + .05; line(g, bv, 't', [(-.16, Y(d)), (.16, Y(d))], .02, redlens(), .006)
+    d = p['rr'] + .05
+    if tall: line(g, bv, 'r', [(-.13, T(d) - .03), (.13, T(d) - .03)], .02, redlens(), .008)
+    else: line(g, bv, 't', [(-.13, Y(d)), (.13, Y(d))], .02, redlens(), .006)
     g.tube([(-hw * .5, Y(L) + .10, .24), (-hw * .5, Y(L) + .01, .235)], .026, chrome(), 8)
     # 分割線(ボンネット・ドア・バックドア)
     d0, d1, d2 = p['doors']; zs = p['gc'] + .10; b0 = p['ax'][0] + r + .07; b1 = p['ax'][1] - r - .06
@@ -418,13 +422,12 @@ def car(name, pm, lamp=None):
         for d in (d1 - .16, d2 - .16 if name not in ('minivan', 'kei', 'taxi', 'van') else d1 + .16):
             z = B(d) - .13; decal(g, bv, way, [(Y(d) - .10, z - .025), (Y(d) + .10, z - .025), (Y(d) + .10, z + .025), (Y(d) - .10, z + .025)], seam, .002, 3, 2, .8); hit_box(g, bv, way, Y(d), z + .008, (.026, .19, .024), pm if name != 'taxi' else chrome(), .016, .008)
         if name in ('minivan', 'kei', 'taxi', 'van'): line(g, bv, way, [(Y(d1 + .2), B(d2) - .10), (Y(p['ge']), B(d2) - .10)], .016, seam)
-        line(g, bv, way, [(Y(b0), zs + .05), (Y(b1), zs + .05)], .012, seam)
         z = B(p['gs'] + .1); dm = p['gs'] + .06; x = s * (W(dm) + .10); g.tube([(s * (W(dm) - .06), Y(dm), z + .01), (x, Y(dm) - .01, z + .05)], .02, k, 6)      # ドアミラー
         g.pod([((x, Y(dm) + .085, z + .085), .035, .03, 2.4), ((x, Y(dm) + .06, z + .085), .085, .06, 2.8), ((x, Y(dm), z + .085), .105, .075, 3.2), ((x, Y(dm) - .035, z + .085), .10, .072, 3.4)], pm, 12); g.box((x, Y(dm) - .04, z + .085), (.17, .008, .115), chrome(), .003); g.box((x + s * .02, Y(dm) + .055, z + .10), (.14, .05, .014), amber(), .004)
     z = p['cowl'] - .06; line(g, bv, 't', [(W(.2) * .80, Y(.16)), (W(z) * .845, Y(z * .55)), (W(z) * .85, Y(z))], .008, seam, both=True); line(g, bv, 't', [(-W(.2) * .80, Y(.16)), (0, Y(.10)), (W(.2) * .80, Y(.16))], .008, seam)
     decal(g, bv, 't', [(-hw * .78, Y(p['cowl'] + .015)), (hw * .78, Y(p['cowl'] + .015)), (hw * .78, Y(p['cowl'] - .06)), (-hw * .78, Y(p['cowl'] - .06))], k, .003, 12, 2, .1)
     for a, b in ((-.62, .02), (.06, .66)): line(g, bv, 't', [(a * hw / .87, Y(p['cowl'] + .02)), (b * hw / .87, Y(p['cowl'] + .10))], .016, k, .012)
-    if p.get('tldrop') or p['back'] > L - .5: line(g, bv, 'r', [(-hw * .10, B(p['back']) + .06), (-hw * .45, B(p['back']) + .10)], .014, k, .010); decal(g, bv, 't', [(-hw * .60, Y(p['rr'] + .04)), (hw * .60, Y(p['rr'] + .04)), (hw * .60, Y(p['rr'] - .10)), (-hw * .60, Y(p['rr'] - .10))], pm, .014, 10, 3, .1)
+    if p.get('tldrop') or p['back'] > L - .5: line(g, bv, 'r', [(-hw * .10, B(p['back']) + .06), (-hw * .45, B(p['back']) + .10)], .014, k, .010); decal(g, bv, 't', [(-hw * .60, Y(p['rr'] + .0)), (hw * .60, Y(p['rr'] + .0)), (hw * .60, Y(p['rr'] - .12)), (-hw * .60, Y(p['rr'] - .12))], pm, .010, 10, 3, .1)
     a, b = p['head'] + .04, p['rr'] - .06; xr = cast(bv, 'l', Y((a + b) / 2), H - .06)[0]; xr = abs(xr.x) - .045 if xr else hw * .7; line(g, bv, 't', [(xr, Y(a)), (xr, Y(b))], .018, seam, .0015, both=True)
     if p.get('rails'): [g.tube([(s * (xr + .01), Y(a + .1), T(a + .1) - .03), (s * (xr + .01), Y(a + .18), T(a + .2) + .02), (s * (xr + .01), Y(b - .15), T(b - .15) + .02), (s * (xr + .01), Y(b), T(b) - .03)], .014, alloy(), 6) for s in (-1, 1)]
     if not lamp: d = p['rr'] - .18; g.pod([((0, Y(d) + .07, T(d) + .004), .012, .008, 2), ((0, Y(d), T(d) + .018), .022, .026, 2), ((0, Y(d) - .06, T(d) + .026), .016, .036, 2)], pm, 8)
@@ -465,8 +468,9 @@ def truck(pm):
 
 
 # ---------------------------------------------------------------- 路線バス(10.5m級ノンステップ: 10.43×2.485×3.045、軸距5.30)
-def bus(name, base, band, band2, dest=('谷07', '神南循環')):
+def bus(name, base, band, band2, roof, dest=('谷07', '神南循環')):
     L, W0, H, r = 10.43, 2.485, 3.045, .478; hw = W0 / 2; ax = (2.40, 7.70); ra = r + .06; g = Geo(); Y = lambda d: L / 2 - d; k, dk, seam = black(), dark(), M('seam', (.006, .006, .007), .9); pw = M('busp_' + name, base, .35, 0., coat=.7, inner=(.55, .55, .52), dirt=.16); pb, pb2 = (M('busp_%s%d' % (name, i), c, .35, 0., coat=.7, inner=(.55, .55, .52), dirt=.16) for i, c in enumerate((band, band2)))
+    pr = M('busp_%s_roof' % name, roof, .4, 0., coat=.4, inner=(.55, .55, .52), dirt=.35)
     gl = glass('glass_bus', (.52, .60, .58)); zr = 2.87                                 # 屋根の面。冷房を載せて 3.045
     Z = [.34, .42, .62, .86, 1.02, 1.20, 1.34, 1.90, 1.96, 2.34, 2.44, 2.62]
     fd, md = (.42, 1.42), (4.35, 5.75)                                                # 前扉・中扉(左側だけ)
@@ -484,6 +488,7 @@ def bus(name, base, band, band2, dest=('谷07', '神南循環')):
         return S + [(w - .045, 2.70 + dz * .6), (w - .10, 2.775 + dz), (w - .20, 2.825 + dz), (w - .40, zr - .018 + dz), (w * .45, zr - .004 + dz), (0, zr + dz)]
     ins = lambda d, R: any(a < d < b for a, b in R)
     def mf(j, i, side):
+        if i >= len(Z): return pr
         d = (D[j] + D[j + 1]) / 2; z = (Z[i] + Z[i + 1]) / 2 if i + 1 < len(Z) else 3.; door = side < 0 and (ins(d, (fd, md)))
         if door and z < 2.44:
             f = (fd[0] + .06 < d < .88 or .96 < d < fd[1] - .06) if d < 2 else (md[0] + .08 < d < 5.01 or 5.09 < d < md[1] - .08); return gl if f and .62 < z < 2.34 else MATS['veh_doorframe']
@@ -510,9 +515,9 @@ def bus(name, base, band, band2, dest=('谷07', '神南循環')):
         for s in (-1, 1): g.add([q for d, z in A for q in ((s * (hw - .02), Y(d), z), (s * (hw - .62), Y(d), z))], [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2)[::s] for i in range(len(A) - 1)], dk); g.add([(s * (hw - .62), Y(d), z) for d, z in A], [tuple(range(len(A)))[::-s]], dk)
     for s in (-1, 1): wheel(g, s * (hw - .17), Y(ax[0]), r, .27, 'bus'); wheel(g, s * (hw - .16), Y(ax[1]), r, .25, 'bus'); wheel(g, s * (hw - .46), Y(ax[1]), r, .25, 'bus', 18)
     # 屋根: 冷房・通風器・非常口・継ぎ目・無線の線
-    ac = M('busac', (.62, .63, .64), .5, dirt=.35); grille = M('acgrille', (.06, .06, .065), .7); y = Y(3.55); g.box((0, y, zr + .075), (1.62, 2.55, .20), ac, .07); [g.box((s * .60, y + e, zr + .172), (.26, .95, .012), grille, .003) for s in (-1, 1) for e in (-.62, .62)]
+    ac = M('busac', (.50, .51, .52), .5, dirt=.35); grille = M('acgrille', (.06, .06, .065), .7); y = Y(3.55); g.box((0, y, zr + .075), (1.62, 2.55, .20), ac, .07); [g.box((s * .60, y + e, zr + .172), (.26, .95, .012), grille, .003) for s in (-1, 1) for e in (-.62, .62)]
     for e in (-.8, 0, .8): g.lathe([(.23, 0), (.22, .012), (.20, .004), (.05, .006), (.001, .008)], (0, y + e, zr + .167), [ac, ac, grille, plastic()], 20, 'z'); [g.rbox((0, y + e, zr + .176), (.40, .012, .004), ac, 0, rz=a) for a in (0, .785, 1.571, 2.356)]
-    g.box((0, Y(1.35), zr + .04), (.72, .72, .09), pw, .03); g.box((0, Y(1.35), zr + .088), (.56, .56, .012), ac, .004); g.box((0, Y(7.35), zr + .04), (.72, .72, .09), pw, .03); g.box((0, Y(7.35), zr + .088), (.60, .60, .012), M('hatch', (.75, .30, .06), .5), .004)
+    g.box((0, Y(1.35), zr + .04), (.72, .72, .09), pr, .03); g.box((0, Y(1.35), zr + .088), (.56, .56, .012), ac, .004); g.box((0, Y(7.35), zr + .04), (.72, .72, .09), pr, .03); g.box((0, Y(7.35), zr + .088), (.60, .60, .012), M('hatch', (.75, .30, .06), .5), .004)
     for d in (5.75, 8.75): g.lathe([(.22, 0), (.22, .05), (.17, .085), (.001, .095)], (0, Y(d), zr - .004), ac, 18, 'z')
     for d in (.75, 2.0, 5.3, 6.5, 8.2, 9.6): line(g, bv, 't', [(-1.12, Y(d)), (1.12, Y(d))], .018, seam, .002, .2)
     line(g, bv, 't', [(.98, Y(.4)), (.98, Y(10.0))], .03, ac, .008, .4, True); g.tube([(.5, Y(.62), zr), (.5, Y(.72), zr + .16)], .006, k, 5); line(g, bv, 't', [(.52, Y(5.0)), (.52, Y(9.4))], .035, ac, .014, .4)
@@ -596,7 +601,7 @@ def scooter(col, name):
     e = 3.; g.pod([((0, .80, .34), .05, .02, 2.2), ((0, .76, .43), .085, .035, 2.2), ((0, .64, .475), .09, .035, 2.2), ((0, .50, .43), .08, .04, 2.2), ((0, .44, .36), .05, .03, 2.2)], pm, 12)          # 前の泥よけ
     g.pod([((0, .50, .30), .16, .03, e), ((0, .545, .45), .20, .05, e), ((0, .53, .62), .185, .06, e), ((0, .46, .80), .13, .06, e), ((0, .42, .90), .10, .05, e)], pm, 14, 'z')                         # 前の盾
     g.pod([((0, .46, .33), .155, .02, e), ((0, .455, .60), .16, .025, e), ((0, .41, .82), .10, .03, e)], pl, 12, 'z'); g.box((0, .22, .275), (.30, .56, .07), pl, .03); g.box((0, .22, .235), (.26, .60, .06), pm, .025)
-    g.pod([((0, -.02, .40), .11, .10, 3), ((0, -.10, .46), .15, .17, 3), ((0, -.30, .50), .165, .19, 2.8), ((0, -.55, .56), .15, .14, 2.6), ((0, -.76, .62), .09, .06, 2.4)], pm, 16); g.pod([((0, .0, .655), .09, .03, 2.6), ((0, -.10, .70), .135, .05, 2.8), ((0, -.35, .725), .15, .05, 2.8), ((0, -.60, .745), .13, .045, 2.6), ((0, -.68, .74), .08, .03, 2.4)], cloth('dark', (.055, .055, .06)), 14)
+    g.pod([((0, -.02, .40), .11, .10, 3), ((0, -.10, .46), .15, .17, 3), ((0, -.30, .50), .165, .19, 2.8), ((0, -.55, .56), .15, .14, 2.6), ((0, -.76, .62), .09, .06, 2.4)], pm, 16); g.pod([((0, .0, .655), .09, .03, 2.6), ((0, -.10, .70), .135, .05, 2.8), ((0, -.35, .725), .15, .05, 2.8), ((0, -.60, .745), .13, .045, 2.6), ((0, -.68, .74), .08, .03, 2.4)], cloth('dark', (.12, .12, .125)), 14)
     g.pod([((0, .50, .90), .07, .045, 2.6), ((0, .46, .935), .13, .055, 2.8), ((0, .38, .94), .13, .05, 2.8), ((0, .33, .925), .08, .03, 2.6)], pm, 14); g.pod([((0, .40, .90), .055, .045, 2.4), ((0, .555, .90), .065, .05, 2.4), ((0, .575, .90), .05, .04, 2.4)], headl(), 12)
     g.tube([(-.31, .30, .95), (-.12, .38, .95), (.12, .38, .95), (.31, .30, .95)], .012, k, 8); [g.tube([(s * .20, .345, .95), (s * .315, .298, .95)], .018, k, 8) for s in (-1, 1)]
     for s in (-1, 1): g.tube([(s * .17, .38, .95), (s * .24, .40, 1.0)], .005, k, 5); g.pod([((s * .245, .425, 1.0), .03, .02, 2.4), ((s * .245, .40, 1.0), .052, .033, 2.6), ((s * .245, .39, 1.0), .048, .030, 2.6)], k, 12); g.box((s * .13, .54, .70), (.06, .03, .04), amber(), .01); g.tube([(s * .045, .50, .62), (s * .065, yf, r)], .014, pl, 6)
@@ -616,7 +621,7 @@ def motorcycle(col, name):
     for x in (-.135, -.045, .045, .135): g.tube([(x, .24, .54), (x, .33, .48), (x * .9, .32, .28), (x * .6 + .02, .16, .185), (.07, -.10, .19)], .017, c, 7)
     g.tube([(.08, -.10, .19), (.14, -.32, .24)], .03, c, 8); g.tube([(.15, -.32, .25), (.165, -.42, .28), (.18, -.86, .40)], [.035, .05, .05], c, 12)
     g.pod([((0, .38, .82), .05, .04, 2.2), ((0, .32, .84), .11, .09, 2.4), ((0, .18, .855), .15, .115, 2.6), ((0, .0, .825), .135, .10, 2.6), ((0, -.14, .775), .08, .055, 2.4)], pm, 18); g.lathe([(.035, 0), (.035, .012), (.001, .014)], (0, .18, .965), c, 14, 'z')
-    g.pod([((0, -.08, .77), .08, .03, 2.6), ((0, -.20, .785), .13, .045, 2.8), ((0, -.42, .795), .145, .05, 2.8), ((0, -.55, .83), .12, .045, 2.6), ((0, -.76, .85), .07, .03, 2.4)], cloth('dark', (.055, .055, .06)), 14); g.pod([((0, -.30, .70), .13, .05, 2.6), ((0, -.60, .74), .12, .055, 2.6), ((0, -.86, .815), .06, .035, 2.4)], pm, 14)
+    g.pod([((0, -.08, .77), .08, .03, 2.6), ((0, -.20, .785), .13, .045, 2.8), ((0, -.42, .795), .145, .05, 2.8), ((0, -.55, .83), .12, .045, 2.6), ((0, -.76, .85), .07, .03, 2.4)], cloth('dark', (.12, .12, .125)), 14); g.pod([((0, -.30, .70), .13, .05, 2.6), ((0, -.60, .74), .12, .055, 2.6), ((0, -.86, .815), .06, .035, 2.4)], pm, 14)
     g.lathe([(.001, -.10), (.06, -.09), (.095, -.02), (.10, .03)], (0, .53, .86), c, 20, 'y'); g.lathe([(.10, .03), (.09, .045), (.001, .055)], (0, .53, .86), headl(), 20, 'y'); [g.lathe([(.045, 0), (.045, .03), (.001, .03)], (s * .055, .44, .965), k, 16, 'z') for s in (-1, 1)]
     g.tube([(-.365, .22, .98), (-.20, .33, 1.0), (.20, .33, 1.0), (.365, .22, .98)], .011, c, 8); [g.tube([(s * .25, .295, .995), (s * .37, .217, .98)], .017, k, 8) for s in (-1, 1)]; strip(g, arc(yf, r, r + .025, 150, 45), .12, pm); strip(g, arc(yr, r, r + .05, 150, 95), .15, k)
     g.box((0, -.88, .76), (.12, .03, .055), taill(), .012); g.box((0, -.92, .56), (.21, .006, .15), plate(), .002); g.text('12-34', (0, -.924, .55), .07, ink()); g.tube([(0, -.80, .72), (0, -.91, .60)], .02, k, 6); g.tube([(-.08, -.14, .22), (-.22, -.08, .012)], .012, k, 6); g.box((.10, (-.2 + yr) / 2, .345), (.015, .46, .06), pl, .005)
@@ -641,17 +646,17 @@ def steel_side(name, dot, doors):
 
 
 LIV = {  # 車体の色分け: side=地、door=扉、bands=[(下,上,色)]、seat=座席、face=顔の下半分
-    'green': dict(dot=(.17, .50, .045), door=(.17, .50, .045), bands=[], seat=(.10, .34, .12), face=(.17, .50, .045)),
+    'green': dict(dot=(.115, .40, .03), door=(.115, .40, .03), bands=[], seat=(.10, .34, .12), face=(.115, .40, .03)),
     'orange': dict(dot=None, door=None, bands=[(1.72, 1.82, (.78, .24, .02)), (1.82, 1.93, (.55, .03, .025)), (3.06, 3.16, (.78, .24, .02))], seat=(.08, .16, .36), face=(.78, .24, .02)),
     'blue': dict(dot=None, door=None, bands=[(1.72, 1.82, (.02, .25, .48)), (1.82, 1.93, (.03, .45, .55)), (3.06, 3.16, (.02, .25, .48))], seat=(.20, .06, .10), face=(.02, .25, .48)),
-    'yellow': dict(dot=None, door=(.88, .56, .02), bands=[(1.40, 3.16, (.88, .56, .02))], seat=(.42, .16, .06), face=(.88, .56, .02))}
+    'yellow': dict(dot=None, door=(.80, .40, .008), bands=[(1.40, 3.16, (.80, .40, .008))], seat=(.42, .16, .06), face=(.80, .40, .008))}
 
 
 def train(liv, kind='mid', spec=JR, dest=('各駅停車', '新宿・池袋方面')):
     """kind: lead=先頭車(前が +Y) / mid=中間 / panto=パンタグラフ付きの中間"""
     q = LIV[liv]; L, hw, H, fl = spec['L'], spec['hw'], spec['H'], spec['fl']; g = Geo(); k, dk, seam = black(), dark(), M('seam', (.006, .006, .007), .9); lead = kind == 'lead'; dc = spec['doors']; s = H / 3.62; IN = (.62, .62, .60)
     side = steel_side('steel_dots', q['dot'], dc) if q['dot'] else M('steel_plain', (.60, .61, .62), .33, .75, inner=IN); dm = M('tr_%s_door' % liv, q['door'], .35, .1, inner=IN) if q['door'] else M('steel_door', (.66, .67, .68), .28, .8, inner=IN); bands = [(a, b, M('tr_%s_%d' % (liv, i), c, .35, .1, inner=IN)) for i, (a, b, c) in enumerate(q['bands'])]
-    gl = glass('glass_tr', (.55, .60, .58)); roof = M('tr_roof', (.105, .11, .115), .8, inner=(.75, .75, .73), dirt=.75); face = M('tr_%s_face' % liv, q['face'], .3, .1, coat=.6); mask = M('tr_mask', (.012, .013, .015), .08, coat=1.)
+    gl = glass('glass_tr', (.55, .60, .58)); roof = M('tr_roof', (.105, .11, .115), .8, inner=(.75, .75, .73), dirt=.45); face = M('tr_%s_face' % liv, q['face'], .3, .1, coat=.6); mask = M('tr_mask', (.012, .013, .015), .08, coat=1.)
     Z = [z * s if z > 1.2 else z - 1.13 + fl for z in (.93, 1.01, 1.13, 1.40, 1.72, 1.82, 1.93, 2.40, 2.88, 2.98, 3.06, 3.16)]; X = [.945, .975, .993, 1., 1., 1., 1., .996, .984, .980, .975, .966]; zt = lambda a: a * s
     wins = []
     for a, b in zip(dc, dc[1:]): m = (a + b) / 2; w = (b - a) / 2 - .65 - .32; wins += [(m - w, m - .03), (m + .03, m + w)]
@@ -682,10 +687,10 @@ def train(liv, kind='mid', spec=JR, dest=('各駅停車', '新宿・池袋方面
     fx = [-1, -.93, -.6, -.3, 0, .3, .6, .93, 1]; doors_ = lambda x, z: side; bv = shell(g, Ys, [sec(y) for y in Ys], mf, (fx, fc, .02) if lead else ([-1, 0, 1], doors_, 0.), ([-1, 0, 1], doors_, 0.), [((dm, gl), .0, 0., dm)][:0] + [((gl,), .020, -.010, k)])
     for c in dc:                                                                 # 扉の合わせ目・戸袋の縁・敷居・くつずり
         for way in 'sl':
-            line(g, bv, way, [(c, fl), (c, zt(2.97))], .014, seam, .002, .5); [line(g, bv, way, [(c + o, fl - .02), (c + o, zt(2.99))], .022, seam, .002, .5) for o in (-.655, .655)]; line(g, bv, way, [(c - .66, zt(3.0)), (c + .66, zt(3.0))], .025, seam, .002, .5); line(g, bv, way, [(c - .68, fl - .03), (c + .68, fl - .03)], .035, alloy(), .012, .5)
+            line(g, bv, way, [(c, fl), (c, zt(2.97))], .014, seam, .003, .12); [line(g, bv, way, [(c + o, fl - .02), (c + o, zt(2.99))], .022, seam, .003, .12) for o in (-.655, .655)]; line(g, bv, way, [(c - .66, zt(3.0)), (c + .66, zt(3.0))], .025, seam, .002, .5); line(g, bv, way, [(c - .68, fl - .03), (c + .68, fl - .03)], .035, alloy(), .012, .5)
     sg = 1 if liv != 'yellow' else -1
     for way, o in (('s', -1), ('l', 1)):                                         # 側面の行先表示・車側灯・車番
-        y = dc[-2] + (dc[-1] - dc[-2]) / 2; P, _ = cast(bv, way, y, zt(3.02)); g.box((P.x, y, zt(3.02)), (.02, .85, .17), M('ledbase', (.012, .012, .012), .3), .004); g.text(' '.join(dest)[:8], (P.x - o * .013, y, zt(3.02)), .12, led(), (0, -o, 0)); hit_box(g, bv, way, 0. if len(dc) == 4 else 2.6, zt(3.05), (.03, .05, .09), redlens(), .01, .006); P, _ = cast(bv, way, -dc[0] - 1.4, 1.30); g.text('10%02d' % (7 if lead else 23), (P.x - o * .004, -dc[0] - 1.4 * 1, 1.52), .11, k, (0, -o, 0))
+        y = dc[-2] + (dc[-1] - dc[-2]) / 2; P, _ = cast(bv, way, y, zt(3.02)); g.box((P.x, y, zt(3.02)), (.02, .85, .17), M('ledbase', (.012, .012, .012), .3), .004); g.text(dest[1], (P.x - o * .013, y, zt(3.02)), .108, led(), (0, -o, 0)); hit_box(g, bv, way, 0. if len(dc) == 4 else 2.6, zt(3.05), (.03, .05, .09), redlens(), .01, .006); P, _ = cast(bv, way, -dc[0] - 1.4, 1.30); g.text('10%02d' % (7 if lead else 23), (P.x - o * .004, -dc[0] - 1.4 * 1, 1.52), .11, k, (0, -o, 0))
     # 屋根: 冷房・配管・滑り止めの歩み板・継ぎ目・アンテナ
     ac, gr = M('trac', (.30, .31, .32), .55, .3, dirt=.5), M('acgrille', (.06, .06, .065), .7); W2 = 2.0 if spec is JR else 1.7
     if spec is JR: units = [(0., 4.6, .33)]
@@ -701,14 +706,14 @@ def train(liv, kind='mid', spec=JR, dest=('各駅停車', '新宿・池袋方面
     if lead: [g.pod([((0, L / 2 - 1.1 + .16, H + .01), .05, .02, 2), ((0, L / 2 - 1.1, H + .05), .09, .06, 2.4), ((0, L / 2 - 1.1 - .2, H + .02), .06, .03, 2)], ac, 10), g.tube([(.45, L / 2 - 1.6, H - .03), (.45, L / 2 - 1.75, H + .30)], .010, k, 5), g.box((-.4, L / 2 - 1.9, H + .02), (.30, .5, .10), ac, .03)]
     if kind == 'panto' and spec is JR: pantograph(g, 6.0, H)
     # 床下
-    g.box((0, 0, fl - .10), (hw * 1.78, L - .1, .10), dk, .02); rr = random.Random(len(kind)); y = -spec['bog'] + 2.0; ub = [M('ub%d' % i, c, .6, .3) for i, c in enumerate(((.16, .165, .17), (.23, .235, .24), (.10, .10, .105)))]
+    g.box((0, 0, fl - .10), (hw * 1.78, L - .1, .10), dk, .02); rr = random.Random(len(kind)); y = -spec['bog'] + 2.0; ub = [M('ub%d' % i, c, .6, .3) for i, c in enumerate(((.075, .08, .085), (.12, .125, .13), (.045, .045, .05)))]
     while y < spec['bog'] - 2.0:
         l = rr.uniform(.6, 1.8); m = ub[rr.randrange(3)]; h = rr.uniform(.42, .62)
         for sx in (-1, 1): l2 = l * rr.uniform(.7, 1.); g.box((sx * hw * .66, y + l / 2, fl - .16 - h / 2), (hw * .55, l2, h), m, .025); g.box((sx * hw * .945, y + l / 2, fl - .16 - h / 2), (.012, l2 * .72, h * .66), ub[1], .004); [g.box((sx * hw * .952, y + l / 2 + e * l2 * .3, fl - .18 - h * .25), (.02, .05, .03), k, .004) for e in (-1, 1)]
         y += l + .14
     [g.tube([(sx * hw * .30, -spec['bog'] + 1.6, fl - .22), (sx * hw * .30, spec['bog'] - 1.6, fl - .22)], .03, ub[1], 6) for sx in (-1, 1)]
     for yb in (-spec['bog'], spec['bog']):
-        bf = M('bogie', (.20, .20, .205), .6, .3); g.box((0, yb, .52), (1.5, .45, .16), bf, .03)
+        bf = M('bogie', (.09, .09, .095), .6, .3); g.box((0, yb, .52), (1.5, .45, .16), bf, .03)
         for sx in (-1, 1):
             x = sx * (spec['g'] + .30); g.box((x, yb, .60), (.16, spec['wb'] * 2 + .15, .15), bf, .04); g.lathe([(.001, .15), (.20, .15), (.25, .08), (.25, .02), (.20, -.05), (.001, -.05)][::-1], (x * .98, yb, .76), rubber(), 16, 'z'); g.tube([(x + sx * .10, yb - .22, .62), (x + sx * .10, yb + .30, .94)], .03, k, 6)
             for ya in (-1, 1): y = yb + ya * spec['wb']; g.box((x, y, spec['wr']), (.17, .30, .24), bf, .05); g.lathe([(.001, 0), (.10, 0), (.09, .03), (.001, .035)] if sx > 0 else [(.001, -.035), (.09, -.03), (.10, 0), (.001, 0)], (x + sx * .085, y, spec['wr']), ub[1], 12)
@@ -740,10 +745,10 @@ def head_face(g, bv, L, hw, s, fl, liv, dest):
     g.box((0, Y + .004, zt(3.02)), (hw * 1.05, .014, .22), M('ledbase', (.012, .012, .012), .3), .004); g.text(dest[1], (0, Y + .014, zt(3.02)), .16, led(), (-1, 0, 0))
     for sx in (-1, 1):
         decal(g, bv, 'f', [(sx * hw * .60, zt(2.95)), (sx * hw * .80, zt(2.95)), (sx * hw * .80, zt(3.07)), (sx * hw * .60, zt(3.07))], M('headl_tr', (.92, .94, .96), .12, 0., .8, 30., (1., .96, .9), sample=True), .009, 4, 3, .4); decal(g, bv, 'f', [(sx * hw * .62, zt(1.80)), (sx * hw * .80, zt(1.80)), (sx * hw * .80, zt(1.87)), (sx * hw * .62, zt(1.87))], M('taill_tr', (.30, .01, .01), .2, 0., 0., 0., (1., .03, .02), sample=True), .009, 4, 2, .3)
-        line(g, bv, 'f', [(sx * hw * .40, zt(1.96)), (sx * hw * .10, zt(2.45))], .022, k, .022); line(g, bv, 'f', [(sx * hw * .89, zt(1.2)), (sx * hw * .89, zt(1.7))], .03, alloy(), .035); g.box((sx * hw * .55, L / 2 - .12, .62), (.62, .06, .10), M('ub1', (.23, .235, .24), .6, .3), .02)
+        line(g, bv, 'f', [(sx * hw * .40, zt(1.96)), (sx * hw * .10, zt(2.45))], .022, k, .022); line(g, bv, 'f', [(sx * hw * .89, zt(1.2)), (sx * hw * .89, zt(1.7))], .03, alloy(), .035); g.box((sx * hw * .55, L / 2 - .12, .62), (.62, .06, .10), M('ub1', (.12, .125, .13), .6, .3), .02)
     [line(g, bv, 'f', [(-hw * (.90 - i * .02), z), (hw * (.90 - i * .02), z)], .03, M('tr_%s_line' % liv, tuple(c * .3 for c in LIV[liv]['face']), .4), .006) for i, z in enumerate((1.16, 1.24, 1.32))]
-    sk = M('skirt', (.13, .135, .14), .5, .3); [g.pod([((0, L / 2 - .75, z), hw * w, .055, 6), ((0, L / 2 - .30, z), hw * w, .055, 6), ((0, L / 2 - .10, z), hw * (w - .06), .055, 6), ((0, L / 2 - .01, z), hw * (w - .22), .055, 6)], sk, 20) for z, w in ((.24, .90), (.34, .92), (.44, .93), (.54, .94))]; g.pod([((0, L / 2 - .75, .64), hw * .95, .33, 7), ((0, L / 2 - .32, .64), hw * .95, .33, 7), ((0, L / 2 - .12, .62), hw * .88, .30, 7), ((0, L / 2 - .05, .62), hw * .70, .27, 7)], sk, 24)
-    g.box((0, L / 2 + .12, .88), (.26, .42, .22), dark(), .04); g.box((0, L / 2 + .33, .88), (.30, .05, .28), M('ub1', (.23, .235, .24), .6, .3), .03)
+    sk = M('skirt', (.13, .135, .14), .5, .3); g.pod([((0, L / 2 - .75, .64), hw * .95, .33, 7), ((0, L / 2 - .32, .64), hw * .95, .33, 7), ((0, L / 2 - .12, .62), hw * .88, .30, 7), ((0, L / 2 - .05, .62), hw * .70, .27, 7)], sk, 24)
+    g.box((0, L / 2 + .12, .88), (.26, .42, .22), dark(), .04); g.box((0, L / 2 + .33, .88), (.30, .05, .28), M('ub1', (.12, .125, .13), .6, .3), .03)
     g.box((0, L / 2 - 1.0, fl + .55), (hw * 1.7, .7, .75), M('dash', (.035, .035, .04), .7), .06)
 
 
@@ -787,7 +792,7 @@ def load(night=False):
             else: me = recolor(base, base.name + '_' + c, {m0: pm})
             out['cars'].append((me, kind * w / tot, L))
     t = TYPES['taxi']; pm = paint('indigo', (.010, .014, .045), .2); a = car('taxi', pm, True); check(a, t['L'], t['W'], t['H']); out['taxi'] = [(a), recolor(a, 'veh_taxi_black', {pm: paint('black', *COLS['black'])}), recolor(a, 'veh_taxi_white', {pm: paint('white', *COLS['white'])})]
-    out['bus'] = [bus('red', (.78, .78, .76), (.55, .03, .03), (.62, .08, .06)), bus('teal', (.72, .74, .70), (.02, .27, .30), (.85, .50, .05), ('谷21', '宮下坂上')), bus('blue', (.76, .78, .80), (.03, .12, .42), (.25, .55, .80), ('谷53', '桜橋車庫'))]
+    out['bus'] = [bus('red', (.78, .78, .76), (.55, .03, .03), (.62, .08, .06), (.42, .03, .03)), bus('teal', (.72, .74, .70), (.02, .27, .30), (.85, .50, .05), (.60, .58, .50), ('谷21', '宮下坂上')), bus('blue', (.76, .78, .80), (.03, .12, .42), (.25, .55, .80), (.10, .26, .46), ('谷53', '桜橋車庫'))]
     for b in out['bus']: check(b, *SIZE['bus'])
     out['parked'] = dict(bicycle=[bicycle((.45, .46, .48), 'silver'), bicycle((.02, .02, .025), 'black'), bicycle((.36, .02, .03), 'wine')], scooter=[scooter((.75, .75, .73), 'white'), scooter((.03, .10, .30), 'blue')], motorcycle=[motorcycle((.40, .01, .015), 'red'), motorcycle((.02, .02, .025), 'black')])
     for k, v in out['parked'].items(): [check(m, *SIZE[k], cars=False) for m in v]
@@ -884,13 +889,13 @@ def furniture():
 
 def pf_top():
     """ホームの床: 街と同じ舗装(アセット庫 tex_concrete)を30cm角の目地で"""
-    if 'pf_top' not in MATS: MATS['pf_top'] = rl.ground('veh_pf', 'concrete', (.36, .35, .33), .3, .82, (.30, .30, .008)); MATS['pf_top'].name = 'veh_pf_top'
+    if 'pf_top' not in MATS: MATS['pf_top'] = rl.ground('veh_pf', 'concrete', (.50, .49, .46), .3, .82, (.30, .30, .008)); MATS['pf_top'].name = 'veh_pf_top'
     return MATS['pf_top']
 
 
 def platform(g, A, B, z, root, ranges, FUR, step=4.):
     """線路 A・B の間の島式ホーム。z = レールの上面"""
-    top = z + 1.10; bench, vend, sign = FUR; con, edge, yel, wh, rf, st = pf_top(), M('pf_edge', (.52, .51, .49), .8), M('pf_tact', (.72, .50, .04), .7), M('pf_line', (.80, .80, .78), .6), M('pf_roof', (.58, .60, .61), .5, .3), steelm(); D = np.arange(ranges[0], ranges[1], step); S = []
+    top = z + 1.10; bench, vend, sign = FUR; con, edge, yel, wh, rf, st = pf_top(), M('pf_edge', (.52, .51, .49), .8), M('pf_tact', (.72, .50, .04), .7), M('pf_line', (.80, .80, .78), .6), M('pf_roof', (.24, .25, .25), .6, .3, dirt=.5), steelm(); D = np.arange(ranges[0], ranges[1], step); S = []
     for d in D:
         a = A.at(d); t = A.dir(d); n = np.array([-t[1], t[0]]); e = np.arange(0, B.L, .5); Q = np.array([B.at(q) for q in e]) - a; i = int(np.argmin(np.hypot(*Q.T))); w = float(np.hypot(*Q[i])); n = Q[i] / w; S.append((a, t, n, w) if 6.2 < w < 22 else None)
     for i in range(len(S) - 1):
@@ -904,6 +909,7 @@ def platform(g, A, B, z, root, ranges, FUR, step=4.):
         h0, h1 = top + 2.98, top + 2.78; r = lambda o, o2, h: f(o, o2, h)                                                   # 上屋: 中ほどが低いV字
         for (o, o2, h), (q, q2, h2) in (((c + .15, c + .15, h0), (w / 2, w2 / 2, h1)), ((w / 2, w2 / 2, h1), (w - c - .15, w2 - c - .15, h0))): [g.add(r(o, o2, h + k) + r(q, q2, h2 + k)[::-1], [(0, 1, 2, 3)], rf) for k in (0, .09)]
         for o, o2 in ((c + .15, c + .15), (w - c - .15, w2 - c - .15)): g.add(r(o, o2, h0 + .12) + r(o, o2, h0 - .16)[::-1], [(0, 1, 2, 3)], edge)
+        for o, q, h, h2 in ((c + .15, w / 2, h0, h1), (w / 2, w - c - .15, h1, h0)): g.tube([(*(a + n * o), h + .10), (*(a + n * q), h2 + .10)], .035, rf, 4)      # 屋根板の継ぎ目
         mid = a + n * w / 2; rot = math.atan2(-t[0], t[1]); lp = M('pf_light', (.9, .92, .95), .4, 0., .8, 7., (1., .97, .92))
         for o in (.30, .70): m = a + n * (c + (w - 2 * c) * o) + t * 2; g.rbox((*m, h1 - .06), (.10, 1.5, .06), lp, .01, rz=rot)
         if i % 2 == 0: g.tube([(*mid, top), (*mid, h1)], .09, st, 10); g.rbox((*mid, h1 - .10), (w - 3.6, .14, .18), st, .02, rz=rot)
@@ -911,6 +917,26 @@ def platform(g, A, B, z, root, ranges, FUR, step=4.):
         if k == 3: put(bench, root, *x(2), top, rot + math.pi / 2)
         elif k == 6: put(vend[(i // 12) % 2], root, *x(2), top, rot); put(vend[(i // 12 + 1) % 2], root, *(x(2) + t * 1.0 * 0 + n * 1.05), top, rot)
         elif k == 9: put(sign, root, *x(2), top + 2.30 - .1, rot + math.pi / 2)
+
+
+def gantry(g, c, t, off, H, i):
+    """門型の架線柱1本。c=基準の線路上の点、t=線路の向き、off=各線路の横位置、H=道床の上面"""
+    n = np.array([-t[1], t[0]]); rt = H + .18; st, ins = steelm(), M('insul', (.52, .20, .11), .3, coat=.5)
+    lo, hi = off[0] - 2.95, off[-1] + 2.95; W = lambda o, h, e=0.: (*(c + n * o + t * e), h); zb = rt + 6.35
+    for o in (lo, hi):                                                      # 柱: 山形鋼を組んだ格子柱
+        for ex in (-.16, .16): [g.tube([W(o + ex, H - .2, ey), W(o + ex, zb + .75, ey)], .032, st, 4) for ey in (-.16, .16)]
+        for j in range(12): h0, h1 = H + j * .62, H + (j + 1) * .62; e_ = .16 if j % 2 else -.16; [g.tube([W(o + sx * .16, h0, e_), W(o + sx * .16, h1, -e_)], .014, st, 3, False) for sx in (-1, 1)]; [g.tube([W(o + e_, h0, sy * .16), W(o - e_, h1, sy * .16)], .014, st, 3, False) for sy in (-1, 1)]
+        g.rbox(W(o, H - .05), (.75, .75, .35), M('pf_edge', (.52, .51, .49), .8), .04, rz=math.atan2(t[1], t[0]))
+    for h in (zb, zb + .60): [g.tube([W(lo, h, ey), W(hi, h, ey)], .036, st, 4) for ey in (-.22, .22)]
+    N = max(3, int((hi - lo) / .85)); X = np.linspace(lo, hi, N + 1)                                                        # 梁: 三角に組んだトラス
+    for j in range(N):
+        for ey in (-.22, .22): g.tube([W(X[j], zb if j % 2 else zb + .6, ey), W(X[j + 1], zb + .6 if j % 2 else zb, ey)], .018, st, 4, False)
+        for h in (zb, zb + .6): g.tube([W(X[j], h, -.22 if j % 2 else .22), W(X[j + 1], h, .22 if j % 2 else -.22)], .014, st, 3, False)
+    for o in off:
+        zig = .20 if i % 2 else -.20; g.tube([W(o - .9, zb), W(o - .9, zb - 1.05)], .028, st, 6); g.tube([W(o - .9, zb - .95), W(o - .62, zb - .95)], .02, st, 6)
+        for k in range(3): v = c + n * (o - .60 + k * .09); g.lathe([(.02, -.045), (.075, -.02), (.075, .0), (.02, .045)], (*v, zb - .95), ins, 10, 'z')
+        g.tube([W(o - .36, zb - .95), W(o + .1, zb - 1.18)], .016, st, 5); g.tube([W(o, zb), W(o, zb - .10)], .02, st, 6); [g.lathe([(.02, .0), (.085, .02), (.085, .04), (.02, .06)], W(o, zb - .10 - k * .07), ins, 10, 'z') for k in (1, 2, 3)]
+    return lo, hi, zb
 
 
 def rails(C, root, night, helpers):
@@ -926,10 +952,16 @@ def rails(C, root, night, helpers):
         sub = r['k'] == 'subway'; z = 12. if sub else H
         if sub and S[:, 0].min() < -140: continue
         tracks.append((sub, S)); over = lambda q: -22 < q[1] < 13 or 200 < q[1] < 222 or -290 < q[1] < -205 or sub      # 下を道路が通る所は桁だけ
-        for a, b in zip(S, S[1:]):
-            m = (a + b) / 2; near = np.hypot(*m) < NEAR; e = (b - a) * .02; d = b - a; l = float(np.hypot(*d)); ribbon(bal if near else far_bal, [a - e, b + e], 6.6 if not sub else 4.4, z - 1.3 if over(m) else 0, z - (.13 if near else 0), side=cc)
-            if near: put(pan[r['k']], root, m[0], m[1], z, math.atan2(-d[0], d[1]), l / 6.)
-            else: [ribbon(far_st, [a, b], .09, z + .02, z + .18, off=o) for o in (-.534, .534)]
+        lift = -.004 * (len(tracks) % 8); kind = lambda i: (bool(np.hypot(*(S[i] + S[i + 1])) / 2 < NEAR), bool(over((S[i] + S[i + 1]) / 2))); i = 0
+        while i < len(S) - 1:
+            j = i + 1
+            while j < len(S) - 1 and kind(j) == kind(i): j += 1
+            near, ov = kind(i); ribbon(bal if near else far_bal, S[i:j + 1], 6.6 if not sub else 4.4, z - 1.3 if ov else 0, z - (.13 if near else 0) + lift, side=cc)
+            for a, b in zip(S[i:j], S[i + 1:j + 1]):
+                m, d = (a + b) / 2, b - a
+                if near: put(pan[r['k']], root, m[0], m[1], z, math.atan2(-d[0], d[1]), float(np.hypot(*d)) / 6.)
+            if not near: [ribbon(far_st, S[i:j + 1], .09, z + .02, z + .18, off=o) for o in (-.534, .534)]
+            i = j
         if sub:
             for k in range(0, len(S), 4): box(cc, S[k], (1, 0), 1.6, 1.6, 0, z - 1.3)
     # 高架の縁: 隣に線路のない側だけに壁。線路どうしのすき間は床でふさぐ
@@ -942,8 +974,8 @@ def rails(C, root, night, helpers):
             t = d / l; n = np.array([-t[1], t[0]]); Q = A[sub] - m; al, la = Q @ t, Q @ n
             for s in (-1, 1):
                 k = (abs(al) < 5) & (la * s > 1.2) & (la * s < 14); gap = float((la[k] * s).min()) if k.any() else 99.
-                if gap > 13.9: o = s * (w - .10); ribbon(cc, [a + n * o - t * .05, b + n * o + t * .05], .18, z - .2, z + .95); g.tube([(*(a + n * o), z + 1.25), (*(b + n * o), z + 1.25)], .025, hr, 5, False); g.tube([(*(m + n * o), z + .9), (*(m + n * o), z + 1.27)], .025, hr, 5); ribbon(M('trough', (.42, .42, .40), .85), [a + n * (o - s * .45), b + n * (o - s * .45)], .34, z - .2, z + .04)
-                elif gap > 2 * w - .1 and (n * s)[int(sub)] > 0: ribbon(cc, [a + n * s * gap / 2 - t * .2, b + n * s * gap / 2 + t * .2], gap - 2 * w + .3, z - .75, z - .16)
+                if gap > 13.9: o = s * (w - .10); ribbon(cc, [a + n * o, b + n * o], .18, z - .2, z + .95); g.tube([(*(a + n * o), z + 1.25), (*(b + n * o), z + 1.25)], .025, hr, 5, False); g.tube([(*(m + n * o), z + .9), (*(m + n * o), z + 1.27)], .025, hr, 5); ribbon(M('trough', (.42, .42, .40), .85), [a + n * (o - s * .45), b + n * (o - s * .45)], .34, z - .2, z + .04)
+                elif gap > 2 * w - .1 and (n * s)[int(sub)] > 0: ribbon(cc, [a + n * s * gap / 2, b + n * s * gap / 2], gap - 2 * w + .3, z - .75, z - .17)
     # 架線: 基準の線路に直角な門型の柱(45m おき)、線路ごとに吊架線・トロリ線・碍子
     Y1, Y2, F1, F2 = (Path(chain(C, x, y)) for x, y in ((54.69, 11.23), (63., 12.), (69., 12.), (75., 12.))); s1 = Y1.find(54.69, 11.23); J = [S for q, S in tracks if not q]; seg = [(a, b) for S in J for a, b in zip(S, S[1:])]; rt = H + .18; prev = None; wire, ins = M('wire', (.10, .085, .07), .5, .6), M('insul', (.52, .20, .11), .3, coat=.5); st = steelm()
     for i, s in enumerate(np.arange(max(6, s1 - 330), min(Y1.L - 6, s1 + 345), 45.)):
@@ -953,20 +985,7 @@ def rails(C, root, night, helpers):
             if (u <= 0) != (v <= 0): f = u / (u - v); o = float((a + (b - a) * f - c) @ n); abs(o) < 45 and off.append(o)
         off = sorted(off); off = [o for k, o in enumerate(off) if k == 0 or o - off[k - 1] > 1.5]
         if not off or mid_(c) or any(mid_(c + n * o) for o in off): prev = None; continue
-        lo, hi = off[0] - 2.95, off[-1] + 2.95; W = lambda o, h, e=0.: (*(c + n * o + t * e), h); zb = rt + 6.35
-        for o in (lo, hi):                                                      # 柱: 山形鋼を組んだ格子柱
-            for ex in (-.16, .16): [g.tube([W(o + ex, H - .2, ey), W(o + ex, zb + .75, ey)], .032, st, 4) for ey in (-.16, .16)]
-            for j in range(12): h0, h1 = H + j * .62, H + (j + 1) * .62; e_ = .16 if j % 2 else -.16; [g.tube([W(o + sx * .16, h0, e_), W(o + sx * .16, h1, -e_)], .014, st, 3, False) for sx in (-1, 1)]; [g.tube([W(o + e_, h0, sy * .16), W(o - e_, h1, sy * .16)], .014, st, 3, False) for sy in (-1, 1)]
-            g.rbox(W(o, H - .05), (.75, .75, .35), M('pf_edge', (.52, .51, .49), .8), .04, rz=math.atan2(t[1], t[0]))
-        for h in (zb, zb + .60): [g.tube([W(lo, h, ey), W(hi, h, ey)], .036, st, 4) for ey in (-.22, .22)]
-        N = max(3, int((hi - lo) / .85)); X = np.linspace(lo, hi, N + 1)                                                        # 梁: 三角に組んだトラス
-        for j in range(N):
-            for ey in (-.22, .22): g.tube([W(X[j], zb if j % 2 else zb + .6, ey), W(X[j + 1], zb + .6 if j % 2 else zb, ey)], .018, st, 4, False)
-            for h in (zb, zb + .6): g.tube([W(X[j], h, -.22 if j % 2 else .22), W(X[j + 1], h, .22 if j % 2 else -.22)], .014, st, 3, False)
-        for o in off:
-            zig = .20 if i % 2 else -.20; g.tube([W(o - .9, zb), W(o - .9, zb - 1.05)], .028, st, 6); g.tube([W(o - .9, zb - .95), W(o - .62, zb - .95)], .02, st, 6)
-            for k in range(3): v = c + n * (o - .60 + k * .09); g.lathe([(.02, -.045), (.075, -.02), (.075, .0), (.02, .045)], (*v, zb - .95), ins, 10, 'z')
-            g.tube([W(o - .36, zb - .95), W(o + .1, zb - 1.18)], .016, st, 5); g.tube([W(o, zb), W(o, zb - .10)], .02, st, 6); [g.lathe([(.02, .0), (.085, .02), (.085, .04), (.02, .06)], W(o, zb - .10 - k * .07), ins, 10, 'z') for k in (1, 2, 3)]
+        lo, hi, zb = gantry(g, c, t, off, H, i)
         now = [(o, c + n * o, c + n * (o + (.20 if i % 2 else -.20))) for o in off]
         if prev:
             for o, p, w in now:
