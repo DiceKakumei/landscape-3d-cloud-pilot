@@ -41,7 +41,7 @@ jobs:
       - if: always()
         env: { JOB: "${{ matrix.job }}" }
         run: |
-          set -- $JOB; python3 shibuya/shibuya_post.py out $2; rm -f out/*.png out/*.blend
+          set -- $JOB; python3 shibuya/shibuya_post.py out $2; rm -f out/*.png out/shibuya_day.blend out/shibuya_night.blend
           for f in out/*.jpg; do mv "$f" "out/$1_$(basename "$f")"; done
       - name: Upload
         if: always()

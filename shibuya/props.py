@@ -47,7 +47,7 @@ def M(k, night):
         a, f = nb.noise(g, .35 if roof else 1.3, 6., .65), nb.noise(nb.vop('MULTIPLY', g, nb.rgb((7., 7., 1.4))), 1., 5., .6); d = q('MULTIPLY', q('ADD', q('MULTIPLY', nb.sstep(a, .45, .68), .6), q('MULTIPLY', nb.sstep(f, .50, .75), .4)), dirt * .55)
         col = nb.vscale(nb.rgb(c), q('ADD', .90 - .12 * dirt, q('MULTIPLY', r, .22 * dirt))); col = nb.vmix(col, nb.vop('MULTIPLY', col, nb.rgb((.42, .36, .29))), d)
         if k in RUST: col = nb.vmix(col, nb.rgb((.16, .07, .03)), q('MULTIPLY', q('MULTIPLY', nb.sstep(nb.noise(nb.vop('MULTIPLY', g, nb.rgb((11., 11., .55))), 1., 3., .5), .60, .74), nb.sstep(a, .50, .66)), RUST[k]))              # 縦に垂れるさび
-        if roof or k == 'conc': L = rl.lum(nb, 'concrete' if k in ('conc', 'r_conc') else 'roof', nb.vscale(g, 1 / 6. if roof else 1 / 2.5)); col = nb.vscale(col, L)                                                    # 素材写真のむらだけを使う
+        if roof or k == 'conc': L = rl.lum(nb, 'concrete' if k in ('conc', 'r_conc') else 'roof', nb.vscale(g, 1 / 6. if roof else 1 / 2.5)); col = nb.vscale(col, L); k == 'conc' and nt.links.new(rl.bevel(nb), b.inputs['Normal'])                                                    # 素材写真のむらだけを使う
         nt.links.new(col, b.inputs['Base Color']); nt.links.new(q('ADD', ro - .06, q('MULTIPLY', f, .16)), b.inputs['Roughness'])
     MT[k] = m; return m
 
