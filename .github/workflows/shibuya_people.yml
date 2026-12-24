@@ -30,7 +30,7 @@ jobs:
         env: { KIND: "${{ matrix.kind }}", SAMPLES: "${{ inputs.samples }}" }
         run: |
           set -o pipefail; mkdir -p out
-          /usr/bin/time -v blender/blender --background --factory-startup --python-exit-code 1 --python shibuya/people/shots.py -- out "$KIND" "$SAMPLES" 2>&1 | tee log_$KIND.txt | grep -E "PEOPLE|Error|Traceback|File \"|Maximum resident"
+          /usr/bin/time -v blender/blender --background --factory-startup --python-exit-code 1 --python shibuya/people/$([ "$KIND" = parts ] && echo reuse/extract.py || echo shots.py) -- out "$KIND" "$SAMPLES" 2>&1 | tee log_$KIND.txt | grep -E "PEOPLE|Error|Traceback|File \"|Maximum resident"
       - name: Upload
         if: always()
         env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ inputs.tag }}" }

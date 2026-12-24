@@ -132,7 +132,7 @@ def skin(d, R, T, P):
             H, K, A = P[B['thigh' + s]], P[B['shin' + s]], P[B['foot' + s]]; up = v[:, 2] > K[2]; t1 = np.clip((H[2] - v[:, 2]) / max(H[2] - K[2], .05), 0, 1); t2 = np.clip((K[2] - v[:, 2]) / max(K[2] - A[2], .05), 0, 1)
             L = np.where(up[:, None], H + (K - H) * t1[:, None], K + (A - K) * t2[:, None])[:, :2] - o; tl = np.where(up, np.linalg.norm(K - H) / max(H[2] - K[2], .05), min(1.5, np.linalg.norm(A - K) / max(K[2] - A[2], .05))); rr = np.where(up, rl[0] + (rl[1] - rl[0]) * t1, rl[1] + (rl[2] - rl[1]) * t2) * tl + .014 + d['y'][k]   # tl: 傾いた脚の水平断面は太い
             dot = (u * L).sum(1); perp = np.abs(u[:, 0] * L[:, 1] - u[:, 1] * L[:, 0]); h = dot + rr * np.exp(-.42 * (perp / rr) ** 2); q = np.maximum(q, h) + .012 * np.exp(-((q - h) / .02) ** 2)
-        V[k, :2] += u * ((q - r) * c[k])[:, None]
+        V[k, :2] += u * ((q - r) * c[k] * (.15 + .85 * np.abs(u[:, 1]) ** .8))[:, None]        # 脚は前後に振れるので、横へはあまり広げない
     return V
 
 

@@ -11,7 +11,7 @@ class Face:
     """頭の形。単位は頭高0.235mの頭。目の高さ z=0、前=+Y。f の値で顔立ちを変える"""
     C0 = np.array((0, -.004, .004))
     def __init__(s, sex, f):
-        m = sex == 'm'; d = dict(w=1., jaw=1. if m else .84, chin=1. if m else .85, nose=1. if m else .84, nosew=1. if m else .86, bridge=1. if m else .55, eye=1. if m else 1.12, tilt=.0012 if m else .0020, sp=1., brow=1. if m else .45, lip=.85 if m else 1.1, mouth=1., cheek=1., age=0., long=0., smile=.4); d.update(f); s.f = d; s.m = m; s.ex = .0315 * d['sp']; s.er = .0156; s.ec = np.array((s.ex, .0650, 0)); s.ew = .0160 * (.95 + .05 * d['eye']); s.eh = (.0063 if m else .0080) * d['eye'] * (1 - .22 * d['age'])
+        m = sex == 'm'; d = dict(w=1., jaw=1. if m else .84, chin=1. if m else .85, nose=1. if m else .84, nosew=1. if m else .86, bridge=1. if m else .55, eye=1. if m else 1.12, tilt=.0012 if m else .0020, sp=1., brow=1. if m else .45, lip=.85 if m else .95, mouth=1.14 if m else 1.10, cheek=1., age=0., long=0., smile=.4); d.update(f); s.f = d; s.m = m; s.ex = .0315 * d['sp']; s.er = .0156; s.ec = np.array((s.ex, .0650, 0)); s.ew = .0160 * (.95 + .05 * d['eye']); s.eh = (.0063 if m else .0080) * d['eye'] * (1 - .22 * d['age'])
 
     def sdf(s, p, lids=True):
         f = s.f; p = p.copy(); p[:, 0] = np.abs(p[:, 0]); lo = ss(-.02, -.11, p[:, 2]); p[:, 2] += lo * f['long'] * .012; w = f['w']
@@ -53,9 +53,10 @@ def make_head(M, tone, lipc, browc, irisc, f, stubble=0., makeup=0., browt=1.):
             if j == 0: P[:, 1] = s.ec[1] + np.sqrt(np.maximum((s.er + .0011) ** 2 - q[:, 0] ** 2 - q[:, 1] ** 2, 1e-8))
             else: P = s.front(P[:, 0], P[:, 2])
             pts.append(P); kind += [10 + j] * len(P)
-    t = np.linspace(-1, 1, 17); mw = .0225 * s.f['mouth']; L = s.f['lip']; mz = -.0635 + .0022 * s.f['smile'] * np.abs(t) ** 2 - .0006 * np.cos(t * 9) * (np.abs(t) < .5); env = np.sqrt(np.maximum(1 - t ** 2, 0)); bow = 1 - .20 * gs(t, 0, .13)
+    t = np.linspace(-1, 1, 17); mw = .0225 * s.f['mouth']; L = s.f['lip']; mz = -.0635 + .0022 * s.f['smile'] * np.abs(t) ** 2 - .0006 * np.cos(t * 9) * (np.abs(t) < .5); env = np.sqrt(np.maximum(1 - t ** 2, 0)); unw = lambda z: z - ss(-.02, -.11, z) * s.f['long'] * .012      # 顔の長さの補正に口の輪郭も合わせる
+    bow = 1 - .20 * gs(t, 0, .13)
     for o, kd in ((0 * t, 20), (.0036 * L * env ** .8 * bow, 21), (.0074 * L * env ** .9 * bow, 22), (.0092 * L * env ** .9 * bow + .0012, 23), (-.0045 * L * env, 21), (-.0098 * L * env, 22), (-.0118 * L * env - .0012, 23)):
-        q = slice(None) if kd in (20, 23) else slice(1, -1); P = s.front(t[q] * mw, (mz + o)[q]); pts.append(P); kind += [kd] * len(P)
+        q = slice(None) if kd in (20, 23) else slice(1, -1); P = s.front(t[q] * mw, unw((mz + o)[q])); pts.append(P); kind += [kd] * len(P)
     P0 = np.concatenate(pts); g = []
     for i, e in enumerate(np.linspace(-1.45, 1.52, 34)):                         # 地の点: 顔の前面は細かく、後ろは粗く
         z = math.sin(e); n = max(4, int(math.tau * math.cos(e) / .085)); a = (np.arange(n) + .5 * (i % 2)) / n * math.tau; g.append(np.stack((np.cos(a) * math.cos(e), np.sin(a) * math.cos(e), np.full(n, z)), 1))
@@ -68,7 +69,7 @@ def make_head(M, tone, lipc, browc, irisc, f, stubble=0., makeup=0., browt=1.):
     d = unit_rows(P - s.C0); psi = np.arccos(np.clip(d[:, 1], -1, 1)); r = np.hypot(d[:, 0], d[:, 2]) + 1e-9; q = np.stack((d[:, 0] / r * psi, d[:, 2] / r * psi), 1); T = Delaunay(q).simplices; ctr = P[T].mean(1); bad = np.zeros(len(T), bool)
     for sx in (1, -1): bad |= Path(ring).contains_points(np.stack((ctr[:, 0] * sx - s.ex, ctr[:, 2]), 1)) & (ctr[:, 1] > 0)
     bad |= np.ptp(psi[T], axis=1) > 1.2; T = T[~bad]; V = P; F = np.concatenate((T, np.full((len(T), 1), -1)), 1)
-    fr = V[:, 1] > .03; X, Y, Z = V.T; ax = np.abs(X); red = np.array((.90, .52, .47)); C = np.tile(tone, (len(V), 1)); mix = lambda c, w: C.__setitem__(slice(None), C * (1 - w[:, None]) + np.asarray(c) * w[:, None])
+    fr = V[:, 1] > .03; X, Y, Z = V.T; Z = Z + ss(-.02, -.11, Z) * s.f['long'] * .012; ax = np.abs(X); red = np.array((.90, .52, .47)); C = np.tile(tone, (len(V), 1)); mix = lambda c, w: C.__setitem__(slice(None), C * (1 - w[:, None]) + np.asarray(c) * w[:, None])
     mix(tone * (1.0, .80, .76), (.55 + .35 * makeup) * .55 * gs(ax, .042, .021) * gs(Z, -.027, .017) * fr); mix(tone * (1., .82, .78), .45 * gs(ax, 0, .012) * gs(Z, -.037, .011) * (Y > .09)); mix(tone * (.80, .64, .60), .42 * gs(np.hypot(ax - s.ex, (Z - .003) * 1.5), 0, .020) * fr); mix(tone * (.86, .72, .68), .35 * ss(-.095, -.118, Z)); mix(tone * (.42, .27, .24), gs(np.hypot(ax - .0066 * s.f['nosew'], (Z + .0448) * 1.2), 0, .0030) * (Y > .084)); mix(tone * (.80, .66, .62), .5 * gs(Z, -.0475, .003) * gs(ax, 0, .014) * (Y > .08))
     if stubble: mix(tone * (.70, .70, .72), stubble * (ss(-.040, -.056, Z) * (1 - gs(ax, 0, .012) * gs(Z, -.052, .004) * .3)) * (Y > .0))
     if s.f['age']: mix(tone * (.78, .66, .60), s.f['age'] * .5 * gs(np.hypot(ax - .034, (Z + .0145) * 2), 0, .012) * fr)
@@ -186,7 +187,7 @@ def hair(M, style, col, back=None, **o):
                 for q in (1, -1): L(p0 + q * 4 * a, 60 + 16 * a, q * (50 + 24 * a) + p0 * .3, 14 - 26 * a + (10 if q * p0 > 0 else 0) + jit(r, 3), .028, .0045, .006, .010, drop=.03 + min(ln, .10) * .7 if not tied else .0, mid=.010, sway=q * .12, flick=.004, tip=.2, n=9)
         if style in ('pony', 'twin'):
             for (ta, te) in T:
-                for i in range(12): L(ta + jit(r, 6), te + 4, ta + jit(r, 9) + (0 if style == 'pony' else np.sign(ta) * 4), te - 14 + jit(r, 5), .026, .008, .010, .030 if style == 'pony' else .012, drop=o.get('ln', .19) * r.uniform(.8, 1.05), flick=-.012 + jit(r, .012), side=jit(r, .008), tip=.15, n=10)
+                for i in range(12): L(ta + jit(r, 6), te + 4, ta + jit(r, 9) + (0 if style == 'pony' else np.sign(ta) * 4), te - 14 + jit(r, 5), .026, .008, .010, .030 if style == 'pony' else .012, drop=o.get('ln', .19) * r.uniform(.8, 1.05), flick=-.012 + jit(r, .012), side=jit(r, .008), tip=.05, n=10)
         if style == 'bun':
             c = h.F.cast(dirs(np.array((180.,)), np.array((26.,))), 0., False)[0] + np.array((0, -.022, .010))
             for i in range(9): a = np.linspace(0, math.tau, 9); t0 = i / 9 * math.pi; ax = np.array((math.cos(t0), .35 * math.sin(t0 * 2), math.sin(t0))); u_ = unit(np.cross(ax, (0, 1, .2))); w_ = np.cross(ax, u_); P = tube((c + .021 * (np.cos(a)[:, None] * u_ + np.sin(a)[:, None] * w_))[:-1], (.012, .009), 6, ax, True); V, F, UV = grid(np.concatenate((P, P[:1])), True); M.b.add(M.org + V * M.k, F, HAIR, np.clip(h.col * r.uniform(.8, 1.15), 0, 1), bone(len(V), head=1.), UV, 'hair', .4, flip=vol(V, F) < 0)

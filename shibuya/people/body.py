@@ -90,7 +90,7 @@ class Man:
         for q, sx in (('R', 1), ('L', -1)): e = ss(s.shx - .035, s.shx + .015, sx * V[:, 0]) * ss(.715, .775, z) * .55; W *= 1 - e[:, None]; W[:, B['sh' + q]] += e
         return W
 
-    def coll(s, z): return 1 - ss(.45, .525, np.asarray(z) / s.H)
+    def coll(s, z): return 1 - ss(.49, .56, np.asarray(z) / s.H)
 
     def garment(s, z, th, ez, eb=None):
         """服の表面。ez(z/H)=ゆとり(m)、eb=ふくらみの追加"""
