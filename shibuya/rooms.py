@@ -145,7 +145,7 @@ def atlas():
 # ================================================================ 部品
 D = 5.5                                                                       # 部屋の奥行き
 WALLS = []; TEMPL = {}
-WIDTH = dict(office=6., hotel=3.4)                                            # 1部屋の幅。ほかは店の間口 7.2
+WIDTH = dict(office=6., hotel=3.4, gap=5.5)                                            # 1部屋の幅。ほかは店の間口 7.2
 FLOORS = (3.4, 4.7)                                                           # ひな形を作る階高。ほかの階高は上下に伸び縮みさせる
 MATS = ['paint', 'wood', 'plank', 'tile', 'brick', 'conc', 'cloth', 'metal', 'gloss', 'glass', 'mirror', 'print']      # 材質。階高と同じく、数を抑えるため全部の部屋で共有する
 lin = lambda h: tuple(round((int(h[i:i + 2], 16) / 255) ** 2.2, 4) for i in (1, 3, 5))
@@ -876,7 +876,7 @@ def cafe(s, v):
         for y in (1.6, 2.7, 3.8): s.rtable(1.22, y, .30, .70, WALNUT); s.chair(1.82, y, -math.pi / 2, WALNUT, lin('#2f4a3a')); s.cup(1.15, y + .05, .76); s.plate(1.32, y - .1, .76, food=lin('#a8642c'))
         for x in (3.1, 4.6): s.rtable(x, 1.75, .36, .70, WALNUT); [s.chair(x + q * .60, 1.75, -q * math.pi / 2, WALNUT) for q in (-1, 1)]; s.cup(x, 1.7, .76); s.sugar(x + .15, 1.85, .76); s.pend(x, 1.75, 1.9, 'cone', BLACK, .45, .16)
         s.box(4.9, .42, 1.0, 3.9, .40, .045, WALNUT, 'wood', e=.01); [s.box(x, .42, .06, .05, .30, .94, BLACK, 'metal') for x in (3.05, 4.9, 6.75)]; [s.stool(x, .92, .70, OAK) for x in np.arange(3.4, 6.7, .68)]; [s.cup(x, .42, 1.045) for x in (3.6, 5.3, 6.2)]; s.plate(4.2, .42, 1.045, food=lin('#c08440')); [s.sugar(x, .52, 1.045) for x in (4.0, 5.7)]; s.stack(4.7, .42, 1.045, 2, 'cover', .02); s.box(5.05, .42, 1.045, .31, .22, .012, STEEL, 'metal', top='keys', e=0); [s.pend(x, .45, 2.0, 'bulb', BLACK, .3) for x in (3.6, 4.6, 5.6, 6.4)]
-        with s.wall('R'): s.box(D - 1.75, -.02, .06, 2.7, .04, 1.0, EBONY, 'wood'); rs, bs = s.shelves(D - 2.9, D - .7, 0, 1.15, 2.45, 4, .24, WALNUT, led=.12, bay=.73, tint=WARM); [(s.row(a, b, -.21, z, g - .03, 'snack', (.09, .11), .1) if (i + k) % 3 else s.bowls(a, b, -.12, z, CREAM, .045, 4)) for k, (z, g) in enumerate(rs) for i, (a, b) in enumerate(bs)]; s.card(D - 3.7, -.03, 1.35, .62, .86, 'poster:3', EBONY); s.track(1.6, 4.9, -1.0, [(D - 1.2, (D - 1.2, 0, 1.7)), (D - 2.3, (D - 2.3, 0, 1.7)), (2.0, (D - 3.7, 0, 1.7))], .8, tint=WARM)
+        with s.wall('R'): s.box(D - 1.75, -.02, .06, 2.7, .04, 1.0, EBONY, 'wood'); rs, bs = s.shelves(D - 2.9, D - .7, 0, 1.15, 2.45, 4, .24, WALNUT, led=.12, bay=.73, tint=WARM); [(s.row(a, b, -.21, z, g - .05, 'cosme', (.09, .11), .12) if (i + k) % 3 else s.bowls(a, b, -.12, z, CREAM, .045, 4)) for k, (z, g) in enumerate(rs) for i, (a, b) in enumerate(bs)]; s.card(D - 3.7, -.03, 1.35, .62, .86, 'poster:3', EBONY); s.track(1.6, 4.9, -1.0, [(D - 1.2, (D - 1.2, 0, 1.7)), (D - 2.3, (D - 2.3, 0, 1.7)), (2.0, (D - 3.7, 0, 1.7))], .8, tint=WARM)
         s.plant(.5, .55, 1.7, 0, CHAR, .2); s.plant(6.75, 1.9, 1.4, 1, CREAM); s.box(2.3, .55, .06, .5, .42, .5, WALNUT, 'wood'); s.row(2.07, 2.53, .36, .56, .22, 'snack', (.10, .12), .1); s.board(1.45, .55, 'menu:3', EBONY); s.bits()
     elif v == 1:                                                              # サードウェーブ: 丸く回るタイルのカウンター、コンクリート、明るい木
         s.shell((lin('#9a9892'), 'conc'), (lin('#cfc9bd'), 'conc'), (lin('#d8d3c8'), 'paint'), (lin('#8b8a86'), 'conc'), s.H - .22); s.skeleton(STEEL, False, 4.6); s.key = .20; s.amb = .4; tl = lin('#8a4a2c'); n = 15; cx, cy, r = 4.75, 4.05, 1.55; ar = lambda t, k: (cx + 1.35 * r * k * math.cos(t), cy + r * k * math.sin(t))
@@ -1071,7 +1071,7 @@ def izakaya(s, v):
         [s.crate(x, .62, .06 + k * .30, False, k % 2) for x in (.55, 6.6) for k in range(4)]
     for k in 'LR':
         with s.wall(k): s.box(D / 2, -.015, .06, D - .1, .03, .95, wd if v < 2 else OAK, 'wood'); s.box(D / 2, -.02, 1.0, D - .1, .05, .04, wd, 'wood'); [s.card(.7 + i * .165 + (.25 if k == 'R' else 0), -.02, 1.75, .13, .52, f'tan:{(i * 3 + ord(k)) % 20}') for i in range(18)]; [s.card(.95 + i * 1.02, -.02, 1.12, .40, .55, 'poster:%d' % (3 if i % 2 else 15 + i), s.r.choice((None, wd))) for i in range(4)]; s.track(.9, 4.3, -.8, [(1.2 + i * 1.3, (1.2 + i * 1.3, 0, 1.6)) for i in range(3)], .55, tint=WARM)
-    if v == 0: [s.lantern(.55 + i * .87, .42, 1.95, i % 4, .155, .42) for i in range(8)]; [s.lantern(1.0 + i * 1.05, 3.1, 2.12, i + 1, .13, .34) for i in range(6)]; s.box(3.4, 4.45, 2.28, .72, .05, .44, BLACK); s.card(3.4, 4.42, 2.30, .68, .40, 'game:1', glow=.9)
+    if v == 0: [s.lantern(.55 + i * .87, .42, 1.95, i % 4, .155, .42) for i in range(8)]; [s.lantern(1.0 + i * 1.05, 3.1, 2.12, i + 1, .13, .34) for i in range(6)]; s.box(3.4, 4.45, 2.28, .72, .05, .44, BLACK); s.card(3.4, 4.42, 2.30, .68, .40, 'tv:2', glow=.7)
     elif v == 1: s.noren(.8, W - .8, 3.25, 1.95, .42, 1, OAK); [s.lantern(x, .42, 1.95, 1, .17, .42) for x in (.6, 6.6)]; [(s.tube([(1.6 + i * .34, 4.35, 1.72), (1.6 + i * .34, 4.35, 2.2)], .008, OAK, 'wood'), s.blob(1.6 + i * .34, 4.35, 1.66, .05, .05, .05, OAK, 'wood')) for i in range(14)]; [s.sake(x, .55, .96, big=True) for x in (1.9, 2.15, 2.4, 4.8, 5.05, 5.3)]; [s.box(x, .55, .06, .95, .36, .90, WALNUT, 'wood') for x in (2.15, 5.05)]
     else: s.noren(1.0, W - 1.0, 3.2, 2.0, .42, 2, OAK); [s.lantern(1.3 + i * 1.55, .42, 1.98, (0, 3)[i % 2], .155, .42) for i in range(4)]
     s.strip(.95, W - .55, y - .30, min(2.55, s.hc - .13), .55, WARM, (0, .1, -1)) if v != 1 else [s.down(x, 3.7, .7, col=WARM) for x in (1.4, 2.4, 4.0, 5.6)]
@@ -1270,6 +1270,16 @@ def hotel(s, v):
     s.tube([(.06, .28, s.hc - .02), (W - .06, .28, s.hc - .02)], .012, WHITE, 'paint'); s.bits(False)
 
 
+def gap_wall(s, v):
+    """角で、次の店の仕切り壁の裏が見える所に立てる壁。x=奥から窓へ、y=1.1 が壁の面。v=1 はベンチつき(すき間が広い所だけ)"""
+    s.hc = hc = min(s.H - .42, 3.35); s.part = False; s.floor = s.ceil = (GREY, 'paint'); s.key = .24; W = s.W
+    with s.at(0, 1.1):
+        s.q((0, 0, .06), (W, 0, .06), (W, 0, hc), (0, 0, hc), lin('#cfc6b4'), 'paint', cell=.36); slats(s, .03, W - .03, -.02, .06, 1.02, OAK, .10, .055); s.box(W / 2, -.035, 1.08, W, .07, .04, OAK, 'wood'); s.box(W / 2, -.03, hc - .12, W, .06, .12, OAK, 'wood')
+        for i in range(5): x = .62 + i * 1.06; s.card(x, -.03, 1.32, .80, 1.10, 'poster:%d' % (i * 5 % 24), EBONY); s.tube([(x, -.02, 2.62), (x, -.22, 2.66)], .008, BLACK); s.tube([(x - .16, -.22, 2.66), (x + .16, -.22, 2.66)], .022, BLACK, 'gloss', 8); s.lite(x, -.30, 2.62, .8, (0, .35, -1), 62, SOFT)
+    if v: s.box(4.0, .82, .40, 2.1, .46, .06, WALNUT, 'wood'); [s.box(x, .82, .06, .05, .40, .34, BLACK, 'metal') for x in (3.1, 4.0, 4.9)]; [s.box(x, .84, .46, .62, .40, .07, TEAL, 'cloth', e=.03) for x in (3.35, 4.0, 4.65)]; s.plant(5.12, .45, 1.45, 1, CHAR, .17); s.stack(4.35, .80, .53, 3, 'mag', .015)
+    s.lite(3., -.2, hc - .1, .8, (0, .3, -1), 85, SOFT)
+
+
 MAKE = dict(office=office, cafe=cafe, book=book, apparel=apparel, conveni=conveni, izakaya=izakaya, ramen=ramen, drug=drug, game=game, bakery=bakery, salon=salon, hotel=hotel)
 LIGHT = dict(office=(4300, 5400, .95), cafe=(3300, 3900, 1.), book=(3700, 4500, 1.), apparel=(3700, 4500, 1.), conveni=(4900, 5600, 1.1), izakaya=(3100, 3500, 1.), ramen=(3400, 4200, 1.), drug=(4700, 5500, 1.1), game=(4600, 5600, 1.), bakery=(3300, 3900, 1.), salon=(3900, 4700, 1.), hotel=(3000, 3500, .9))
 MIX = ['office'] * 6 + ['cafe'] * 2 + ['salon'] * 4 + ['apparel'] * 2 + ['izakaya'] * 2 + ['ramen', 'game']      # 雑居ビルの上の階
@@ -1288,16 +1298,19 @@ def materials(night):
             t, g, x = nb.node('ShaderNodeBsdfTransparent'), nb.node('ShaderNodeBsdfGlossy'), nb.node('ShaderNodeMixShader'); L(col, t.inputs[0]); g.inputs['Roughness'].default_value = .03; x.inputs[0].default_value = .07; L(t.outputs[0], x.inputs[1]); L(g.outputs[0], x.inputs[2]); L(x.outputs[0], o.inputs[0]); out.append(m); continue
         if k == 'mirror': g = nb.node('ShaderNodeBsdfGlossy'); g.inputs['Roughness'].default_value = .02; L(col, g.inputs[0]); L(g.outputs[0], o.inputs[0]); out.append(m); continue
         if k == 'print': t = nb.node('ShaderNodeTexImage', image=img); L(nb.node('ShaderNodeTexCoord').outputs['UV'], t.inputs[0]); base = nb.vop('MULTIPLY', t.outputs['Color'], col)
-        if k == 'paint': base = nb.vscale(col, M('ADD', .84, M('MULTIPLY', nb.noise(nb.vec(u, M('MULTIPLY', v, .45), 0.), 1.7, 5., .68), .28)))          # うすい汚れとむら
+        if k == 'paint': base = nb.vscale(col, M('ADD', .84, M('MULTIPLY', nb.noise(nb.vec(u, M('MULTIPLY', v, .45), 0.), 1.7, 2., .68), .28)))          # うすい汚れとむら
         if k == 'wood': base = nb.vscale(col, M('ADD', .62, M('MULTIPLY', nb.noise(nb.vec(M('MULTIPLY', u, 1.6), M('MULTIPLY', v, 34.), 0.), 1., 3.), .76)))
-        if k == 'conc': base = nb.vscale(col, M('ADD', .66, M('MULTIPLY', nb.noise(nb.vec(u, v, 0.), 2.6, 5., .65), .68)))
+        if k == 'conc': base = nb.vscale(col, M('ADD', .66, M('MULTIPLY', nb.noise(nb.vec(u, v, 0.), 2.6, 3., .65), .68)))
         if k == 'cloth': base = nb.vscale(col, M('ADD', .74, M('MULTIPLY', nb.noise(nb.vec(M('MULTIPLY', u, 90.), M('MULTIPLY', v, 60.), 0.), 1., 2.), .52)))
         if k in ('plank', 'tile', 'brick'):                                    # 1枚ごとの色むらと、目地
             cv = M('FLOOR', v); u2 = u if k == 'tile' else M('ADD', u, M('MULTIPLY', M('FRACT', M('MULTIPLY', cv, .5 if k == 'brick' else .37)), 1.)); cu = M('FLOOR', u2); fu, fv = M('FRACT', u2), M('FRACT', v); w = nb.white(cu, cv, 3.1); gu, gv, dk = dict(plank=(.0022, .018, .30), tile=(.022, .022, .62), brick=(.030, .085, 1.35))[k]
             j = M('MAXIMUM', M('LESS_THAN', M('MINIMUM', fu, M('SUBTRACT', 1., fu)), gu), M('LESS_THAN', M('MINIMUM', fv, M('SUBTRACT', 1., fv)), gv)); q = M('ADD', .72 if k != 'tile' else .90, M('MULTIPLY', w, .52 if k != 'tile' else .18))
             if k == 'plank': q = M('MULTIPLY', q, M('ADD', .72, M('MULTIPLY', nb.noise(nb.vec(M('ADD', M('MULTIPLY', u2, 2.), M('MULTIPLY', w, 40.)), M('MULTIPLY', v, 5.), 0.), 1., 3.), .56)))
-            wear = M('SUBTRACT', 1., M('MULTIPLY', nb.sstep(nb.noise(nb.vec(u, v, 0.), .9 if k == 'tile' else 1.4, 5., .7), .52, .74), .20)); base = nb.vscale(col, M('MULTIPLY', wear, M('ADD', M('MULTIPLY', q, M('SUBTRACT', 1., j)), M('MULTIPLY', j, dk))))          # 踏まれて黒ずんだ所
-        b = bk.principled(nt, Roughness=dict(metal=.28, gloss=.16, tile=.22, plank=.36, print=.40, wood=.42, cloth=.9, conc=.75, brick=.55).get(k, .55), Metallic=.9 if k == 'metal' else 0.); L(base, b.inputs['Base Color']); L(nb.vscale(nb.vop('MULTIPLY', nb.vop('MULTIPLY', base, lit), oi), 4. * (.45 if k == 'metal' else 1.)), b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = .48 if night else .60; m.cycles.emission_sampling = 'NONE'; L(b.outputs[0], o.inputs[0]); out.append(m)
+            wear = M('SUBTRACT', 1., M('MULTIPLY', nb.sstep(nb.noise(nb.vec(u, v, 0.), .9 if k == 'tile' else 1.4, 2., .7), .52, .74), .20)); base = nb.vscale(col, M('MULTIPLY', wear, M('ADD', M('MULTIPLY', q, M('SUBTRACT', 1., j)), M('MULTIPLY', j, dk))))          # 踏まれて黒ずんだ所
+        # 部屋の明るさは焼き込んであるので、面は光るだけにして反射の計算をそこで終える(描画時間のため)。つやのある物だけ弱く映り込ませる
+        e = nb.node('ShaderNodeEmission'); L(nb.vscale(nb.vop('MULTIPLY', nb.vop('MULTIPLY', base, lit), oi), 4. * (.55 if k == 'metal' else 1.)), e.inputs['Color']); e.inputs['Strength'].default_value = .50 if night else .72; m.cycles.emission_sampling = 'NONE'; out_ = e.outputs[0]; sh = dict(metal=(.30, .28), gloss=(.05, .14), tile=(.05, .20), plank=(.04, .30), print=(.03, .25), wood=(.025, .35)).get(k)
+        if sh: g, x = nb.node('ShaderNodeBsdfGlossy'), nb.node('ShaderNodeAddShader'); g.inputs['Roughness'].default_value = sh[1]; k_ = nb.vscale(col, sh[0]) if k == 'metal' else None; g.inputs['Color'].default_value = (sh[0],) * 3 + (1,); k_ and L(k_, g.inputs['Color']); L(out_, x.inputs[0]); L(g.outputs[0], x.inputs[1]); out_ = x.outputs[0]
+        L(out_, o.inputs[0]); out.append(m)
     return out
 
 
@@ -1306,7 +1319,7 @@ LF = {}; FREE = {}                                                              
 
 def build(kind, v, H, corner=False):
     """ひな形を1つ組み立て、部屋の外へはみ出していないこと・面数の上限を確かめる"""
-    s = Room(me_w(kind), H, v * 7 + len(kind) * 3 + ord(kind[0]), corner); MAKE[kind](s, v); V = np.array(s.V, float); lo, hi = V.min(0), V.max(0); e = .13                      # 隣と続く事務所の椅子や紙が数cm 出るぶんは、端へ寄せる
+    s = Room(me_w(kind), H, v * 7 + len(kind) * 3 + ord(kind[0]), corner); MAKE.get(kind, gap_wall)(s, v); V = np.array(s.V, float); lo, hi = V.min(0), V.max(0); e = .13                      # 隣と続く事務所の椅子や紙が数cm 出るぶんは、端へ寄せる
     assert lo[0] > -e and hi[0] < s.W + e and lo[1] > -.002 and hi[1] < D + .002 and lo[2] > -.002 and hi[2] < H + .002, f'部屋からはみ出し {kind}{v} {H} {lo} {hi}'
     assert len(s.F) <= 60000, f'面が多すぎる {kind}{v} {len(s.F)}'
     s.V = [(min(max(float(a), 0.), s.W), float(b), float(c)) for a, b, c in s.V]; return s
@@ -1361,6 +1374,7 @@ def place(root, night, folks=(), people_near=70.):
                 up = .16 if w['z0'] < 1 else 0.; o = bpy.data.objects.new('Room', me); o.location = (*p, w['z0'] + j * w['fh'] + up); o.rotation_euler = (0, 0, math.atan2(d[1], d[0])); o.scale = (sx / me_w(kind), dp / D, (w['fh'] - up) / H); e = c if lit else c * 0 + (.012 if night else .03); o.color = (*map(float, e), 1.); o.parent = root; col.objects.link(o); n += 1
                 if corner:                                                    # 2面ガラスの角: 次の面の部屋が始まるまでの三角のすき間
                     q, t = after[0]; c0 = a + d * L - no * r_(w); P = [c0, q['a'] + q['d'] * skip(q, t) - q['n'] * r_(q), c0 - no * dp]; ar = .5 * ((P[1] - P[0])[0] * (P[2] - P[0])[1] - (P[1] - P[0])[1] * (P[2] - P[0])[0]); nc += 1
+                    if skip(q, t) > .5 and t < 1.3: k2 = int(ar > 3. and skip(q, t) > 1.6); gw = bpy.data.objects.new('RoomGapWall', template('gap', k2, w['fh'], mats)[0]); e0 = q['a'] + q['d'] * (skip(q, t) - 1.1 - .02) - q['n'] * (r_(q) + deep(q)); gw.location = (*e0, w['z0'] + j * w['fh'] + up); gw.rotation_euler = (0, 0, math.atan2(q['n'][1], q['n'][0])); gw.scale = (deep(q) / me_w('gap'), 1., (w['fh'] - up) / H); gw.color = o.color; gw.parent = root; col.objects.link(gw)
                     if ar > .15: g = bpy.data.objects.new('RoomGap', wedge(kind, v, H, mats, P, w['z0'] + j * w['fh'] + up, (w['fh'] - up) / H)); g.color = o.color; g.parent = root; col.objects.link(g)
                 mid = p + d * sx / 2
                 if lit and folks and kind != 'hotel' and math.hypot(*mid) < people_near + 60 and (street or r.random() < .5):      # 中の人
@@ -1392,4 +1406,4 @@ def me_w(kind): return WIDTH.get(kind, 7.2)
 if __name__ == '__main__' and bpy is None:
     if len(sys.argv) > 1: draw_atlas(sys.argv[1])                              # python3 rooms.py <tex フォルダ>
     else:                                                                      # python3 rooms.py: 全ひな形のはみ出しと面数の検査
-        n = {(k, v, H, c): len(build(k, v, H, c).F) for k in MAKE for v in range(3) for H in FLOORS for c in (False, True)}; assert sum(n.values()) <= 3_000_000; print('ひな形', len(n), '面の合計', sum(n.values()), '最大', max(n.items(), key=lambda q: q[1]))
+        n = {(k, v, H, c): len(build(k, v, H, c).F) for k in MAKE for v in range(3) for H in FLOORS for c in (False, True)} | {('gap', v, H, False): len(build('gap', v, H).F) for v in (0, 1) for H in FLOORS}; assert sum(n.values()) <= 3_000_000; print('ひな形', len(n), '面の合計', sum(n.values()), '最大', max(n.items(), key=lambda q: q[1]))
