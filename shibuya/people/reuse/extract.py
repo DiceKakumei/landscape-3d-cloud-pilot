@@ -1,11 +1,12 @@
 """アセット庫の自作部品 girl_boots / girl_glasses を、歩く人に載せられる面数まで減らして parts.npz にする(GitHub Actions)。"""
 import bpy, sys, os, re, numpy as np
 here = os.path.dirname(os.path.abspath(__file__)); out = sys.argv[sys.argv.index('--') + 1]; os.makedirs(out, exist_ok=True); R = {}
-group = lambda n: 0 if 'sole' in n else 2 if re.search('lace|bow|knot', n) else 3 if re.search('eye|ring|grom', n) else 1      # 0底 1革 2ひも 3金具
+group = lambda n: 0 if 'sole' in n else 2 if re.search('lace|bow|tail|tab', n) else 3 if re.search('eye|ring|grom', n) else 1      # 0底 1革 2ひも 3金具
 for name, budget in (('girl_boots', 1700), ('girl_glasses', 700)):
     [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]
     with bpy.data.libraries.load(os.path.join(here, name + '.blend')) as (a, b): b.objects = a.objects
-    obs = [o for o in b.objects if o and o.type in ('MESH', 'CURVE') and not re.search(r'^OL_|lug|bar\d|st-?\d', o.name)]      # 輪郭線用の殻・底の突起・縫い目の線は遠目に見えないので外す; [bpy.context.scene.collection.objects.link(o) for o in b.objects if o and not o.users_scene]; bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); V = []; F = []; C = []; n = 0; info = {}
+    # 輪郭線用の殻・底の突起・縫い目の線は遠目に見えないので外す
+    obs = [o for o in b.objects if o and o.type in ('MESH', 'CURVE') and not re.search(r'^OL_|lug|bar\d|st-?\d|_st_', o.name)]; [bpy.context.scene.collection.objects.link(o) for o in b.objects if o and not o.users_scene]; bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); V = []; F = []; C = []; n = 0; info = {}
     for o in obs:
         e = o.evaluated_get(dg); me = e.to_mesh(); me.calc_loop_triangles(); v = np.array([o.matrix_world @ x.co for x in me.vertices])
         if not len(v): continue
