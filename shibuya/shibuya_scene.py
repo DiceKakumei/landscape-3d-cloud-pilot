@@ -690,7 +690,7 @@ if ONLY and 'rooms' in ONLY: VIEWS['rooms'] = ((15.6, -42, 2012), (15.6, 0, 2012
 
 
 def render():
-    sc = bpy.context.scene; sc.render.engine = 'CYCLES'; cy = sc.cycles; cy.device = 'CPU'; cy.samples = SAMPLES; cy.use_adaptive_sampling = True; cy.use_denoising = True; cy.max_bounces = 6; cy.diffuse_bounces = 3; cy.glossy_bounces = 3; cy.transmission_bounces = 2; cy.sample_clamp_indirect = 6.
+    sc = bpy.context.scene; sc.render.engine = 'CYCLES'; cy = sc.cycles; cy.debug_use_compact_bvh = True; cy.device = 'CPU'; cy.samples = SAMPLES; cy.use_adaptive_sampling = True; cy.use_denoising = True; cy.max_bounces = 6; cy.diffuse_bounces = 3; cy.glossy_bounces = 3; cy.transmission_bounces = 2; cy.sample_clamp_indirect = 6.
     try: cy.denoiser = 'OPENIMAGEDENOISE'
     except TypeError: pass
     sc.render.resolution_x = WIDTH; sc.render.resolution_y = WIDTH * 9 // 16; sc.render.resolution_percentage = 100; sc.view_settings.view_transform = 'AgX'; sc.view_settings.exposure = 1.25 if NIGHT else .62
@@ -704,9 +704,9 @@ def render():
     sc.camera = cams['aerial']; sc['credit'] = '地図データ: © OpenStreetMap contributors (ODbL)'
     bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/shibuya_{MODE}.blend', compress=True)
     if os.environ.get('FRAMES'):                                               # 動画: FRAMES=1-16 のコマだけ、最初の視点で描く
-        a, b = map(int, os.environ['FRAMES'].split('-')); k = ONLY[0]; o = sc.camera = cams[k]; o.data.dof.use_dof = False; sc.render.use_persistent_data = True; p, q = Vector(VIEWS[k][0]), Vector(VIEWS[k][1]); d = (q - p).normalized()
-        for f in range(a, b + 1):                                              # カメラはゆっくり前へ
-            t = time.time(); sc.frame_set(f); o.location = p + d * 1.6 * f / walk.N; cy.seed = f; sc.render.filepath = f'{OUT}/{MODE}_{k}_{f:04d}.png'; bpy.ops.render.render(write_still=True); log('frame', f, round(time.time() - t), 's')
+        a, b = map(int, os.environ['FRAMES'].split('-')); k = ONLY[0]; o = sc.camera = cams[k]; o.data.dof.use_dof = False; sc.render.use_persistent_data = True;
+        for f in range(a, b + 1):                                              # カメラは固定(微妙に寄る動きは使わない)
+            t = time.time(); sc.frame_set(f); cy.seed = f; sc.render.filepath = f'{OUT}/{MODE}_{k}_{f:04d}.png'; bpy.ops.render.render(write_still=True); log('frame', f, round(time.time() - t), 's')
         return
     for k in ONLY or VIEWS:
         t = time.time(); sc.camera = cams[k]; sc.render.filepath = f'{OUT}/{MODE}_{k}.png'; bpy.ops.render.render(write_still=True); log('render', k, round(time.time() - t), 's')

@@ -34,6 +34,8 @@ jobs:
           git clone -q --depth 1 --filter=blob:none --sparse https://github.com/DiceKakumei/highway-chase-blender hc
           cd hc && git sparse-checkout set --no-cone '/assets/tex/*.jpg'; cd ..
           cp hc/assets/tex/*.jpg shibuya/tex/
+      - name: メモリ16GBを超えた分をディスクへ逃がす
+        run: sudo fallocate -l 16G /mnt/swap2 && sudo chmod 600 /mnt/swap2 && sudo mkswap /mnt/swap2 && sudo swapon /mnt/swap2; free -g
       - name: Build and render
         env: { MODE: "${{ inputs.mode }}", SAMPLES: "${{ inputs.samples }}", VIEW: "${{ inputs.view }}", WIDTH: "${{ inputs.width }}", N: "${{ inputs.frames }}", I: "${{ matrix.i }}" }
         run: |
