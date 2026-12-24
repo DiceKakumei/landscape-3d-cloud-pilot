@@ -33,7 +33,7 @@ def export(cat):
         n = '線路'; add(n, '線路パネル6m_在来線', vh.track_panel(.5665), 0, 0); add(n, '線路パネル6m_地下鉄_第三軌条', vh.track_panel(.7505, third=True), 6, 0)
         g = vh.Geo(); vh.gantry(g, np.array([0., 0.]), np.array([0., 1.]), [-1.9, 1.9], 0., 0); add('架線柱', '架線柱_複線_門型', g.mesh('veh_gantry'), 14, 0)
         b, v, sg = vh.furniture(); [add('ホームの備品', w, m, 24 + i * 3, 0) for i, (w, m) in enumerate((('ベンチ4席', b), ('飲料自販機_赤', v[0]), ('飲料自販機_白', v[1]), ('駅名標_両面', sg)))]
-        P = lambda x: vh.Path(np.array([(x, -40.), (x, 40.)])); g = vh.Geo(); r = bpy.data.objects.new('仮', None); s0.collection.objects.link(r); vh.platform(g, P(-6.), P(6.), .18, r, (20., 60.), (b, v, sg)); me = g.mesh('veh_platform'); me.transform(__import__('mathutils').Matrix.Translation((0, 0, 0))); h = add('ホーム', '島式ホーム_40m_上屋つき', me, 46, 0)
+        P = lambda x: vh.Path(np.array([(x, -40.), (x, 40.)])); g = vh.Geo(); r = bpy.data.objects.new('仮', None); s0.collection.objects.link(r); vh.platform(g, P(-6.), P(6.), .18, r, (20., 60.), (b, v, sg)); me = g.mesh('veh_platform'); me.transform(__import__('mathutils').Matrix.Translation((0, 0, 0))); h = add('ホーム', '島式ホーム_36m_上屋つき', me, 46, 0)
         for o in [o for o in bpy.data.objects if o.parent == r]: [c.objects.unlink(o) for c in list(o.users_collection)]; bpy.data.collections['ホーム'].objects.link(o); o.parent = h; o.name = 'ホーム_' + {'veh_bench': 'ベンチ', 'veh_ekimei': '駅名標'}.get(o.data.name, '自販機')
         bpy.data.objects.remove(r)
     [bpy.data.objects.remove(o) for o in list(s0.collection.objects)]; s0.world = None; sun = bpy.data.lights.new('太陽', 'SUN'); sun.energy = 3.; o = bpy.data.objects.new('太陽', sun); o.rotation_euler = (.8, .2, .6); s0.collection.objects.link(o); s0.render.engine = 'CYCLES'
