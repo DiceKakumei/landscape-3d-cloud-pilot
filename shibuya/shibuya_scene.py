@@ -456,9 +456,9 @@ def ground():
     for k, P in SIDEWALK.items():
         prism(P, 0, .15, CONC(), plaza if k == 'se' else pave)
         Q = ccw(P); ty = rl.ground('tactile', 'concrete', (.74, .50, .06), .3, .8, (.3, .3, .02))                  # 縁石ぞいの点字ブロック
-        for a, b in zip(Q, Q[1:] + Q[:1]):
+        for i, (a, b) in enumerate(zip(Q, Q[1:] + Q[:1])):
             if min(abs(a[0] - b[0]), abs(a[1] - b[1])) < .3 and math.dist(a, b) > 40: continue
-            a, b = np.array(a), np.array(b); d = (b - a) / math.dist(a, b); n = np.array([-d[1], d[0]]); quad(ty, [(*(a + n * .9), .156), (*(b + n * .9), .156), (*(b + n * 1.2), .156), (*(a + n * 1.2), .156)])
+            a, b = np.array(a), np.array(b); d = (b - a) / math.dist(a, b); n = np.array([-d[1], d[0]]); z = .156 + i % 5 * .0008; quad(ty, [(*(a + n * .9), z), (*(b + n * .9), z), (*(b + n * 1.2), z), (*(a + n * 1.2), z)])      # 角で重なるので高さをずらす
     for a, b, w in CROSS: zebra(a, b, w)
     far = mat('farground', (.16, .16, .155), .95); flat(far, ngon((0, 0), 30000, 64), -.35); flat(asp, ngon((0, 0), 1160, 64), -.03)          # 道路の継ぎ目から下が見えないようにする
     hole = mat('manhole', (.10, .095, .09), .5, .7); rr = random.Random(11)
