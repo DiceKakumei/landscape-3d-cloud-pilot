@@ -8,7 +8,7 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import city_kit as ck
 import building_kit as bk
-import real as rl, rooms
+import real as rl, rooms, walk, people as ppl
 
 ARG = sys.argv[sys.argv.index('--') + 1:]
 OUT, MODE = os.path.abspath(ARG[0]), ARG[1]
@@ -576,7 +576,6 @@ def car_mesh(name, col, L=4.4, W=1.75, H=1.5, bus=False, taxi=False):
 
 
 def put(me, x, y, z, rot, s=1.):
-    if me.name.startswith('person') and any(math.dist((x, y), VIEWS[k][0][:2]) < 7. for k in ('street', 'dogenzaka', 'center')): return
     o = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(o); o.location = (x, y, z); o.rotation_euler = (0, 0, rot); o.scale = (s,) * 3; o.parent = ROOT; return o
 
 
@@ -636,38 +635,52 @@ def cars():
     log('cars', n)
 
 
-def people():
-    V = rl.people()
-    blk = [np.array(b['p']) for b in C['buildings'] if math.hypot(*np.mean(b['p'], 0)) < 420]; bb = [(P.min(0) - .4, P.max(0) + .4) for P in blk]
+MOVE = """# 人を歩かせる(コマごとに、位置と歩きの絵を差し替える)。このファイルを開いたら、上の再生マーク(スクリプト実行)を1回押す
+import bpy, math
 
-    def ok(x, y):
-        for P, (lo, hi) in zip(blk, bb):
-            if lo[0] < x < hi[0] and lo[1] < y < hi[1] and bool(ck.points_in_poly(P, np.array([x]), np.array([y]))[0]): return False
-        return True
-    n = 0; g = lambda s: R.gauss(0, s)
+
+def shibuya_walk(sc, *_):
+    f = sc.frame_current - 1; D = bpy.data.meshes
+    for o in bpy.data.collections['Walkers'].objects:
+        x, y, z0, z1, sw, a, v, ph, c = o['w']; o.location = (x - math.sin(a) * v * f, y + math.cos(a) * v * f, z0 + (z1 - z0) * min(1., max(0., (f - sw + 6) / 6))); o.data = D['%s_%02d' % (o['p'], int(ph + c * f) % 24)]
+
+
+H = bpy.app.handlers.frame_change_pre; [H.remove(h) for h in list(H) if h.__name__ == 'shibuya_walk']; H.append(shibuya_walk)
+"""
+
+
+def people():
+    """30種類の人を置き、ぶつからない道筋で歩かせる -> 店の中に立たせる人の Mesh"""
+    V = ppl.load(NIGHT); near = lambda P: math.hypot(*np.mean(P, 0)) < 420
+    for v in V:
+        for i, m in enumerate(v['walk']): m.name = '%s_%02d' % (v['name'], i); m.use_fake_user = True; assert m.name == '%s_%02d' % (v['name'], i)
+    K = [(*VIEWS['street'][0][:2], 2.2), (*VIEWS['shop'][0][:2], 2.5), (*VIEWS['center'][0][:2], 2.5), (*VIEWS['dogenzaka'][0][:2], 3.)]
+    W = walk.Crowd(V, [b['p'] for b in C['buildings'] if near(b['p'])], list(SIDEWALK.values()), K); g = lambda s: R.gauss(0, s); rnd = lambda k: [R.uniform(0, 6.3) for _ in range(k)]
     for a, b, w in CROSS:                                                      # 渡っている人
         L = math.dist(a, b); ang = math.atan2(-(b[0] - a[0]), b[1] - a[1])
-        for _ in range(int(L * w * .42)):
-            t = R.random(); x = a[0] + (b[0] - a[0]) * t; y = a[1] + (b[1] - a[1]) * t; o = R.uniform(-.55, .55) * w; x += math.cos(ang) * o; y += math.sin(ang) * o
-            put(R.choice(V), x, y, .02, ang + (math.pi if R.random() < .5 else 0) + g(.2), R.uniform(.92, 1.05)); n += 1
-    for _ in range(70): put(R.choice(V), -5 + g(8), -2 + g(6), .02, R.uniform(0, 6.3), R.uniform(.92, 1.05)); n += 1
-    for k, dens in (('nw', .075), ('ne', .06), ('se', .085), ('sw', .06)):     # 歩道・ハチ公前
-        P = np.array(SIDEWALK[k]); lo, hi = P.min(0) + .6, P.max(0) - .6; tgt = int(ck.poly_area(P) * dens); m = 0; it = 0
-        while m < tgt and it < tgt * 12:
-            it += 1; x, y = R.uniform(lo[0], hi[0]), R.uniform(lo[1], hi[1])
-            if not ck.points_in_poly(P, np.array([x]), np.array([y]))[0] or not ok(x, y) or R.random() > math.exp(-math.hypot(x, y) / 55): continue
-            put(R.choice(V), x, y, .15, R.uniform(0, 6.3), R.uniform(.92, 1.05)); m += 1
-        n += m
+        for _ in range(int(L * w * .55)):
+            t = R.uniform(-.15, 1.05); x = a[0] + (b[0] - a[0]) * t; y = a[1] + (b[1] - a[1]) * t; o = R.uniform(-.5, .5) * w; x += math.cos(ang) * o; y += math.sin(ang) * o; k = ang + (math.pi if R.random() < .5 else 0); W.add(x, y, .02, [k + g(.06), k + g(.12), k + math.pi + g(.1)])
+    for _ in range(90): W.add(-5 + g(8), -2 + g(6), .02, [R.choice((.7, -.8, 2.4, -2.4)) + g(.15) for _ in range(4)])
+    for k, dens in (('nw', .075), ('ne', .06), ('se', .095), ('sw', .06)):     # 歩道・ハチ公前。4人に1人は立ち止まっている
+        P = np.array(SIDEWALK[k]); lo, hi = P.min(0) + .6, P.max(0) - .6; tgt = int(ck.poly_area(P) * dens); m = 0
+        for _ in range(tgt * 12):
+            x, y = R.uniform(lo[0], hi[0]), R.uniform(lo[1], hi[1])
+            if m >= tgt: break
+            if R.random() < math.exp(-math.hypot(x, y) / 55): m += W.add(x, y, .15, rnd(5), P, R.random() < .25)
     for r in C['roads']:                                                       # センター街などの歩行者道・大通りの歩道
-        S = ck.resample(r['p'], 2.); near = np.hypot(*S.T).min()
-        if near > 380: continue
-        ped = r['c'] == 'pedestrian'
+        S = ck.resample(r['p'], 2.)
+        if np.hypot(*S.T).min() > 380: continue
+        ped = r['c'] == 'pedestrian'; mid = ped or r['c'] in ('residential', 'unclassified', 'living_street')
         for a, b in zip(S, S[1:]):
             for _ in range(np.random.RandomState(int(abs(a[0] * 97 + a[1] * 31)) % 99991).poisson(1.1 if ped else .35 if r['c'] in ('primary', 'secondary', 'tertiary') else .18)):
-                d = (b - a) / (math.dist(a, b) + 1e-9); o = R.uniform(-.4, .4) * r['w'] if ped or r['c'] in ('residential', 'unclassified', 'living_street') else R.choice((-1, 1)) * (r['w'] / 2 + R.uniform(1., 2.6)); q = a + np.array([-d[1], d[0]]) * o
-                if in_zone(*q) and not ped or not ok(*q): continue
-                put(R.choice(V), q[0], q[1], .08, math.atan2(-d[0], d[1]) + (math.pi if R.random() < .5 else 0) + g(.2), R.uniform(.92, 1.05)); n += 1
-    log('people', n); return V
+                d = (b - a) / (math.dist(a, b) + 1e-9); o = R.uniform(-.4, .4) * r['w'] if mid else R.choice((-1, 1)) * (r['w'] / 2 + R.uniform(1., 2.6)); q = a + np.array([-d[1], d[0]]) * o; k = math.atan2(-d[0], d[1]) + R.choice((0, math.pi))
+                if not in_zone(*q) or ped: W.add(q[0], q[1], .08, [k + g(.05), k + math.pi + g(.05), k + g(.15)])
+    col = bpy.data.collections.new('Walkers'); bpy.context.scene.collection.children.link(col); still = 0
+    for w in W.out:
+        v = V[w[0]]; go = w[10] > 0; o = bpy.data.objects.new('Walker' if go else 'Person', v['walk'][0] if go else R.choice(v['stand'])); o.location = w[1:4]; o.rotation_euler = (0, 0, w[6]); o.scale = (w[7],) * 3
+        if go: o['p'] = v['name']; o['w'] = [float(q) for q in (*w[1:7], *w[8:])]; col.objects.link(o)
+        else: o.parent = ROOT; bpy.context.scene.collection.objects.link(o); still += 1
+    t = bpy.data.texts.new('人を歩かせる.py'); t.write(MOVE); t.use_module = True; exec(MOVE, {'__name__': 'move'}); log('people', W.n, '立ち止まっている人', still); return [m for v in V for m in v['stand']]
 
 
 # ---------------------------------------------------------------- 街ビルダーの建物と、近くの建物に看板をつける
@@ -759,8 +772,14 @@ def render():
     cams = {}
     for k, (p, t, f) in VIEWS.items():
         cd = bpy.data.cameras.new(k); cd.sensor_fit = 'VERTICAL'; cd.angle = math.radians(f); cd.clip_start = .1; cd.clip_end = 40000; cd.dof.use_dof = k in ('street', 'dogenzaka', 'center'); cd.dof.focus_distance = math.dist(p, t) * .8; cd.dof.aperture_fstop = 5.6; o = bpy.data.objects.new('Cam_' + k, cd); sc.collection.objects.link(o); o.location = p; o.rotation_euler = (Vector(t) - Vector(p)).to_track_quat('-Z', 'Y').to_euler(); cams[k] = o
+    sc.render.fps = 24; sc.frame_start, sc.frame_end = 1, walk.N; sc.frame_set(1)
     sc.camera = cams['aerial']; sc['credit'] = '地図データ: © OpenStreetMap contributors (ODbL)'
     bpy.ops.wm.save_as_mainfile(filepath=f'{OUT}/shibuya_{MODE}.blend', compress=True)
+    if os.environ.get('FRAMES'):                                               # 動画: FRAMES=1-16 のコマだけ、最初の視点で描く
+        a, b = map(int, os.environ['FRAMES'].split('-')); k = ONLY[0]; o = sc.camera = cams[k]; o.data.dof.use_dof = False; sc.render.use_persistent_data = True; p, q = Vector(VIEWS[k][0]), Vector(VIEWS[k][1]); d = (q - p).normalized()
+        for f in range(a, b + 1):                                              # カメラはゆっくり前へ
+            t = time.time(); sc.frame_set(f); o.location = p + d * 1.6 * f / walk.N; cy.seed = f; sc.render.filepath = f'{OUT}/{MODE}_{k}_{f:04d}.png'; bpy.ops.render.render(write_still=True); log('frame', f, round(time.time() - t), 's')
+        return
     for k in ONLY or VIEWS:
         t = time.time(); sc.camera = cams[k]; sc.render.filepath = f'{OUT}/{MODE}_{k}.png'; bpy.ops.render.render(write_still=True); log('render', k, round(time.time() - t), 's')
 
