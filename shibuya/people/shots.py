@@ -27,7 +27,7 @@ if kind == 'sheet':                                                           # 
         for c, p in enumerate(P[a * 10:a * 10 + 10]):
             for r, (yaw, me) in enumerate(((0, p['stand'][0]), (-math.pi / 2, p['walk'][1]), (math.pi, p['stand'][0]))): o = put(me, -c * 1.0, 0, yaw); o.location.z = -r * 2.02
         [setattr(o, 'hide_render', True) for o in bpy.data.objects if o.name.startswith('g')]; shot('sheet_%d' % a, (-4.5, 30, -1.12), (-4.5, 0, -1.12), 1900, 1160, 10.1)
-elif kind in ('face', 'ba_day', 'ba_night'):                                   # face=30人の顔(5人ずつ、正面と斜め45度)。ba=顔を直す前(1c508bc)と後を同じ構図で
+elif kind in ('face', 'ba_day', 'ba_night'):                                   # face=30人の顔(5人ずつ、正面と斜め45度)。ba=イラスト調にする前(337458c)と後を同じ構図で
     def lamp():
         if kind != 'ba_night': bg.inputs[0].default_value = (.55, .68, .90, 1); bg.inputs[1].default_value = .8; light('SUN', (0, 0, 9), (3.2, -5, 3.6), 3.6, .009, (1, .95, .87)) if kind != 'face' else studio()
         else: bg.inputs[0].default_value = (.02, .025, .05, 1); bg.inputs[1].default_value = .8; light('AREA', (-2.2, 3., 1.6), (0, 0, -.1), 60, 1.2, (1, .72, .42)); light('AREA', (2.4, 1.5, .8), (0, 0, -.1), 40, 1.2, (.55, .75, 1)); light('AREA', (0, 4, .3), (0, 0, -.1), 22, 1.5, (1, .92, .85))
@@ -42,7 +42,7 @@ elif kind in ('face', 'ba_day', 'ba_night'):                                   #
         for a in range(6):
             grid_([(p, y, c, r) for r, y in enumerate((0, -.785)) for c, p in enumerate(P[a * 5:a * 5 + 5])], 5, 2, 'face_%d' % a, 1900, 760)
     else:
-        import subprocess, numpy as np; root = os.path.dirname(os.path.dirname(pp.DATA)); d0 = os.path.abspath('before'); os.makedirs(d0, exist_ok=True); sha = '1c508bccb2e7df64b2a5cd972a148a696bb8eb68'
+        import subprocess, numpy as np; root = os.path.dirname(os.path.dirname(pp.DATA)); d0 = os.path.abspath('before'); os.makedirs(d0, exist_ok=True); sha = '337458cdbabcbcf8bd8a4a9f18d49fa1d62119d0'
         subprocess.run(['git', 'fetch', '-q', '--depth', '1', 'origin', sha], cwd=root, check=True); open(d0 + '/people.npz', 'wb').write(subprocess.run(['git', 'show', sha + ':shibuya/people/people.npz'], cwd=root, check=True, capture_output=True).stdout); import shutil; shutil.copy(pp.DATA + '/wrinkle.png', d0); new = pp.DATA; pp.DATA = d0; P0 = pp.load(kind == 'ba_night'); pp.DATA = new
         for i in (0, 2, 16, 18, 20): grid_([(q[i], y, c, r) for r, q in enumerate((P0, P)) for c, y in enumerate((0, -.785, -math.pi / 2))], 3, 2, '%s_%s' % (kind, P[i]['name'][:3]), 2700, 1800)
 elif kind == 'asset':                                                         # アセット庫へ渡す blend。保存して開き直し、中身を確かめてから撮る
@@ -115,4 +115,4 @@ elif kind in ('crowd', 'night'):
     if kind == 'crowd':
         [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o.name.startswith('p')]
         for j, i in enumerate((0, 16, 6, 18, 9, 22, 27)): put(P[i]['stand'][1] if j == 3 else P[i]['walk'][(j * 5) % 24], (j - 3) * .72, 3.3 + (j % 2) * .7, math.pi + (j - 3) * .1)
-        shot('near', (0, 0, 1.6), (0, 3.5, 1.08), 1600, 900, lens=30)
+        shot('near', (0, 0, 1.7), (0, 3.5, 1.08), 1600, 900, lens=30)

@@ -43,7 +43,11 @@ C = dict(black='1e1e21', char='38393d', gray='77787b', lgray='a9a9a8', navy='232
 EYE_ = {'d': hexc('3a251b'), 'b': hexc('5b3a26'), 'g': hexc('4a3d33')}
 
 
-def look(M, tone, lip, brow, iris='d', **k): f = k.pop('f', {}); make_head(M, tone, lip, brow, EYE_[iris], f, **k)
+# 顔つきの差。smile=口角、bt=眉の傾き(+は眉頭が上がり、やさしい)、bw=眉の太さ、tilt=目尻の上がり、mouth=口の幅
+MOOD = dict(m01=dict(smile=.8, bt=.2), m02=dict(smile=1.5, bt=.4, bw=1.15, tilt=0.), m03=dict(smile=.7, bt=-.3), m04=dict(smile=1.6, bt=.5, tilt=.0004), m05=dict(smile=.9, bt=-.4, bw=1.15, tilt=.0022), m06=dict(smile=1.5, bt=.1, bw=1.1), m07=dict(smile=1.5, bt=.8, tilt=-.0012), m08=dict(bt=.1), m09=dict(smile=1.1, bt=.6, bw=.85, tilt=-.0004), m10=dict(smile=.6, bt=-.2, tilt=.0020),
+    m11=dict(smile=1.7, bt=.2, bw=.9, mouth=.98), m12=dict(smile=1.2, bt=.7, tilt=-.0008), m13=dict(smile=.7, bt=-.1, bw=.8, tilt=.0024), m14=dict(smile=1., bt=-.5, bw=1.25, mouth=.94), m15=dict(smile=1.1, bt=.4, tilt=-.0004), f01=dict(smile=1.3, bt=.1), f02=dict(smile=1.2, bt=.6, bw=1.2, tilt=.0004), f03=dict(smile=1.7, bt=.3, bw=1.2, mouth=.88), f04=dict(smile=.8, bt=-.3, tilt=.0030), f05=dict(smile=1., bt=.1, bw=.9, tilt=.0034),
+    f06=dict(smile=1.6, bt=.8, tilt=-.0010), f07=dict(smile=1.8, bt=.5, bw=1.25, tilt=.0006, mouth=.9), f08=dict(smile=.7, bt=-.5, tilt=.0036, mouth=.78), f09=dict(smile=1.4, bt=.5, tilt=.0006), f10=dict(smile=1.1, bt=0., bw=.9), f11=dict(bt=.2), f12=dict(smile=1.5, bt=.4, tilt=.0012, mouth=.78), f13=dict(smile=1.2, bt=-.4, bw=1.35, tilt=.0030, mouth=.88), f14=dict(smile=1.8, bt=.6, bw=1.1, tilt=.0002), f15=dict(smile=1.5, bt=.7, tilt=-.0006))
+def look(M, tone, lip, brow, iris='d', **k): f = {**k.pop('f', {}), **MOOD[M.g['name'][:3]]}; make_head(M, tone, lip, brow, EYE_[iris], f, **k)
 ML, FL = hexc('c18a7a'), hexc('c9766f')
 sneak = lambda M, c='white', s='white', c2=None: M.shoes('sneaker', C[c], C[s], None if c2 is None else C[c2])
 slim, straight, wide, slack = (lambda q: .006 + .004 * ss(.2, .07, q)), (lambda q: .012 + .016 * ss(.3, .06, q)), (lambda q: .020 + .050 * ss(.46, .10, q)), (lambda q: .012 + .012 * ss(.3, .06, q))
@@ -133,7 +137,7 @@ def one(i): g, fn = cast()[i]; return build(g, fn)
 def bake(names=None):
     from multiprocessing import Pool
     t = time.time(); z, meta = {}, []; ids = [i for i, (g, _) in enumerate(cast()) if not names or g['name'][:3] in names]
-    with Pool(min(8, len(ids))) as p:
+    with Pool(min(2, len(ids))) as p:
         for g, d in p.imap(one, ids): z.update({'%02d_%s' % (len(meta), k): v for k, v in d.items()}); meta.append(g); print(g['name'], len(d['v']), 'verts', len(d['f']), 'faces', flush=True)
     np.savez_compressed(os.path.join(HERE, 'people.npz'), meta=json.dumps(meta, ensure_ascii=False), **z); print('bake %.1fs' % (time.time() - t), os.path.getsize(os.path.join(HERE, 'people.npz')) / 1e6, 'MB')
 

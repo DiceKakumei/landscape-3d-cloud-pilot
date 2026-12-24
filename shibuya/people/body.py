@@ -78,7 +78,7 @@ class Man:
         for q, sx in (('R', 1), ('L', -1)):
             sh = np.array((sx * s.shx, -.012, .800 * H)); ab = g.get('abd', 0.); el = sh + np.array((sx * (.048 + ab), -.012, -.170 * H)); wr = el + np.array((sx * (.018 + ab * .4), .022, -.145 * H)); hip = np.array((sx * .050 * H, 0, .515 * H)); an = np.array((sx * .047 * H, -.004, s.ank)); kn = np.array((sx * .049 * H, .012, s.ank + .247 * H))
             for b, p in (('sh', sh), ('uarm', sh), ('elb', el), ('farm', el), ('hand', wr), ('f1', wr + (sx * .002, .004, -.050 * H)), ('f2', wr + (sx * -.002, .004, -.074 * H)), ('th', wr + (0, .022, -.014 * H)), ('thigh', hip), ('knee', kn), ('shin', kn), ('foot', an), ('toe', (an[0], .078 * H * g.get('foot', 1.), .008))): J[B[b + q]] = p
-        s.J = J; s.hh = (.236 if s.m else .223) * (.55 + .45 * k); s.cz = H - s.hh * .505 - .012; s.J[B['head']][2] = s.cz - .045; s.b = Body(); s.cy = .022
+        s.J = J; s.hh = (.236 if s.m else .223) * (.55 + .45 * k); s.cz = H - s.hh * .505 - .012; s.J[B['head']][2] = s.cz - .045; s.hh *= 1.04; s.cz = H - s.hh * .505 - .012; s.b = Body(); s.cy = .022
         s.legr = (.098, .068, .052)
 
     # ---- 体の断面(高さ z)
