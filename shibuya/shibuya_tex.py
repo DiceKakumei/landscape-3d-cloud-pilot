@@ -8,19 +8,45 @@ PAL = [('#d7141a', '#fff'), ('#ffd400', '#111'), ('#fff', '#c4001d'), ('#0a53a8'
 WORDS = '居酒屋 カラオケ ラーメン 焼肉 喫茶店 くすり 古本 古着 めがね 美容室 寿司 歯科 英会話 占い 楽器 餃子'.split()
 HW = ['カラオケ 24時間', '居酒屋 渋谷横丁', '薬 DRUG STORE', '焼肉ホルモン', 'COFFEE & BAR', '古着 USED', 'ラーメン 大盛無料', 'めがね 即日', 'まんが喫茶', '回転寿司', 'スポーツジム', 'GAME CENTER', '占いの館', '本・雑誌', '餃子とビール', 'コンタクト', '美容クリニック', '学習塾', 'スープカレー', '靴とかばん', 'DINING 8F', 'レコード', '写真館', '花と緑']
 
-im = Image.new('RGB', (16 * 128, 768))                        # 縦の袖看板 16枚
+
+from PIL import ImageFilter, ImageChops
+SUB = ['OPEN 11:00-23:00', '3F', 'B1F', '当店 5F', '年中無休', 'TEL 00-0000-0000', '2F 受付', '深夜営業', '初回無料', '予約受付中', '駅前店', '渋谷店']
+EN = ['SINCE 1987', 'TOKYO', 'BAR & GRILL', 'CLINIC', 'STUDIO', 'SHIBUYA', 'STORE', 'LOUNGE']
+
+
+def fit(d, w, size, maxw):
+    while d.textlength(w, font=F(size)) > maxw: size -= 2
+    return size
+
+
+def aged(im, k=.10):
+    """内照式の看板らしい明るさのむらと汚れ"""
+    w, h = im.size; g = Image.new('L', (w // 16 + 1, h // 16 + 1)); g.putdata([int(255 * (1 - k - R.random() * k)) for _ in range(g.width * g.height)]); g = g.resize((w, h), Image.BICUBIC); return ImageChops.multiply(im, Image.merge('RGB', (g, g, g)))
+
+
+W, H = 192, 1152                                              # 縦の袖看板 16枚
+im = Image.new('RGB', (16 * W, H))
 for i, w in enumerate(WORDS):
-    bg, fg = PAL[i % len(PAL)]; d = ImageDraw.Draw(im); x = i * 128; d.rectangle([x, 0, x + 127, 767], fill=bg); d.rectangle([x + 5, 5, x + 122, 762], outline=fg, width=4)
-    s = min(104, 700 // len(w))
-    for k, ch in enumerate(w):
-        d.text((x + 64, 384 + (k - (len(w) - 1) / 2) * s * 1.05), {'ー': '｜'}.get(ch, ch), font=F(s * .95), fill=fg, anchor='mm')
+    bg, fg = PAL[i % len(PAL)]; t = Image.new('RGB', (W, H), bg); d = ImageDraw.Draw(t)
+    if i % 3 == 0:                                            # 上=ロゴの帯、中=店名、下=階数
+        d.rectangle([0, 0, W, 190], fill=fg); d.ellipse([46, 45, 146, 145], fill=bg); d.text((96, 94), w[0], font=F(64), fill=fg, anchor='mm'); y0, y1 = 210, 960
+    elif i % 3 == 1: y0, y1 = 40, 940; d.line([14, 0, 14, H], fill=fg, width=5); d.line([W - 14, 0, W - 14, H], fill=fg, width=5)
+    else: y0, y1 = 150, 950; d.text((96, 80), EN[i % 8].split()[0], font=F(fit(d, EN[i % 8].split()[0], 44, 165)), fill=fg, anchor='mm'); d.line([20, 125, W - 20, 125], fill=fg, width=4)
+    s = min(160, (y1 - y0) / len(w) * .96)
+    for k, ch in enumerate(w): d.text((96, (y0 + y1) / 2 + (k - (len(w) - 1) / 2) * s * 1.02), {'ー': '｜'}.get(ch, ch), font=F(s * .92), fill=fg, anchor='mm')
+    d.rectangle([0, 990, W, H], fill=fg); d.text((96, 1070), f'{i % 7 + 2}F', font=F(100), fill=bg, anchor='mm'); im.paste(aged(t), (i * W, 0))
 im.save(f'{O}/sign_v.png')
-im = Image.new('RGB', (4 * 512, 6 * 128))                     # 横の看板 24枚
+W, H = 768, 192                                               # 横の看板 24枚
+im = Image.new('RGB', (4 * W, 6 * H))
 for i, w in enumerate(HW):
-    bg, fg = PAL[(i * 5 + 3) % len(PAL)]; x, y = i % 4 * 512, i // 4 * 128; d = ImageDraw.Draw(im); d.rectangle([x, y, x + 511, y + 127], fill=bg)
-    s = 84
-    while d.textlength(w, font=F(s)) > 470: s -= 4
-    d.text((x + 256, y + 62), w, font=F(s), fill=fg, anchor='mm')
+    bg, fg = PAL[(i * 5 + 3) % len(PAL)]; t = Image.new('RGB', (W, H), bg); d = ImageDraw.Draw(t); a, *b = w.split(' ', 1); k = i % 4
+    if k == 0: d.rectangle([0, 0, 190, H], fill=fg); d.text((95, 94), a[0], font=F(120), fill=bg, anchor='mm'); x0, x1 = 205, W - 15
+    elif k == 1: d.polygon([(W - 230, H), (W - 150, 0), (W, 0), (W, H)], fill=fg); d.text((W - 85, 94), f'{i % 8 + 1}F', font=F(84), fill=bg, anchor='mm'); x0, x1 = 20, W - 240
+    elif k == 2: d.rectangle([8, 8, W - 9, H - 9], outline=fg, width=5); x0, x1 = 26, W - 26
+    else: d.rectangle([0, H - 46, W, H], fill=fg); d.text((W / 2, H - 24), SUB[i % 12] + '　' + SUB[(i + 5) % 12], font=F(30), fill=bg, anchor='mm'); x0, x1 = 20, W - 20
+    cy = 68 if k == 3 else 78 if b or k != 3 else 94; s = fit(d, a, 112 if k != 3 else 100, x1 - x0); d.text(((x0 + x1) / 2, cy), a, font=F(s), fill=fg, anchor='mm')
+    if k != 3: q = (b[0] if b else SUB[i % 12]) + '  ' + EN[i % 8]; d.text(((x0 + x1) / 2, 156), q, font=F(fit(d, q, 34, x1 - x0)), fill=fg, anchor='mm')
+    im.paste(aged(t, .07), (i % 4 * W, i // 4 * H))
 im.save(f'{O}/sign_h.png')
 
 
