@@ -33,7 +33,7 @@ elif kind in ('face', 'ba_day', 'ba_night'):                                   #
         else: bg.inputs[0].default_value = (.02, .025, .05, 1); bg.inputs[1].default_value = .8; light('AREA', (-2.2, 3., 1.6), (0, 0, -.1), 60, 1.2, (1, .72, .42)); light('AREA', (2.4, 1.5, .8), (0, 0, -.1), 40, 1.2, (.55, .75, 1)); light('AREA', (0, 4, .3), (0, 0, -.1), 22, 1.5, (1, .92, .85))
     def grid_(cells, n, m, name, w, h):
         [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o.name.startswith('p')]
-        for p, y, c, r in cells: o = put(p['walk'][6], -c * .31, 0, y); o.location.z = -p['height'] - r * .31; o.modifiers.new('m', 'MASK').vertex_group = head(o, p['height'])
+        for p, y, c, r in cells: q = [v.co for v in p['walk'][6].vertices if v.co.z > p['height'] * .92]; mx = (min(v.x for v in q) + max(v.x for v in q)) / 2; my = (min(v.y for v in q) + max(v.y for v in q)) / 2; o = put(p['walk'][6], -c * .31 - mx * math.cos(y) + my * math.sin(y), 0, y); o.location.z = -p['height'] - r * .31; o.modifiers.new('m', 'MASK').vertex_group = head(o, p['height'])
         t = (-(n - 1) * .155, 0, -.125 - (m - 1) * .155); shot(name, (t[0], 6, t[2]), t, w, h, .31 * n)
     def head(o, hh):                                                          # 首から下を隠して、並べても重ならないようにする
         g = o.vertex_groups.get('h') or o.vertex_groups.new(name='h'); g.add([v.index for v in o.data.vertices if v.co.z > hh * .835 and abs(v.co.x) < .15], 1., 'REPLACE'); return 'h'
@@ -44,7 +44,7 @@ elif kind in ('face', 'ba_day', 'ba_night'):                                   #
     else:
         import subprocess, numpy as np; root = os.path.dirname(os.path.dirname(pp.DATA)); d0 = os.path.abspath('before'); os.makedirs(d0, exist_ok=True); sha = '1c508bccb2e7df64b2a5cd972a148a696bb8eb68'
         subprocess.run(['git', 'fetch', '-q', '--depth', '1', 'origin', sha], cwd=root, check=True); open(d0 + '/people.npz', 'wb').write(subprocess.run(['git', 'show', sha + ':shibuya/people/people.npz'], cwd=root, check=True, capture_output=True).stdout); import shutil; shutil.copy(pp.DATA + '/wrinkle.png', d0); new = pp.DATA; pp.DATA = d0; P0 = pp.load(kind == 'ba_night'); pp.DATA = new
-        for i in (0, 2, 16, 18, 20): grid_([(q[i], y, c, r) for r, q in enumerate((P0, P)) for c, y in enumerate((0, -.785, -math.pi / 2))], 3, 2, '%s_%s' % (kind, P[i]['name'][:3]), 1680, 1120)
+        for i in (0, 2, 16, 18, 20): grid_([(q[i], y, c, r) for r, q in enumerate((P0, P)) for c, y in enumerate((0, -.785, -math.pi / 2))], 3, 2, '%s_%s' % (kind, P[i]['name'][:3]), 2700, 1800)
 elif kind == 'asset':                                                         # アセット庫へ渡す blend。保存して開き直し、中身を確かめてから撮る
     import numpy as np
     def child(name, parent): c = bpy.data.collections.new(name); parent.children.link(c); return c
