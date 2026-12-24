@@ -267,7 +267,13 @@ def people(n=28, seed=4):
         hy = lean + .02; hz = 1.615; E = lambda mi, c, a, b_, h, k=7, n_=12: loft(bm, mi, [((c[0], c[1], c[2] - h * math.cos(j / k * math.pi)), max(a * math.sin(j / k * math.pi), .003), max(b_ * math.sin(j / k * math.pi), .003)) for j in range(k + 1)], n_, False)
         E(2, (0, hy, hz), .076, .094, .118); E(2, (0, hy + .092, hz - .015), .012, .018, .025, 4, 6)
         for sx in (-1, 1): E(4, (sx * .030, hy + .088, hz + .012), .010, .008, .007, 4, 6)
-        E(3, (0, hy - .026, hz + .018), .092, .102, .122)                     # 髪
+        E(3, (0, hy - .026, hz + .018), .088, .098, .117)                     # 髪(地)
+        for sx in (-1, 1): E(2, (sx * .079, hy - .002, hz - .012), .010, .018, .030, 4, 6)                  # 耳
+        for _ in range(330):                                                  # 毛束: つむじから頭の丸みに沿って流す
+            t = r.uniform(-math.pi, math.pi); front = max(0., math.sin(t)); p0 = r.uniform(.05, 1.0); p1 = min(p0 + r.uniform(.5, 1.0), 1.12 if front > .45 else 1.9 if not fem else 2.0); tw = r.uniform(-.25, .25); wd = r.uniform(.006, .013); lift = r.uniform(1.0, 1.07); row = []
+            for j in range(4):
+                p = p0 + (p1 - p0) * j / 3; q = t + tw * j / 3; h = lift + .035 * math.sin(j / 3 * math.pi); c = np.array((.090 * math.sin(p) * math.cos(q) * h, hy - .026 + .100 * math.sin(p) * math.sin(q) * h, hz + .018 + .119 * math.cos(p) * h)); e = np.array((-math.sin(q), math.cos(q), 0.)) * wd * (1, 1, .8, .15)[j]; row.append((bm.verts.new(c - e), bm.verts.new(c + e)))
+            for (a, b_), (c, d_) in zip(row, row[1:]): f_ = bm.faces.new((a, c, d_, b_)); f_.material_index = 3; f_.smooth = True
         if fem: loft(bm, 3, [((0, hy - .055, r.choice((1.30, 1.42, 1.48))), .070, .038), ((0, hy - .050, 1.56), .088, .062), ((0, hy - .035, 1.64), .087, .075)], 10)
         for sx in (-1, 1):                                                    # 腕・手
             S = np.array((sx * .180 * w, lean, 1.355)); a = -sx * st * .75

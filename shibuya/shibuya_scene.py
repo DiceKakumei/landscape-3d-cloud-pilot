@@ -409,6 +409,8 @@ def ACC_SCREEN(a, b, z0, z1):
 
 
 # ---------------------------------------------------------------- 交差点・広場
+J109 = (-101., 5., 31.)                  # 109前の交差点も同じ(中心と半径)
+in_zone = lambda x, y: ZONE[0] < x < ZONE[1] and ZONE[2] < y < ZONE[3] or math.hypot(x - J109[0], y - J109[1]) < J109[2]
 ZONE = (-78., 50., -66., 74.)            # この四角の中は、道路を街ビルダーに作らせず、下の形で作る
 SIDEWALK = {
     'nw': [(-78, 15.5), (-50, 14.8), (-29, 11.6), (-14, 11), (-8.6, 13), (-1, 18.6), (6, 44), (12, 74), (-78, 74)],
@@ -443,6 +445,11 @@ def signal(p, f, n):
 def ground():
     x0, x1, y0, y1 = ZONE; asp = rl.ground('asphalt', 'asphalt', (.060, .060, .063), .28, .84, patch=.28); pave = rl.ground('pave', 'concrete', (.40, .35, .31), .3, .82, (.22, .11, .006))
     plaza = rl.ground('plaza', 'concrete', (.40, .24, .19), .3, .82, (.3, .3, .006)); flat(asp, [(x0 - 8, y0 - 6), (x1 + 6, y0 - 6), (x1 + 6, y1 + 2), (x0 - 8, y1 + 2)], .012)
+    flat(asp, ngon(J109[:2], J109[2] + 5, 48), .011)
+    for r in C['buildings']:                                                   # 109前の歩道: 建物の輪郭を外へ 3.2m 広げる(車道にはかけない)
+        Q = np.array(ccw(r['p'])); m = Q.mean(0)
+        if min(math.hypot(x - J109[0], y - J109[1]) for x, y in ck.resample(np.vstack([Q, Q[:1]]), 2.)) > J109[2] - 2: continue
+        d = np.roll(Q, -1, 0) - Q; d /= np.hypot(*d.T)[:, None] + 1e-9; nn = np.stack([d[:, 1], -d[:, 0]], 1); mi = nn + np.roll(nn, 1, 0); mi /= np.maximum((mi ** 2).sum(1) / 2, .5)[:, None]; prism((Q + mi * 3.2).tolist(), 0, .15, CONC(), pave)
     for k, P in SIDEWALK.items():
         prism(P, 0, .15, CONC(), plaza if k == 'se' else pave)
         Q = ccw(P); ty = rl.ground('tactile', 'concrete', (.74, .50, .06), .3, .8, (.3, .3, .02))                  # 縁石ぞいの点字ブロック
@@ -658,7 +665,7 @@ def people():
         for a, b in zip(S, S[1:]):
             for _ in range(np.random.RandomState(int(abs(a[0] * 97 + a[1] * 31)) % 99991).poisson(1.1 if ped else .35 if r['c'] in ('primary', 'secondary', 'tertiary') else .18)):
                 d = (b - a) / (math.dist(a, b) + 1e-9); o = R.uniform(-.4, .4) * r['w'] if ped or r['c'] in ('residential', 'unclassified', 'living_street') else R.choice((-1, 1)) * (r['w'] / 2 + R.uniform(1., 2.6)); q = a + np.array([-d[1], d[0]]) * o
-                if ZONE[0] < q[0] < ZONE[1] and ZONE[2] < q[1] < ZONE[3] and not ped or not ok(*q): continue
+                if in_zone(*q) and not ped or not ok(*q): continue
                 put(R.choice(V), q[0], q[1], .08, math.atan2(-d[0], d[1]) + (math.pi if R.random() < .5 else 0) + g(.2), R.uniform(.92, 1.05)); n += 1
     log('people', n); return V
 
@@ -737,7 +744,7 @@ def world():
 
 VIEWS = {  # 位置, 注視点, 縦画角
     'aerial': ((103, -99, 205), (-34, 34, 0), 36), 'crossing': ((44, -46, 62), (-14, 14, 8), 44), 'street': ((15, -31, 3.4), (-24, 24, 13.5), 58),
-    'dogenzaka': ((-22, 5.5, 6.), (-137, 7, 22), 40), 'skyline': ((-300, 430, 260), (90, -90, 95), 38), 'center': ((-14, 9, 3.), (-62, 62, 11), 55), 'shop': ((-11, 17.5, 2.1), (-17, 30, 2.7), 50), 'windows': ((-14, -38, 15), (-44, -38, 14.5), 32)}
+    'dogenzaka': ((-22, 5.5, 6.), (-137, 7, 22), 40), 'skyline': ((-300, 430, 260), (90, -90, 95), 38), 'center': ((-14, 9, 3.), (-62, 62, 11), 55), 'shop': ((-17.5, 20.5, 1.9), (-14.5, 30, 2.3), 55), 'windows': ((-14, -38, 15), (-44, -38, 14.5), 32)}
 if ONLY and 'rooms' in ONLY: VIEWS['rooms'] = ((15.6, -42, 2012), (15.6, 0, 2012), 35)      # 内装のひな形の一覧
 
 
@@ -766,7 +773,7 @@ cut = dict(C); cut['buildings'] = [b for b in C['buildings'] if b['id'] not in h
 for r in C['roads']:                                      # 交差点の四角の中の道路は切り取る
     run = []
     for p in ck.resample(r['p'], 2.) if np.abs(np.array(r['p'])).min() < 120 else r['p']:
-        if ZONE[0] < p[0] < ZONE[1] and ZONE[2] < p[1] < ZONE[3]:
+        if in_zone(*p):
             if len(run) > 1: cut['roads'].append(dict(r, p=run))
             run = []
         else: run.append([float(p[0]), float(p[1])])

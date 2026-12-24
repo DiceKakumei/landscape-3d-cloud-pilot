@@ -8,7 +8,7 @@ import building_kit as bk
 D = 5.5                                                                       # 部屋の奥行き
 WALLS = []; TEMPL = {}
 WIDTH = dict(office=6., hotel=3.4)                                            # 1部屋の幅。ほかは店の間口 7.2
-MIX = ['office', 'izakaya', 'cafe', 'salon', 'office', 'izakaya', 'apparel']  # 雑居ビルの上の階
+MIX = ['office', 'office', 'office', 'cafe', 'salon', 'salon', 'apparel', 'izakaya']  # 雑居ビルの上の階
 STREET = ['cafe', 'apparel', 'conveni', 'book', 'izakaya', 'cafe', 'apparel', 'salon']
 
 
@@ -29,7 +29,7 @@ class Room:
 
     # 共通の外殻: 床・天井・奥の壁・窓上の下がり壁
     def shell(s, floor, wall, ceil=(.72, .72, .70), hc=None, part=False):
-        W, H = s.W, s.H; s.hc = hc = hc or H - .75; s.box(W / 2, D / 2, 0, W, D, .06, floor); s.box(W / 2, D / 2, hc, W, D, .05, ceil); s.box(W / 2, D - .04, 0, W, .08, H, wall); s.box(W / 2, .10, hc - .02, W, .10, H - hc, ceil); s.box(W / 2, D / 2, H - .08, W, D, .08, (.3, .3, .3))
+        W, H = s.W, s.H; s.hc = hc = min(hc or H - .75, 3.05); s.box(W / 2, D / 2, 0, W, D, .06, floor); s.box(W / 2, D / 2, hc, W, D, .05, ceil); s.box(W / 2, D - .04, 0, W, .08, H, wall); s.box(W / 2, .10, hc - .02, W, .10, H - hc, ceil); s.box(W / 2, D / 2, H - .08, W, D, .08, (.3, .3, .3))
         if part: s.box(.05, D / 2, 0, .10, D, H, wall)
 
     def chair(s, x, y, a, col, leg=(.08, .08, .08), office=False):
@@ -159,7 +159,7 @@ def izakaya(s, v):
     for x in (1.4, 3.6, 5.8):
         s.box(x, 1.55, .68, 1.2, .75, .05, WOOD); [s.box(x + i * .5, 1.55 + j * .3, .06, .05, .05, .62, wood) for i in (-1, 1) for j in (-1, 1)]; [s.chair(x + i * .3, 1.55 + f * .65, 0 if f < 0 else math.pi, wood) for i in (-1, 1) for f in (-1, 1)]; s.pendant(x, 1.55, 1.95, .14, [(.55, .1, .04), BLACK, (.5, .4, .1)][v])
         [s.cyl(x + s.r.uniform(-.45, .45), 1.55 + s.r.uniform(-.25, .25), .73, *s.r.choice([(.035, .14, (.70, .48, .12)), (.09, .03, (.6, .6, .58)), (.06, .05, (.10, .12, .2))])) for _ in range(7)]
-    for x in np.arange(.8, W, 1.1): s.cyl(x, .55, s.hc - .62, .10, .12, (.9, .22, .08), .16, 12, 1); s.cyl(x, .55, s.hc - .50, .16, .18, (.9, .22, .08), .16, 12, 1); s.cyl(x, .55, s.hc - .32, .16, .12, (.9, .22, .08), .10, 12, 1); s.cyl(x, .55, s.hc - .65, .10, .03, BLACK); s.cyl(x, .55, s.hc - .20, .10, .03, BLACK)
+    for x in np.arange(.8, W, 1.1): s.cyl(x, .55, s.hc - .62, .10, .12, (.55, .10, .03), .16, 12, 1); s.cyl(x, .55, s.hc - .50, .16, .18, (.55, .10, .03), .16, 12, 1); s.cyl(x, .55, s.hc - .32, .16, .12, (.55, .10, .03), .10, 12, 1); s.cyl(x, .55, s.hc - .65, .10, .03, BLACK); s.cyl(x, .55, s.hc - .20, .10, .03, BLACK)
     s.spots(5, 2)
 
 
@@ -192,9 +192,9 @@ def materials(night):
     out = []
     for lamp in (0, 1):
         m, nt, o = bk.new_material('in_lamp' if lamp else 'in_room'); nb = bk.NB(nt); M = nb.m; at = nb.node('ShaderNodeAttribute'); at.attribute_name = 'Col'; oi = nb.node('ShaderNodeObjectInfo'); base = at.outputs['Color']; b = bk.principled(nt, Roughness=.55); nt.links.new(base, b.inputs['Base Color'])
-        if lamp: e = nb.vscale(nb.vop('MULTIPLY', base, oi.outputs['Color']), 4.5)
+        if lamp: e = nb.vscale(nb.vop('MULTIPLY', base, oi.outputs['Color']), 3.6)
         else:
-            g = nb.node('ShaderNodeNewGeometry'); ao = nb.node('ShaderNodeAmbientOcclusion'); ao.samples = 4; ao.inputs['Distance'].default_value = .7; _, _, nz = nb.sep(g.outputs['Normal']); k = M('MULTIPLY', M('POWER', ao.outputs['AO'], 1.5), M('ADD', .62, M('MULTIPLY', nz, .38))); e = nb.vscale(nb.vop('MULTIPLY', base, oi.outputs['Color']), M('MULTIPLY', k, .95))
+            g = nb.node('ShaderNodeNewGeometry'); ao = nb.node('ShaderNodeAmbientOcclusion'); ao.samples = 4; ao.inputs['Distance'].default_value = .7; _, _, nz = nb.sep(g.outputs['Normal']); k = M('MULTIPLY', M('POWER', ao.outputs['AO'], 1.5), M('ADD', .62, M('MULTIPLY', nz, .38))); e = nb.vscale(nb.vop('MULTIPLY', base, oi.outputs['Color']), M('MULTIPLY', k, .72))
         nt.links.new(e, b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1. if night else .55; m.cycles.emission_sampling = 'NONE'; nt.links.new(b.outputs[0], o.inputs[0]); out.append(m)
     return out
 
@@ -214,7 +214,7 @@ def kelvin(k):
 def floor_plan(bid, use, j, night):
     """建物の階ごとに、業種・型・明かりを1つに決める"""
     r = random.Random(bid * 1009 + j * 31); q = random.Random(bid * 77)
-    kind = {'mix': r.choice(MIX), 'depart': 'apparel', 'food': r.choice(['izakaya', 'cafe', 'izakaya', 'salon']), 'qfront': ['cafe', 'book', 'book', 'cafe'][min(j // 3, 3)]}.get(use, use)
+    kind = {'mix': r.choice(MIX), 'depart': 'apparel', 'food': r.choice(['izakaya', 'cafe', 'izakaya', 'salon', 'office', 'cafe']), 'qfront': ['cafe', 'book', 'book', 'cafe'][min(j // 3, 3)]}.get(use, use)
     lo, hi, k = LIGHT[kind]; p = dict(office=.58 if night else .86, hotel=.45).get(kind, .92 if night else .96); return kind, r.randrange(3), r.random() < p, kelvin(r.uniform(lo, hi)) * k * r.uniform(.8, 1.15)
 
 
