@@ -80,7 +80,7 @@ def draw_atlas(out):
         im, d = new('art', 256, 192, '#efe9dd'); 
         if i % 2: im.paste(scene(256, 192, 0 if i % 4 == 1 else 2), (0, 0))
         else: [d.ellipse([x, y, x + q, y + q], fill=R.choice(['#c96f4a', '#2f4f3e', '#d8a24a', '#39424e', '#b9a58a'])) if R.random() < .5 else d.rectangle([x, y, x + q, y + q * .6], fill=R.choice(['#c96f4a', '#2f4f3e', '#d8a24a', '#39424e', '#b9a58a'])) for x, y, q in [(R.uniform(10, 170), R.uniform(10, 110), R.uniform(40, 90)) for _ in range(5)]]
-    for t, c in (('雑誌', '#0a4d9c'), ('お弁当', '#c8161d'), ('冷たい飲みもの', '#0097a7'), ('くすり', '#0b7a3e'), ('化粧品', '#e4007f'), ('日用品', '#f47b00'), ('文芸', '#3a2a1e'), ('旅と地図', '#3a2a1e'), ('芸術', '#3a2a1e'), ('新刊', '#8a1f2b'), ('話題の本', '#c8161d'), ('コミック', '#0a4d9c'), ('レジ', '#222222'), ('LADIES', '#222222'), ('MEN', '#222222'), ('お酒', '#8a1f2b')):
+    for t, c in (('雑誌', '#0a4d9c'), ('お弁当', '#c8161d'), ('冷たい飲みもの', '#0097a7'), ('くすり', '#0b7a3e'), ('化粧品', '#e4007f'), ('日用品', '#f47b00'), ('文芸', '#3a2a1e'), ('旅と地図', '#3a2a1e'), ('芸術', '#3a2a1e'), ('新刊', '#8a1f2b'), ('話題の本', '#c8161d'), ('コミック', '#0a4d9c'), ('レジ', '#222222'), ('LADIES', '#222222'), ('MEN', '#222222'), ('お酒', '#8a1f2b'), ('アイス', '#0a4d9c'), ('お菓子', '#c8161d'), ('食券', '#222222')):
         im, d = new('cat', 384, 80, c); text(d, 192, 38, t, 50, '#fff', 350)
     for t, c, g in (('珈琲 すずかけ', '#2a1a12', '#e9d9b8'), ('NORTH LANE COFFEE', '#10241c', '#f4f1e8'), ('KUMO ROASTERS', '#e8e3d8', '#222222'), ('灯書房', '#1d1712', '#e9d9b8'), ('ヒカリ書店', '#0a4d9c', '#ffffff'), ('FIELD & THREAD', '#ececec', '#222222'), ('NOTCH', '#141414', '#d8b26a'), ('古着 マルヨシ', '#7a1f1f', '#ffe9b0'), ('ミチマート', '#0b7a3e', '#ffffff'), ('デイリー24', '#0a4d9c', '#ffd400'), ('ポケマ', '#f47b00', '#ffffff'), ('大衆酒場 まるげん', '#8f1410', '#fff4d8'), ('炉端 しおかぜ', '#1f2a36', '#f4f1e8'), ('立呑 とまり木', '#e9dfc8', '#8f1410'), ('らーめん 一灯', '#a3120e', '#ffffff'), ('中華そば 杉や', '#ece0c6', '#2a1a12'), ('麺 SHIRO', '#f4f4f2', '#222222'), ('くすりの若葉', '#ffd400', '#c8161d'), ('コスメ&ドラッグ ルル', '#e4007f', '#ffffff'), ('GAME パレット', '#1a1040', '#5ff0ff'), ('カプセル広場', '#ffd400', '#e4007f'), ('BAKERY むぎの音', '#ede2cc', '#5a3418'), ('hair Lin', '#eeeae2', '#333333'), ('BARBER 1962', '#1b1b1b', '#e9d9b8'), ('若葉内科クリニック', '#f3f6f4', '#1f7a6a')):
         im, d = new('name', 512, 96, c); text(d, 256, 46, t, 58, g, 480, serif if g != '#ffffff' else bold)                # 店名の板
@@ -99,6 +99,7 @@ def draw_atlas(out):
         elif i % 3 == 0:
             [d.line([0, y, 256, y], fill='#c9d0d6') for y in range(20, 160, 9)]; [d.line([x, 12, x, 160], fill='#c9d0d6') for x in range(0, 256, 32)]; [d.line([x + 4, y + 5, x + R.randint(10, 26), y + 5], fill='#555', width=2) for x in range(0, 256, 32) for y in range(20, 150, 9)]
         else: d.rectangle([10, 22, 120, 90], fill='#fff'); [d.rectangle([18 + k * 20, 86 - q, 32 + k * 20, 86], fill=R.choice(pal)) for k, q in enumerate(R.sample(range(14, 60), 5))]; d.pieslice([140, 24, 206, 90], 0, 230, fill='#4a6fa5'); d.pieslice([140, 24, 206, 90], 230, 360, fill='#f2b600'); [d.line([12, y, 60 + R.randint(40, 180), y], fill='#777', width=3) for y in range(102, 154, 10)]
+    for i, t in enumerate(('きょうの天気', '街の話題', '旅の朝ごはん')): im, d = new('tv', 256, 144); im.paste(scene(256, 144, (0, 2, 1)[i]), (0, 0)); d.rectangle([0, 108, 256, 138], fill='#f4f4f2'); d.rectangle([0, 108, 10, 138], fill='#c8161d'); text(d, 132, 122, t, 22, '#222', 230); text(d, 28, 14, '7:4%d' % i, 16, '#fff', f=bold)
     for i in range(8):                                                         # ゲーム・テレビの画面
         im, d = new('game', 256, 192, '#0a0a24'); im.paste(scene(256, 192, 3 if i % 2 else 0).filter(ImageFilter.GaussianBlur(1)), (0, 0)); [d.rectangle([x, y, x + 14, y + 14], fill=R.choice(['#5ff0ff', '#ff4fa0', '#ffe14a', '#7bff6b'])) for x, y in [(R.randrange(8, 240, 16), R.randrange(60, 180, 16)) for _ in range(26)]]; d.rectangle([0, 0, 256, 24], fill='#000'); text(d, 60, 12, f'SCORE {R.randint(1000, 99999)}', 16, '#ffe14a'); text(d, 206, 12, 'STAGE ' + str(R.randint(1, 9)), 14, '#fff')
     for t, c in (('とれるまで あと1回', '#e4007f'), ('ぬいぐるみ 入荷', '#0097a7'), ('1PLAY 100円', '#f2b600'), ('RHYTHM ZONE', '#6a3a8e'), ('カプセルトイ 400円', '#0a4d9c'), ('新台', '#c8161d')): im, d = new('marq', 384, 96, c); d.rectangle([5, 5, 379, 91], outline='#fff', width=4); text(d, 192, 46, t, 48, '#fff', 350)
@@ -129,7 +130,7 @@ def draw_atlas(out):
     os.makedirs(out, exist_ok=True); at.save(os.path.join(out, 'rooms_atlas.png')); json.dump(meta, open(os.path.join(out, 'rooms_atlas.json'), 'w')); print('SHIBUYA 内装の絵', len(cells), '枚 高さ', y + rowh, flush=True)
 
 
-ATLAS = {}
+ATLAS = {}; PARTS = {}
 
 
 def atlas():
@@ -153,7 +154,7 @@ WHITE, CREAM, BLACK, CHAR, GREY, LGREY = lin('#d9d8d3'), lin('#d6c9b0'), lin('#1
 STEEL, BRASS, COPPER, IRON = lin('#b9bcbe'), lin('#b08a4a'), lin('#b06a45'), lin('#4a4b4e')
 RED, NAVY, GREEN, MUSTARD, TEAL, BRICK = lin('#a3201c'), lin('#26334d'), lin('#2f4a3a'), lin('#c08a2c'), lin('#2f6a6c'), lin('#8d5038')
 WEAR = [lin(c) for c in ('#1f2023', '#dcd6ca', '#8a6b4c', '#2a3750', '#77777a', '#b9a88c', '#4d573c', '#8e3230', '#5b7590', '#c99a4b', '#3c2f2c', '#c9c9c9', '#6d2f45', '#2f5a55')]
-WARM, SOFT, COOL = (1., .80, .56), (1., .92, .80), (.90, .96, 1.)
+WARM, SOFT, COOL = (1., .90, .75), (1., .96, .89), (.93, .97, 1.)
 UP = np.array([0., 0., 1.])
 
 
@@ -295,10 +296,10 @@ class Room:
         s.cyl(x, y, s.hc - .03, .045, .03, col, n=8); top = z + (r * 1.1 if kind != 'bulb' else .12); s.cyl(x, y, top, .004, s.hc - top - .02, BLACK, n=4, cap=False)
         s.cyl(x, y, top - .012, .020, .05, BRASS if col != BLACK else BLACK, 'metal', n=8)
         if kind == 'cone': s.turn(x, y, z, [(r, 0), (r * .96, r * .16), (r * .42, r * .72), (r * .16, r * .85), (r * .16, r * 1.1)], col, 'gloss', 14); s.turn(x, y, z + .004, [(r * .95, 0), (r * .4, r * .6)], WHITE, 'paint', 14, False)
-        elif kind == 'globe': s.turn(x, y, z, [(r * .3, 0), (r * .8, r * .25), (r, r * .8), (r * .8, r * 1.4), (r * .3, r * 1.7)], tint, 'paint', 14, True, 1.3); s.lite(x, y, z - .05, p, col=tint); return
+        elif kind == 'globe': s.turn(x, y, z, [(r * .3, 0), (r * .8, r * .25), (r, r * .8), (r * .95, r * 1.15), (r * .8, r * 1.4), (r * .3, r * 1.7)], tint, 'paint', 20, True, 1.2); s.lite(x, y, z - .05, p, col=tint); return
         elif kind == 'drum': s.turn(x, y, z, [(r, 0), (r, r * .9)], col, 'cloth', 16, True, .55); s.lite(x, y, z - .05, p, col=tint); return
         elif kind == 'tiffany': s.turn(x, y, z, [(r, 0), (r * .92, r * .3), (r * .6, r * .7), (r * .15, r * .95)], (1, 1, 1), 'print', 16, True, .8, uvr=s.cell('glassart:1')); s.lite(x, y, z - .05, p, col=tint); return
-        s.turn(x, y, z - .03, [(.012, 0), (.032, .025), (.028, .06), (.012, .09)], tint, 'paint', 8, True, 2.4); s.lite(x, y, z - .06, p, (0, 0, -1), 86 if kind == 'cone' else 0, tint)
+        s.turn(x, y, z - .03, [(.012, 0), (.026, .010), (.033, .030), (.028, .058), (.014, .09)], tint, 'paint', 12, True, 2.4); s.lite(x, y, z - .06, p, (0, 0, -1), 86 if kind == 'cone' else 0, tint)
 
     # ---- 部屋の外側
     def shell(s, floor, back, side, ceil, hc=None, base=None, part=True, slab=CHAR):
@@ -470,7 +471,7 @@ class Room:
                 s.loft([(q * k, -.02, .015, .045, .11), (q * k, -.01, .07, .045, .10), (q * k, .02, .12, .045, .055)], BLACK if q else BLACK, 'gloss', 8)
                 s.loft([(q * k, .02, .11, .05 if skirt else .072, .05 if skirt else .078), (q * k, .02, .30, .058 if skirt else .076, .06 if skirt else .08), (q * k, .01, .50, .055 if skirt else .080, .06 if skirt else .085), (q * k * .95, 0, .86, .09, .10)], skin if skirt else l, 'gloss' if skirt else 'cloth', 10, False)
             if skirt: s.loft([(0, 0, .50, .29, .22), (0, 0, .70, .24, .18), (0, 0, .98, .155, .115)], l, 'cloth', 18, False)
-            s.loft([(0, 0, .84, .175, .13), (0, 0, .95, .165, .12), (0, 0, 1.08, .145, .105), (0, 0, 1.25, .175, .115), (0, 0, 1.38, .19, .10), (0, 0, 1.45, .13, .075), (0, 0, 1.48, .06, .055)], c, 'cloth', 14)
+            s.loft([(0, 0, .88, .192, .150), (0, 0, .96, .176, .134), (0, 0, 1.08, .145, .105), (0, 0, 1.25, .175, .115), (0, 0, 1.38, .19, .10), (0, 0, 1.45, .13, .075), (0, 0, 1.48, .06, .055)], c, 'cloth', 14)
             if coat:                                                           # 前の開いた上着
                 L = r.choice((.52, .80)); n = 12; P, F_, N = [], [], []; rg = [(L, .25, .175), (.95, .205, .15), (1.10, .185, .135), (1.27, .205, .135), (1.40, .215, .115), (1.475, .10, .075)]
                 for h, u, v in rg:
@@ -480,6 +481,32 @@ class Room:
             for q in (-1, 1): e = r.uniform(.0, .10); s.loft([(q * .27, -.05 - e, .84, .032, .035), (q * .265, -.03 - e * .5, 1.02, .042, .045), (q * .245, .01, 1.20, .050, .053), (q * .205, .01, 1.40, .055, .055), (q * .17, .01, 1.45, .03, .03)], o if coat else c, 'cloth', 8); s.loft([(q * .272, -.07 - e, .70, .018, .02), (q * .27, -.055 - e, .78, .032, .02), (q * .27, -.05 - e, .85, .024, .026)], skin, 'gloss', 7)
             s.loft([(0, 0, 1.46, .05, .05), (0, 0, 1.54, .045, .048), (0, -.01, 1.57, .055, .07), (0, -.015, 1.64, .072, .092), (0, -.01, 1.72, .072, .090), (0, 0, 1.78, .045, .055), (0, 0, 1.795, .012, .015)], skin, 'gloss', 12)
             if r.random() < .5: s.loft([(0, 0, 1.43, .115, .10), (0, 0, 1.49, .10, .092), (0, 0, 1.53, .075, .075)], r.choice(WEAR), 'cloth', 12, False)
+
+    # ---- アセット庫の部品(rooms_parts.npz)
+    def asset(s, name, x, y, z, a=0., k=1., cols=(), bend=0., keep=None):
+        """k=倍率。cols={材質名の頭: (色, 材質)}、'' はその他。bend: 水平に広げたそでを下ろす角度"""
+        if not PARTS: PARTS.update(np.load(os.path.join(HERE, 'rooms_parts.npz')))
+        V, N, F_, M_, K = (PARTS[f'{name}_{q}'] for q in 'VNFMK'); V, N = V.astype(float), N.astype(float)
+        if name == 'seat': ok = V[F_][:, :, 0].max(1) < 0; F_, M_ = F_[ok], M_[ok]; V[:, 0] -= (V[F_][:, :, 0].min() + V[F_][:, :, 0].max()) / 2          # 2脚1組の片方だけ
+        if bend:                                                               # 肩を中心に回し、そでをマネキンの腕の長さへのばす
+            x0, zs = V[:, 0], V[:, 2].max() * .84; g = np.sign(x0); u = np.abs(x0); w = .125; t = np.clip((u - w) / .07, 0, 1); an = np.radians(bend) * t * t * (3 - 2 * t); l = np.maximum(u - w, 0) * (1 + .42 * t); dz = V[:, 2] - zs; ca, sa = np.cos(an), np.sin(an); V[:, 0] = g * (np.minimum(u, w) + l * ca + dz * sa * .85); V[:, 2] = zs - l * sa + dz * np.where(t > 0, ca * .85 + .15 * (1 - t), 1.); nx = N[:, 0] * g; N[:, 0], N[:, 2] = g * (nx * ca + N[:, 2] * sa), -nx * sa + N[:, 2] * ca
+        if keep: ok = keep(V[F_].mean(1)); F_, M_ = F_[ok], M_[ok]
+        with s.at(x, y, a, z):
+            for i in sorted(set(M_.tolist())):
+                nm = str(K[i]); c = next((v for q, v in dict(cols).items() if q and nm.startswith(q)), dict(cols).get('', (WHITE, 'gloss'))); f = F_[M_ == i]; ids, inv = np.unique(f, return_inverse=True); P = (V[ids] * k).tolist(); f = inv.reshape(-1, 3).tolist(); s.add(P, f, c[0], c[1], [[(P[j][0] + P[j][1], P[j][2]) for j in q] for q in f], N[ids].tolist())
+
+    def outfit(s, x, y, a=0., cols=None, top=None, skin=lin('#dedad2'), z=.06):
+        """アセット庫のマネキン(女性)に、シャツかパーカー・パンツ・編み上げ靴を着せる"""
+        c, l, b = cols or s.r.sample(WEAR, 3); top = top or s.r.choice(('shirt', 'parka')); dark = tuple(v * .45 for v in c)
+        with s.at(x, y, a, z):
+            s.turn(0, .02, 0, [(.19, 0), (.19, .012)], STEEL, 'metal', 18); s.asset('woman', 0, 0, .03, 0, 1.06, {'': (skin, 'gloss')}, 0., lambda c: (c[:, 2] > (1.2 if top == 'shirt' else .9)) | ((abs(c[:, 0]) > .22) & (c[:, 2] > .6))); s.asset('pants', 0, -.035, .10, 0, 1.0, {'': (l, 'cloth'), 'C_button': (STEEL, 'metal')}); s.asset('boots', 0, .01, .012, 0, 1.0, {'': (b, 'gloss'), 'C_lace': (CREAM, 'cloth'), 'C_sole': (BLACK, 'gloss'), 'C_silver': (STEEL, 'metal')})
+            s.asset(top, 0, -.035, .98 if top == 'shirt' else .86, 0, 1.12 if top == 'shirt' else 1.02, {'': (c, 'cloth'), 'C_rib': (dark, 'cloth'), 'C_silver': (STEEL, 'metal'), 'C_button': (WHITE, 'gloss')}, 80)
+
+    def hang(s, x, y, z, col, top='shirt', k=1.05):
+        """壁に正面を見せてかけた服(アセット庫のシャツ・パーカー)。z=すそ"""
+        h = (.436 if top == 'shirt' else .617) * k; s.asset(top, x, y - .13 * k, z, 0, k, {'': (col, 'cloth'), 'C_rib': (tuple(v * .6 for v in col), 'cloth'), 'C_silver': (STEEL, 'metal'), 'C_button': (WHITE, 'gloss')}, 68); s.tube([(x - .15, y - .12, z + h * .84), (x, y - .12, z + h * .97), (x + .15, y - .12, z + h * .84)], .007, OAK, 'wood', 5); s.tube([(x, y - .12, z + h * .97), (x, y - .10, z + h + .06), (x, y - .01, z + h + .07)], .004, STEEL, 'metal', 5)
+
+    def boots(s, x, y, z, a=0., col=BLACK): s.asset('boots', x, y, z, a, 1., {'': (col, 'gloss'), 'C_lace': (CREAM, 'cloth'), 'C_sole': (BLACK, 'gloss'), 'C_silver': (BRASS, 'metal')})
 
     # ---- 小物
     def turn_y(s, x, y, z, r, w, col, m='metal', n=16):
@@ -594,6 +621,8 @@ class Room:
         R = s.r; pz = .06 if kind < 2 else z; ph = r * 2. if kind < 2 else r * 1.3
         with s.at(x, y, R.uniform(0, 6), pz):
             s.turn(0, 0, 0, [(r * .72, 0), (r * .95, ph * .8), (r, ph), (r * .9, ph)], pot, 'gloss' if kind else 'conc', 14); s.add([(r * .88 * math.cos(i * math.tau / 10), r * .88 * math.sin(i * math.tau / 10), ph - .02) for i in range(10)], [tuple(range(10))], lin('#2a1d14')); g = [lin(c) for c in ('#2f5a2c', '#3d6b34', '#264a28', '#55803f')]
+            if kind == 2: s.asset('plant_narrow', 0, 0, ph - .03, 0, (h - ph) / .30 * .9, dict(leaf1=(g[0], 'gloss'), leaf3=(g[3], 'gloss'))); return
+            if kind == 1 and h > .8 and R.random() < .6: s.asset('plant_broad', 0, 0, ph - .04, 0, min((h - ph) / .67, 1.25), dict(leaf1=(g[0], 'gloss'), leaf2=(g[1], 'gloss'), stem=(g[2], 'gloss'))); return
             if kind == 0:
                 s.tube([(0, 0, ph - .03), (.02, .01, h * .45), (-.01, .03, h * .62)], .016, lin('#5a4632'), 'wood', 6)
                 for _ in range(int(60 + h * 25)): t = R.uniform(0, 6.3); e = R.uniform(-1.2, 1.4); q = (h - ph) * .30 * R.uniform(.5, 1.); u = np.array([math.cos(t) * math.cos(e) * .8, math.sin(t) * math.cos(e) * .8, math.sin(e)]); c = np.array([0, 0, h * .74]) + u * q; w = np.array([-math.sin(t), math.cos(t), R.uniform(-.4, .4)]) * .038; o = u * .06 + np.array([0, 0, -.05]); s.add([tuple(c - o), tuple(c + w), tuple(c + o * 1.2), tuple(c - w)], [(0, 1, 2, 3)], R.choice(g), 'gloss')
@@ -681,7 +710,7 @@ class Room:
 
     def noren(s, x0, x1, y, z, h=.45, i=0, rod=WALNUT):
         """のれん。布のたるみをつける"""
-        c = s.cell(f'noren:{i}'); n = 16; w = x1 - x0; P = [(x0 + w * k / n, y - .012 * math.sin(k * 1.55) * (1 - j * .8), z + h * j) for j in (0, 1) for k in range(n + 1)]; s.add(P, [(k, k + 1, k + n + 2, k + n + 1) for k in range(n)], (1, 1, 1), 'print', [[(c[0] + (c[2] - c[0]) * (k + a) / n, (c[1], c[3])[b]) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))] for k in range(n)], [(.2 * math.cos(k * 1.55), -1, 0) for _ in (0, 1) for k in range(n + 1)]); s.tube([(x0 - .06, y, z + h), (x1 + .06, y, z + h)], .014, rod, 'wood')
+        c = s.cell(f'noren:{i}'); w = x1 - x0; rep = max(1, round(w / (h * (c[2] - c[0]) / (c[3] - c[1])))); n = 8 * rep; P = [(x0 + w * k / n, y - .012 * math.sin(k * 1.55) * (1 - j * .8), z + h * j) for j in (0, 1) for k in range(n + 1)]; s.add(P, [(k, k + 1, k + n + 2, k + n + 1) for k in range(n)], (1, 1, 1), 'print', [[(c[0] + (c[2] - c[0]) * (k % 8 + a) / 8, (c[1], c[3])[b]) for a, b in ((0, 0), (1, 0), (1, 1), (0, 1))] for k in range(n)], [(.2 * math.cos(k * 1.55), -1, 0) for _ in (0, 1) for k in range(n + 1)]); s.tube([(x0 - .06, y, z + h), (x1 + .06, y, z + h)], .014, rod, 'wood')
 
     def hood(s, x, y, w, d=.7, z=1.95):
         """厨房のステンレスの排気フード"""
@@ -835,6 +864,7 @@ def cafe(s, v):
         for y in (1.6, 2.7, 3.8): s.rtable(1.22, y, .30, .70, WALNUT); s.chair(1.82, y, -math.pi / 2, WALNUT, lin('#2f4a3a')); s.cup(1.15, y + .05, .76); s.plate(1.32, y - .1, .76, food=lin('#a8642c'))
         for x in (3.1, 4.6): s.rtable(x, 1.75, .36, .70, WALNUT); [s.chair(x + q * .60, 1.75, -q * math.pi / 2, WALNUT) for q in (-1, 1)]; s.cup(x, 1.7, .76); s.sugar(x + .15, 1.85, .76); s.pend(x, 1.75, 1.9, 'cone', BLACK, .45, .16)
         s.box(4.9, .42, 1.0, 3.9, .40, .045, WALNUT, 'wood', e=.01); [s.box(x, .42, .06, .05, .30, .94, BLACK, 'metal') for x in (3.05, 4.9, 6.75)]; [s.stool(x, .92, .70, OAK) for x in np.arange(3.4, 6.7, .68)]; [s.cup(x, .42, 1.045) for x in (3.6, 5.3, 6.2)]; s.plate(4.2, .42, 1.045, food=lin('#c08440')); [s.sugar(x, .52, 1.045) for x in (4.0, 5.7)]; s.stack(4.7, .42, 1.045, 2, 'cover', .02); s.box(5.05, .42, 1.045, .31, .22, .012, STEEL, 'metal', top='keys', e=0); [s.pend(x, .45, 2.0, 'bulb', BLACK, .3) for x in (3.6, 4.6, 5.6, 6.4)]
+        with s.wall('R'): s.box(D - 1.75, -.02, .06, 2.7, .04, 1.0, EBONY, 'wood'); rs, bs = s.shelves(D - 2.9, D - .7, 0, 1.15, 2.45, 4, .24, WALNUT, led=.12, bay=.73, tint=WARM); [(s.row(a, b, -.21, z, g - .03, 'snack', (.09, .11), .1) if (i + k) % 3 else s.bowls(a, b, -.12, z, CREAM, .045, 4)) for k, (z, g) in enumerate(rs) for i, (a, b) in enumerate(bs)]; s.card(D - 3.7, -.03, 1.35, .62, .86, 'poster:3', EBONY); s.track(1.6, 4.9, -1.0, [(D - 1.2, (D - 1.2, 0, 1.7)), (D - 2.3, (D - 2.3, 0, 1.7)), (2.0, (D - 3.7, 0, 1.7))], .8, tint=WARM)
         s.plant(.5, .55, 1.7, 0, CHAR, .2); s.plant(6.75, 1.9, 1.4, 1, CREAM); s.box(2.3, .55, .06, .5, .42, .5, WALNUT, 'wood'); s.row(2.07, 2.53, .36, .56, .22, 'snack', (.10, .12), .1); s.board(1.45, .55, 'menu:3', EBONY); s.bits()
     elif v == 1:                                                              # サードウェーブ: 丸く回るタイルのカウンター、コンクリート、明るい木
         s.shell((lin('#9a9892'), 'conc'), (lin('#cfc9bd'), 'conc'), (lin('#d8d3c8'), 'paint'), (lin('#8b8a86'), 'conc'), s.H - .22); s.skeleton(STEEL, False, 4.6); s.key = .20; s.amb = .4; tl = lin('#8a4a2c'); n = 15; cx, cy, r = 4.75, 4.05, 1.55; ar = lambda t, k: (cx + 1.35 * r * k * math.cos(t), cy + r * k * math.sin(t))
@@ -850,6 +880,7 @@ def cafe(s, v):
         with s.wall('L'): s.box(2.6, -.25, .06, 4.2, .48, .40, BIRCH, 'wood', e=.01); s.box(2.6, -.25, .46, 4.1, .44, .06, lin('#8c8f84'), 'cloth', e=.02); s.box(2.6, -.05, .60, 4.1, .07, .42, lin('#8c8f84'), 'cloth', e=.02); s.card(2.2, -.03, 1.45, .9, .68, 'art:2', BIRCH); s.card(3.5, -.03, 1.45, .52, .72, 'poster:2', BIRCH); s.track(1.2, 4.2, -1.1, [(1.7, (2.2, 0, 1.7)), (2.8, (3.5, 0, 1.7)), (3.6, (3.9, -.5, .7))], .9, WHITE, SOFT)
         for y in (1.5, 2.6, 3.7): s.rtable(1.0, y, .27, .66, BIRCH, lc=WHITE); s.stool(1.55, y, .44, BIRCH, WHITE); s.cup(1.0, y, .72, lin('#bfb8a8'))
         s.box(4.3, .45, .96, 5.0, .38, .05, BIRCH, 'wood', e=.01); [s.box(x, .45, .06, .05, .3, .9, WHITE) for x in (1.9, 4.3, 6.7)]; [s.chair(x, 1.0, 0, BIRCH, h=.66) for x in (2.4, 3.3, 4.2, 5.1, 6.0)]; [s.cup(x, .45, 1.01, lin('#bfb8a8')) for x in (2.6, 4.9, 5.8)]; s.plate(3.4, .45, 1.01, lin('#8d8a80'), food=lin('#c08440')); s.stack(4.1, .47, 1.01, 3, 'mag', .015); s.plant(4.5, .47, .30, 2, WHITE, .06, z=1.01)
+        with s.wall('R'): [s.box(D - 1.8, -.13, z, 2.3, .24, .03, BIRCH, 'wood') for z in (1.05, 1.5, 1.95)]; [s.tube([(x, -.02, z - .10), (x, -.2, z)], .008, BLACK) for x in (D - 2.7, D - .9) for z in (1.05, 1.5, 1.95)]; s.row(D - 2.9, D - 1.6, -.2, 1.08, .26, 'cosme', (.10, .13), .1); s.bowls(D - 1.5, D - .7, -.13, 1.08, WHITE, .06, 4); s.stack(D - 2.6, -.13, 1.53, 3, 'mag', .02); s.plant(D - 2.0, -.13, .34, 2, WHITE, .065, z=1.53); [s.turn(D - 1.5 + i * .2, -.13, 1.53, [(.05, 0), (.055, .08), (.02, .11), (.05, .18)], (.75, .8, .8), 'gloss', 12) for i in range(3)]; s.bottles(D - 2.9, D - .8, -.13, 1.98, .24, [lin('#4a2c18'), WHITE, lin('#8d8a80')], .12); slats(s, D - 2.95, D - .65, -.02, .06, .98, BIRCH, .09, .05); s.track(2.4, 5.0, -1.1, [(3.0, (3.1, 0, 1.6)), (4.3, (4.3, 0, 1.6))], .9, WHITE, SOFT)
         s.plant(.55, .6, 2.0, 0, lin('#8d8a80'), .24); s.plant(6.7, 2.0, 1.5, 0, WHITE, .2); s.lite(1.0, 2.6, 2.4, .8, (0, 0, -1), 70, SOFT); s.track(2., 6.4, 1.3, [(2.4 + i * 1.2, (2.4 + i * 1.2, .5, .9)) for i in range(4)], .8, WHITE, SOFT); s.board(1.35, .6, 'menu:1', BIRCH); s.bits(False)
     else:                                                                     # 純喫茶: 赤いベルベット、れんが、色ガラス、つり下げ灯
         red = lin('#8f1f22'); br = (BRICK, 'brick', (.21, .07)); s.shell((lin('#5c1c1e'), 'cloth'), br, br, (lin('#5a4030'), 'wood'), base=EBONY); s.key = .115; [s.box(x, D / 2, s.hc - .14, .14, D - .1, .13, EBONY, 'wood') for x in (.95, 2.7, 4.45, 6.2)]
@@ -868,7 +899,8 @@ def cafe(s, v):
         s.pos(6.3, 3.75, 1.04); s.case(5.5, 3.72, .7, .42, 1.55, body=EBONY, zb=1.02, rows=2, fill=lambda q, a, b, y, z: [q.plate(a + .12 + i * .2, y + .12, z, food=lin(c)) for i, c in enumerate(('#e8c98a', '#7a3b1c', '#d98a8a'))])
         with s.wall('B'): rs, bs = s.shelves(3.3, 7.0, -.02, 1.1, 2.4, 4, .26, WALNUT, led=.10, bay=.92); [(s.bowls(a, b, -.14, z, s.r.choice((CREAM, WHITE, NAVY)), .055, 4) if (k + i) % 2 else s.bottles(a, b, -.14, z, g * .9)) for k, (z, g) in enumerate(rs) for i, (a, b) in enumerate(bs)]; s.box(5.15, -.25, .06, 3.7, .42, .95, WALNUT, 'wood'); s.card(1.6, -.04, 2.0, 1.9, .36, 'name:0', BRASS, .5); s.card(1.05, -.04, 1.1, .56, .72, 'poster:0', EBONY); s.card(2.1, -.04, 1.2, .8, .57, 'menu:1', EBONY); s.card(2.95, -.06, 1.7, .36, .36, 'clock', WALNUT); s.lite(1.6, -.8, 2.4, .6, (0, 1, -.6), 50, WARM)
         [s.pend(x, 3.6, 2.0, 'globe', BRASS, .4, .11) for x in (4.0, 5.2, 6.4)]
-        s.plant(6.75, 2.35, 1.5, 0, BRASS, .17); s.plant(.42, .42, 1.2, 1, CREAM); s.case(6.45, .45, .9, .40, 1.35, 0, WALNUT, rows=2, zb=.55, fill=lambda q, a, b, y, z: [(q.soda(a + .08 + i * .19, y + .1, z) if i % 2 else q.plate(a + .08 + i * .19, y + .1, z, CREAM, .075, lin('#d9a441'))) for i in range(5)]); s.plant(4.55, .38, 1.0, 1, lin('#b5694a')); s.bits()      # 食品見本のケース
+        gilt = {'gilt': (BRASS, 'metal'), 'walnut': (WALNUT, 'wood'), 'velvet': (red, 'cloth')}; s.rtable(3.1, .38, .27, .68, WALNUT, 'gloss', BRASS); s.asset('candelabra', 3.1, .44, .74, 0, 1., {'': (BRASS, 'metal')}); [s.asset('goblet', 3.1 + q * .14, .30, .74, 0, .8, {'': ((.62, .20, .22), 'gloss')}) for q in (-1, 1)]; [s.asset('seat', 3.1 + q * .60, .38, .06, a, .84, gilt) for q, a in ((-1, math.pi / 2), (1, -math.pi / 2))]
+        s.plant(6.75, 2.35, 1.5, 0, BRASS, .17); s.plant(.42, .42, 1.2, 1, CREAM); s.case(6.45, .45, .9, .40, 1.35, 0, WALNUT, rows=2, zb=.55, fill=lambda q, a, b, y, z: [(q.soda(a + .08 + i * .19, y + .1, z) if i % 2 else q.plate(a + .08 + i * .19, y + .1, z, CREAM, .075, lin('#d9a441'))) for i in range(5)]); s.plant(4.55, .46, 1.0, 1, lin('#b5694a')); s.bits()      # 食品見本のケース
 
 
 def book(s, v):
@@ -918,16 +950,16 @@ def apparel(s, v):
         def cubby(x0, x1, z0, z1, rows, off=0): rs, bs = s.shelves(x0, x1, 0, z0, z1, rows, .36, PINE, bay=.36); [s.fold((a + b) / 2, -.35, z, b - a - .02, .30, max(1, int((g - .03) / .034) - s.r.randint(0, 2)), hue[(i + off) % 13]) for z, g in rs for i, (a, b) in enumerate(bs)]
         with s.wall('B'): cubby(.1, 2.6, 1.35, h, 6); cubby(4.6, W - .1, 1.35, h, 6, 6); [s.rack(a, b, -.30, 1.25, STEEL, [hue[(i + 3) % 13] for i in range(j, j + 4)], (.55, .75), False) for j, (a, b) in enumerate(((.15, 1.3), (1.4, 2.6), (4.65, 5.8), (5.9, 7.0)))]; s.box(3.6, -.06, .06, 1.9, .10, h, PINE, 'wood'); s.card(3.6, -.13, .55, 1.25, 1.75, 'poster:1', None, .55); s.card(3.6, -.13, h - .34, 1.7, .32, 'name:5', None, .5)
         for k in 'LR':
-            with s.wall(k): a = .35 if k == 'R' else 1.1; cubby(a, a + 3.6, .12, 2.1, 7, 3 if k == 'L' else 8); s.card(a + 1.8, -.34, 2.16, 2.0, .42, 'cat:13' if k == 'L' else 'cat:14')
+            with s.wall(k): b = .55 if k == 'L' else D - .55; s.box(b, -.05, .06, .8, .08, 2.55, PINE, 'wood'); s.card(b, -.10, .55, .68, .95, 'poster:1' if k == 'L' else 'poster:7', None, .35); s.card(b, -.10, 1.7, .68, .48, 'art', None, .2); a = .85 if k == 'R' else 1.1; cubby(a, a + 3.5, .12, 2.1, 7, 3 if k == 'L' else 8); s.card(a + 1.8, -.34, 2.16, 2.0, .42, 'cat:13' if k == 'L' else 'cat:14')
         for x, y in ((2.2, 2.9), (4.9, 2.9)):                                    # 島: たたんだ服の台
             s.box(x, y, .06, 1.7, 1.0, .08, CHAR); [s.box(x, y, z, 1.8, 1.1, .03, PINE, 'wood') for z in (.14, .46, .78)]; [s.box(x + i * .88, y + j * .53, .06, .03, .03, .74, STEEL, 'metal', e=0) for i in (-1, 1) for j in (-1, 1)]
             for z, q in ((.17, 7), (.49, 7), (.81, 4)):
                 for i in range(5): s.fold(x - .72 + i * .36, y - .54, z, .32, .34, q + s.r.randint(-1, 1), hue[(i * 2 + int(x)) % 13], collar=z > .7); z > .7 and s.fold(x - .72 + i * .36, y + .02, z, .32, .34, q + 1 + s.r.randint(-1, 1), hue[(i * 2 + 5) % 13], collar=True)
             s.card(x, y - .57, .30, .3, .2, 'pop'); s.box(x, y + .45, .81, .02, .02, .5, STEEL, 'metal', e=0); s.card(x, y + .44, 1.25, .42, .30, 'pop', WHITE)
         [s.rack(x, x + .92, y, 1.35, STEEL, WEAR, (.6, .9)) for x, y in ((3.1, 3.9), (.95, 4.2))]
-        for x, y, z, a in ((1.0, 1.0, .20, .2), (1.75, 1.25, .38, -.1), (3.35, .95, .20, .1), (4.05, 1.2, .38, 0), (4.75, .95, .20, -.2), (6.2, 1.1, .30, -.1)):
+        for i, (x, y, z, a) in enumerate(((1.0, 1.0, .20, .2), (1.75, 1.25, .38, -.1), (3.35, .95, .20, .1), (4.05, 1.2, .38, 0), (4.75, .95, .20, -.2), (6.2, 1.1, .30, -.1))):
             s.box(x, y, .06, .68, .68, z, PINE, 'wood', e=.012); s.card(x, y - .35, .06 + z * .2, .16, .11, 'pop')
-            with s.at(0, 0, 0, z): s.mannequin(x, y, a, skin=lin('#dedad2'))
+            with s.at(0, 0, 0, z): s.outfit(x, y, a, (hue[(i * 3 + 1) % 13], (NAVY, CREAM, CHAR)[i % 3], CHAR), ('shirt', 'parka')[i // 2 % 2]) if i in (0, 2, 5) else s.mannequin(x, y, a, skin=lin('#dedad2'))
         for y, t, z in ((1.9, .95, 1.2), (3.7, D - .1, 1.2), (2.2, 3.0, .8)): s.track(.5, W - .5, y, [(x, (x, t, z)) for x in (1.0, 1.8, 2.9, 4.0, 5.1, 6.2)], 1.1, WHITE, (1, .97, .92))
         s.ac(3.6, 4.4); s.bits()
     elif v == 1:                                                              # セレクトショップ: 暗い壁、真ちゅうの棒、少ない品数、石の台、大きな鏡
@@ -938,8 +970,9 @@ def apparel(s, v):
         with s.wall('L'): s.rack(1.3, 3.4, -.34, 1.68, BRASS, pal, (.75, 1.1), True, (.06, .10)); s.card(4.1, -.03, 1.2, .8, 1.1, 'poster:1', BLACK); [s.box(2.35, -.16, z, 2.2, .28, .035, WALNUT, 'wood') for z in (1.95, 2.3)]; [shoes(s, 1.5 + i * .34, -.17, 1.985, s.r.choice(pal), math.pi) for i in range(6)]; s.strip(1.3, 3.4, -.27, 1.948, .25, WARM); [s.fold(1.5 + i * .4, -.29, 2.335, .32, .25, 4, s.r.choice(pal)) for i in range(5)]
         with s.wall('R'): s.rack(.9, 2.9, -.34, 1.68, BRASS, pal, (.75, 1.1), True, (.06, .10)); s.sofa(4.2, -.5, 0, 1.4, lin('#6b3f28'), True, 'gloss'); s.card(4.2, -.03, 1.3, .9, .68, 'art:0', BRASS)
         s.box(3.6, 2.6, .06, 2.0, .9, .72, lin('#8f8c86'), 'conc', e=.01); s.box(3.6, 2.6, .78, 2.1, 1.0, .05, lin('#5a5a5c'), 'gloss'); [s.fold(2.85 + i * .38, 2.2, .83, .32, .3, 3 + i % 2, pal[i % 7], collar=True) for i in range(3)]; bag(s, 4.1, 2.5, .83, lin('#7c3f34'), .36, .26); [shoes(s, 2.85 + i * .36, 2.85, .83, pal[i], .3) for i in range(3)]; s.plant(4.4, 2.85, .45, 2, CHAR, .07, z=.83)
-        for x, y, a in ((1.05, 1.0, .25), (1.85, 1.35, 0.), (5.35, 1.3, .1), (6.15, .95, -.25)): s.mannequin(x, y, a, tuple(s.r.sample(pal, 3)), lin('#1b1b1c') if x < 3 else lin('#b9aa92'), coat=True)
-        s.box(3.6, .85, .06, 1.5, .5, .42, WALNUT, 'wood', e=.012); [shoes(s, 3.1 + i * .30, .85, .48, pal[(i * 3) % 7], .2) for i in range(3)]; bag(s, 4.1, .85, .48, pal[2], .30, .22)
+        s.outfit(1.05, 1.0, .25, (pal[0], pal[1], BLACK), 'shirt', lin('#1b1b1c')); s.outfit(6.15, .95, -.25, (pal[4], pal[2], lin('#4a2c1a')), 'parka', lin('#b9aa92')); s.case(2.75, 1.55, .7, .4, 1.05, 0, WALNUT, rows=1, zb=.72, fill=lambda q, a, b, y, z: [q.asset('glasses', a + .13 + i * .21, y + .12, z + .005, .2, 1., {'': (q.r.choice((BLACK, BRASS, lin('#5a3018'))), 'gloss')}) for i in range(3)])
+        for x, y, a in ((1.85, 1.35, 0.), (5.35, 1.3, .1)): s.mannequin(x, y, a, tuple(s.r.sample(pal, 3)), lin('#1b1b1c') if x < 3 else lin('#b9aa92'), coat=True)
+        s.box(3.6, .85, .06, 1.5, .5, .42, WALNUT, 'wood', e=.012); s.boots(3.15, .85, .48, .3, lin('#4a2a18')); s.boots(3.55, .85, .48, .2, BLACK); bag(s, 4.1, .85, .48, pal[2], .30, .22)
         for y, z, q in ((2.0, 1.2, .95), (4.2, 1.2, D - .2), (3.4, .8, 2.6)): s.track(.6, W - .6, y, [(x, (x + .1, q, z)) for x in ((1.05, 1.85, 3.5, 5.3, 6.1) if q != 2.6 else (3., 3.7, 4.3))], 1.25, tint=WARM, cone=24)
         for k, xs in (('L', (1.8, 2.9, 4.1)), ('R', (1.4, 2.4, 4.2))):
             with s.wall(k): s.track(.8, 4.6, -1.0, [(x, (x, -.15, 1.25)) for x in xs], .8, tint=WARM)
@@ -949,12 +982,13 @@ def apparel(s, v):
         with s.wall('B'):
             [s.rack(.3, 4.4, y, z, IRON, pal, (.6, .85), False) for y, z in ((-.32, 1.02), (-.30, 1.98))]; [s.tube([(x, -.02, z), (x, -.32, z)], .016, IRON) for x in (.3, 1.7, 3.1, 4.4) for z in (1.02, 1.98)]; tall and [s.tee(.65 + i * .66, -.08, s.hc - .86, pal[(i * 5) % 12], .5, .68, True) for i in range(6)]
             counter(s, 5.0, 7.0, -.85, .55, .98, (WALNUT, 'wood'), (OAK, 'wood')); s.pos(6.4, -.85, .98); [s.box(5.25 + i * .13, -.9, .98, .09, .09, .05, s.r.choice(pal), 'gloss') for i in range(4)]; rs, bs = s.shelves(5.0, 7.0, 0, 1.2, 2.5, 4, .30, WALNUT, bay=.66); [(s.fold((a + b) / 2, -.28, z, .34, .24, 5, pal) if (i + k) % 3 else bag(s, (a + b) / 2, -.16, z, s.r.choice(pal), .3, .16)) for k, (z, g) in enumerate(rs) for i, (a, b) in enumerate(bs)]; tall and s.card(6.0, -.05, 2.56, 1.7, .32, 'name:7', EBONY, .4)
-        with s.wall('L'): s.rack(.9, 5.0, -.34, 1.55, IRON, pal, (.65, .95), True); s.box(2.95, -.18, 1.72, 4.1, .34, .03, OAK, 'wood'); [s.fold(1.1 + i * .38, -.34, 1.75, .33, .3, s.r.randint(3, 6), pal) for i in range(10)]; tall and [s.tee(1.3 + i * .85, -.05, 2.10, pal[(i * 7 + 2) % 12], .48, .64, True) for i in range(4)]
+        with s.wall('L'): s.rack(.9, 5.0, -.34, 1.55, IRON, pal, (.65, .95), True); s.box(2.95, -.18, 1.72, 4.1, .34, .03, OAK, 'wood'); [s.fold(1.1 + i * .38, -.34, 1.75, .33, .3, s.r.randint(3, 6), pal) for i in range(10)]; tall and [s.hang(1.55 + i * 1.1, 0, 2.12, pal[(i * 7 + 2) % 12], ('shirt', 'parka')[i % 2], 1.25 if i % 2 == 0 else 1.0) for i in range(3)]
         with s.wall('R'): s.rack(.5, 4.6, -.34, 1.0, IRON, pal, (.55, .8), True); s.rack(.5, 4.6, -.30, 1.95, IRON, pal, (.6, .8), False); tall and [s.card(.9 + i * .7, -.02, 2.05, .46, .62, 'poster', BLACK) for i in range(5)]
         s.rack(1.3, 3.2, 2.5, 1.30, IRON, pal, (.6, .85), wheels=True); s.rack(4.0, 5.9, 3.2, 1.30, IRON, pal, (.6, .85), wheels=True); s.table(4.9, 1.95, 1.7, .75, .74, WALNUT, '4', lc=WALNUT); [s.fold(4.28 + i * .36, y, .80, .32, .30, s.r.randint(4, 8), pal, collar=True) for i in range(4) for y in (1.62, 1.98)]
         s.case(1.1, 1.75, .9, .45, 1.0, .0, WALNUT, rows=2, fill=lambda q, a, b, y, z: [q.blob(a + .06 + i * .11, y + .12, z, .035, .035, .05, q.r.choice((BRASS, STEEL, RED, NAVY)), 'metal') for i in range(7)])
-        for x, y, a in ((.85, .85, .3), (3.3, .9, 0.), (6.3, .9, -.3)): s.mannequin(x, y, a, tuple(s.r.sample(pal, 3)), lin('#c9a883'), coat=True)
-        s.rack(1.5, 2.7, .75, 1.35, IRON, pal, (.6, .85), wheels=True); s.box(4.7, .7, .06, .8, .45, .5, lin('#5a3a24'), 'wood', e=.02); [s.box(4.7, .7 , .06 + z, .82, .47, .03, IRON, 'metal', e=0) for z in (.06, .42)]; s.box(4.7, .7, .56, .7, .4, .22, lin('#7a4a2c'), 'gloss', e=.03); [s.box(4.45 + i * .5, .49, .56, .03, .01, .22, BRASS, 'metal', e=0) for i in range(2)]; s.tube([(4.6, .49, .72), (4.62, .46, .74), (4.78, .46, .74), (4.8, .49, .72)], .008, lin('#4a2c1a'), 'gloss', 5); shoes(s, 5.35, .7, .06, pal[5], .2); shoes(s, 4.0, .65, .06, pal[1], -.1); s.flatcard(3.6, 1.5, .068, 1.9, 1.2, 'rug')
+        s.outfit(.85, .85, .3, (pal[8], pal[0], pal[5]), 'parka', lin('#c9a883')); s.outfit(6.3, .9, -.3, (pal[2], pal[4], pal[8]), 'shirt', lin('#c9a883')); s.boots(6.75, 1.25, .06, -.4, pal[5])
+        for x, y, a in ((3.3, .9, 0.),): s.mannequin(x, y, a, tuple(s.r.sample(pal, 3)), lin('#c9a883'), coat=True)
+        s.rack(1.5, 2.7, .75, 1.35, IRON, pal, (.6, .85), wheels=True); s.box(4.7, .7, .06, .8, .45, .5, lin('#5a3a24'), 'wood', e=.02); [s.box(4.7, .7 , .06 + z, .82, .47, .03, IRON, 'metal', e=0) for z in (.06, .42)]; s.box(4.7, .7, .56, .7, .4, .22, lin('#7a4a2c'), 'gloss', e=.03); [s.box(4.45 + i * .5, .49, .56, .03, .01, .22, BRASS, 'metal', e=0) for i in range(2)]; s.tube([(4.6, .49, .72), (4.62, .46, .74), (4.78, .46, .74), (4.8, .49, .72)], .008, lin('#4a2c1a'), 'gloss', 5); s.boots(5.35, .7, .06, .2, pal[5]); shoes(s, 4.0, .65, .06, pal[1], -.1); s.flatcard(3.6, 1.5, .068, 1.9, 1.2, 'rug')
         [s.pend(x, y, 2.15, 'bulb', BLACK, .8) for x, y in ((1.2, 1.3), (3.3, 1.5), (5.2, 1.9), (2.2, 3.4), (4.4, 3.6), (6.0, 4.1))]
         s.track(.5, W - .5, 3.7, [(x, (x, D - .2, 1.6)) for x in (.9, 2.0, 3.1, 4.2, 5.6, 6.4)], .9, tint=WARM); s.track(1., W - 1., 1.9, [(1.4, (.4, 1.9, 1.5)), (2.2, (.9, .8, 1.4)), (3.4, (3.3, .8, 1.3)), (5.6, (6.3, .8, 1.3)), (5.9, (6.9, 2.4, 1.5))], .9, tint=WARM); s.plant(5.75, .5, 1.1, 1, lin('#b5694a')); s.bits()
 
@@ -966,24 +1000,25 @@ def conveni(s, v):
         s.fridge(.12, 5.0, -.02, 2.02, 5, 'pet', CHAR if v != 1 else LGREY); s.box(W / 2, -.05, 2.40, W - .1, .08, .22, ac); s.box(W / 2, -.055, 2.36, W - .1, .08, .04, ac2); s.box(6.1, -.03, .06, 1.9, .04, 2.3, lin('#5a4030'), 'wood'); rs, bs = s.shelves(5.3, 7.0, -.02, 1.05, 2.05, 5, .20, WHITE, 'paint', bay=.85); [s.row(a, b, -.20, z, g, 'can', (.05, .056), .05, (3, 6)) for z, g in rs for a, b in bs]            # レジ奥の小箱の棚
     with s.wall('L'):                                                         # おにぎり・弁当の棚(扉なし、棚ごとに光る)
         s.box(2.9, -.35, .06, 3.9, .7, .34, CHAR, e=.01); s.box(2.9, -.05, .40, 3.9, .08, 1.7, WHITE); s.box(2.9, -.35, 2.05, 3.9, .7, .10, CHAR); s.card(2.9, -.71, 2.06, 2.0, .24, 'cat:1', None, .8); [s.box(x, -.33, .40, .03, .62, 1.65, LGREY) for x in (.96, 4.84)]
-        for k in range(4): z = .42 + k * .41; d = .62 - k * .10; s.box(2.9, -d / 2 - .06, z, 3.84, d, .02, WHITE, skip='kb'); s.rail(.99, 4.81, -d - .064, z - .02); s.row(1.0, 4.8, -d - .03, z + .02, .14, 'bento', (.13, .19), .12, (1, 4)); s.row(1.0, 4.8, -d + .12, z + .02, .20, 'bento', (.13, .19), .12, (1, 4)); s.strip(1.0, 4.8, -d - .02, z + .40 if k < 3 else 2.04, .22, (1, .97, .92))
-    for i, y in enumerate((2.15, 3.45)): s.gondola(2.95, y, 3.1, 1.38, 4, ('snack', 'drug') if i else 'snack', 0, WHITE if v else LGREY, end='snack', head=('cat:5', None)[i])
+        for k in range(4): z = .42 + k * .41; d = .62 - k * .10; s.box(2.9, -d / 2 - .06, z, 3.84, d, .02, WHITE, skip='kb'); s.rail(.99, 4.81, -d - .064, z - .02); s.row(1.0, 4.8, -d - .03, z + .02, .14, 'bento', (.13, .19), .12, (1, 4)); s.row(1.0, 4.8, -d + .12, z + .02, .20, 'bento', (.13, .19), .12, (1, 4)); s.strip(1.0, 4.8, -d - .02, z + .40 if k < 3 else 2.04, .11, (1, .97, .92))
+    for i, y in enumerate((2.15, 3.45)): s.gondola(2.95, y, 3.1, 1.38, 4, ('snack', 'drug') if i else 'snack', 0, WHITE if v else LGREY, end='snack', head=('cat:17', 'cat:5')[i])
     s.box(6.05, 2.75, .06, .68, 3.0, .88, lin('#4a3226') if v != 1 else LGREY, 'wood' if v != 1 else 'paint'); s.box(6.05, 2.75, .94, .78, 3.1, .045, lin('#d9d5cc'), 'gloss'); s.box(5.70, 2.75, .62, .012, 3.0, .10, ac, e=0)        # レジの台
     for y in (2.3, 3.3): s.pos(6.1, y, .985, -math.pi / 2); s.box(5.85, y - .38, .985, .22, .30, .02, ac, e=0); s.row(5.76, 5.90, y + .28, .985, .10, 'snack', (.04, .05), .05)
     with s.at(6.05, 1.52, 0, .925): s.case(0, 0, .70, .50, .62, 0, CHAR, 'paint', lambda q, a, b, y, z: q.bread(a, b, y, z, .28), 2, .45, .06)      # 揚げものの保温ケース
     s.card(6.05, 1.24, 1.62, .66, .2, 'pop'); [s.box(6.88, 2.0 + i * .62, .06, .5, .55, .95, STEEL, 'metal') for i in range(4)]
     for i in range(3): s.box(6.88, 2.0 + i * .62, 1.01, .40, .46, .30, BLACK if i < 2 else CHAR, 'gloss', e=.02); s.box(6.675, 1.95 + i * .62, 1.05, .008, .30, .20, IRON, 'gloss', e=0); s.box(6.67, 2.17 + i * .62, 1.05, .008, .08, .20, LGREY, e=0)      # 電子レンジ
-    with s.wall('R'): [s.card(.9 + i * .95, -.02, 1.75, .85, .55, f'menu:{i % 4}', CHAR, .7) for i in range(4)]; s.box(2.4, -.03, 2.4, 4.4, .05, .22, ac)
+    with s.wall('R'): [s.card(.9 + i * .95, -.02, 1.75, .85, .55, f'menu:{i % 4}', CHAR, .7) for i in range(4)]; s.box(D / 2, -.03, 2.4, D - .1, .05, .22, ac); [s.card(D - .45 - i * .68, -.02, 1.35, .56, .78, 'poster', LGREY) for i in range(2)]; s.box(D - .5, -.15, .06, .7, .28, .95, WHITE); s.row(D - .82, D - .18, -.27, .5, .22, 'mag', (.15, .17), .02); s.row(D - .82, D - .18, -.27, .2, .22, 'mag', (.15, .17), .02)
+    with s.wall('L'): [s.card(.5, -.02, z, .56, .78, 'poster', LGREY) for z in (1.35,)]; s.box(D / 2, -.03, 2.4, D - .1, .05, .22, ac)
     for i in range(2): x = 5.35 + i * .56; s.box(x, .72, .06, .48, .5, 1.45, BLACK if i else CHAR, 'gloss', e=.02); s.card(x, .455, .95, .38, .26, 'scr:2' if i else 'menu:0', glow=.9); s.box(x, .45, .72, .22, .02, .16, BLACK, e=0); s.cup(x, .43, .72, saucer=False); [s.cyl(x - .12 + k * .06, .452, 1.28, .001, .001, WHITE) for k in ()]; [s.box(x - .14 + k * .07, .455, 1.27, .045, .008, .03, q, 'gloss', glow=.7) for k, q in enumerate((RED, GREEN, WHITE, MUSTARD, NAVY))]; s.tube([(x + .22, .9, .2), (x + .24, .97, .08), (x + .10, 1.0, .07)], .008, BLACK, 'gloss', 5)       # コーヒーの機械・端末
     if v == 0:                                                                # 窓ぎわ: 雑誌の棚(表紙は両側)
         s.box(2.6, .60, .06, 3.9, .42, .3, WHITE); s.box(2.6, .42, .06, 3.9, .02, 1.12, LGREY)
         for k in range(3): z = .38 + k * .28; s.box(2.6, .50 + k * .06, z, 3.9, .10, .015, WHITE, e=0)
-        with s.at(2.6, .56, math.pi): [s.card(-1.8 + i * .2, -.12 + .12 * k, .40 + k * .28, .17, .23, 'mag', lean=.06) for i in range(19) for k in range(3)]
+        with s.at(2.6, .56, math.pi): [s.card(-1.8 + i * .2, -.12 + .12 * k, .40 + k * .28, .17, .23, 'mag', lean=.06) for i in range(19) for k in range(2)]
         [s.card(.80 + i * .192, .405, .92, .17, .23, 'mag') for i in range(20)]; [s.card(.9 + i * .85, .405, .10, .56, .78, 'poster') for i in range(5)]
     elif v == 1:                                                              # 窓ぎわ: 食べる席
-        s.box(2.7, .45, 1.0, 4.2, .42, .04, OAK, 'wood'); [s.box(x, .45, .06, .05, .32, .94, STEEL, 'metal') for x in (.75, 2.7, 4.65)]; [s.stool(x, .98, .70, ac, STEEL, 'gloss', 'c') for x in np.arange(1.1, 4.6, .7)]; s.cup(1.9, .45, 1.04, saucer=False); s.box(3.3, .45, 1.04, .2, .14, .05, WHITE, top='bento'); s.bottle(3.5, .5, 1.04, .21, (.7, .8, .8)); s.bottle(2.1, .5, 1.04, .21, lin('#5a8a4a')); [s.card(x, .1, 1.95, .5, .35, 'pop') for x in (1., 4.4)]; [s.box(x, .58, 1.04, .09, .04, .05, WHITE, e=.006) for x in (1.45, 2.85, 4.2)]
+        s.box(2.7, .45, 1.0, 4.2, .42, .04, OAK, 'wood'); [s.box(x, .45, .06, .05, .32, .94, STEEL, 'metal') for x in (.75, 2.7, 4.65)]; [s.stool(x, .98, .70, ac, STEEL, 'gloss', 'c') for x in np.arange(1.1, 4.6, .7)]; s.cup(1.9, .45, 1.04, saucer=False); s.box(3.3, .45, 1.04, .2, .14, .05, WHITE, top='bento'); s.bottle(3.5, .5, 1.04, .21, (.7, .8, .8)); s.bottle(2.1, .5, 1.04, .21, lin('#5a8a4a')); [(s.card(x, .1, 1.95, .5, .35, 'pop'), [s.tube([(x + q * .2, .1, 2.3), (x + q * .2, .1, s.hc)], .003, STEEL, n=4) for q in (-1, 1)]) for x in (1., 4.4)]; [s.box(x, .58, 1.04, .09, .04, .05, WHITE, e=.006) for x in (1.45, 2.85, 4.2)]
     else:                                                                     # 窓ぎわ: 平たい冷凍庫と山積み
-        for x in (1.35, 3.0): s.box(x, .75, .06, 1.5, .75, .62, WHITE, e=.02); s.box(x, .75, .68, 1.5, .75, .02, COOL, glow=.5); [s.box(x + q * .73, .75, .68, .05, .75, .14, LGREY, e=.01) for q in (-1, 1)]; [s.box(x, .75 + q * .36, .68, 1.42, .04, .14, LGREY, e=.01) for q in (-1, 1)]; s.card(x, .37, .22, 1.2, .3, 'cat:2'); [s.pack(x - .56 + i * .16, .50 + j * .19, .70, .14, .12, .14, s.cell('snack')) for i in range(8) for j in range(3)]
+        for x in (1.35, 3.0): s.box(x, .75, .06, 1.5, .75, .62, WHITE, e=.02); s.box(x, .75, .68, 1.5, .75, .02, COOL, glow=.5); [s.box(x + q * .73, .75, .68, .05, .75, .14, LGREY, e=.01) for q in (-1, 1)]; [s.box(x, .75 + q * .36, .68, 1.42, .04, .14, LGREY, e=.01) for q in (-1, 1)]; s.card(x, .37, .22, 1.2, .25, 'cat:16'); [s.pack(x - .56 + i * .16, .50 + j * .19, .70, .14, .12, .14, s.cell('snack')) for i in range(8) for j in range(3)]
         s.box(4.4, .72, .06, .8, .6, .5, lin('#a98256')); s.row(4.02, 4.78, .44, .56, .26, 'snack', (.12, .15), .14); s.row(4.02, 4.78, .60, .56, .40, 'snack', (.12, .15), .14); s.card(4.4, .40, .2, .6, .3, 'pop')
     for k in range(5): z = .06 + k * .07; [s.box(.45, .8 + q * .22, z, .34, .015, .20, ac, e=0) for q in (-1, 1)]; [s.box(.45 + q * .165, .8, z, .012, .44, .20, ac, e=0) for q in (-1, 1)]       # 買いもののかご
     s.card(3.4, .10, s.hc - .40, 2.6, .36, f'name:{8 + v}', None, .8)
@@ -1033,7 +1068,7 @@ def izakaya(s, v):
 
 def ramen(s, v):
     W = s.W
-    if v == 0: s.shell((lin('#7d3a30'), 'tile', (.2, .2)), (lin('#e0dcd0'), 'tile', (.10, .10)), (lin('#c9382c'), 'paint'), (lin('#d0cabb'), 'paint'), base=BLACK); s.key = .20; f, t, st = (lin('#a3120e'), 'gloss'), (lin('#2a2320'), 'gloss'), lin('#c8161d')           # 町中華: 赤と黒
+    if v == 0: s.shell((lin('#7d3a30'), 'tile', (.2, .2)), (lin('#e0dcd0'), 'tile', (.10, .10)), (lin('#d8ccb0'), 'paint'), (lin('#d0cabb'), 'paint'), base=BLACK); s.key = .18; [s.box(x, D / 2, 2.05, .03, D - .1, .14, lin('#a3120e')) for x in (.065, W - .065)]; f, t, st = (lin('#a3120e'), 'gloss'), (lin('#2a2320'), 'gloss'), lin('#c8161d')           # 町中華: 赤と黒
     elif v == 1: s.shell((lin('#5d574f'), 'conc'), (lin('#8a6a45'), 'wood'), (lin('#cdbd9c'), 'paint'), (lin('#4b3626'), 'wood'), base=EBONY); s.key = .14; f, t, st = (WALNUT, 'wood'), (lin('#b07c48'), 'wood'), WALNUT                                           # 木の中華そば店
     else: s.shell((lin('#9d9b95'), 'conc'), (lin('#e8e6df'), 'brick', (.15, .075)), (lin('#e3e0d8'), 'paint'), (lin('#d9d7d0'), 'paint'), base=GREY); s.key = .22; f, t, st = (lin('#d9d6cc'), 'brick', (.15, .05)), (BIRCH, 'wood'), BIRCH                        # 白いタイルの新しい店
     bw = (RED, NAVY, WHITE)[v]; fr = (BLACK, EBONY, BIRCH)[v]; tp = (lin('#2a2320'), WALNUT, BIRCH)[v]; counter(s, 1.7, W - .3, 2.75, .55, 1.0, f, t); s.box(4.3, 3.02, 1.0, 5.2, .26, .18, f[0], f[1], e=.01, us=f[2] if v == 2 else (1, 1)); s.box(4.3, 3.0, 1.18, 5.3, .32, .035, *t[:2])
@@ -1045,7 +1080,7 @@ def ramen(s, v):
         s.box(4.2, -.25, .06, 5.6, .46, .86, STEEL, 'metal'); s.fridge(.15, 1.3, -.02, 1.85, 5, 'pet', LGREY, head='cat:2', d=.55); [s.box(4.4, -.15, z, 5.0, .28, .025, STEEL, 'metal') for z in (1.35, 1.72)]; s.bowls(2.0, 4.2, -.15, 1.375, WHITE, .08, 6); s.bottles(4.4, 6.8, -.16, 1.375, .27); s.row(2.0, 6.8, -.26, 1.745, .24, ('drug', 'snack', 'can'), (.10, .16), .15)
         s.box(4.3, -.05, 2.15, 5.2, .06, .46, fr, 'wood' if v else 'paint'); [s.card(1.95 + i * .30, -.085, 2.19, .24, .38, f'tan:{i * 3 % 20}') if v == 1 else s.card(2.35 + i * .98, -.085, 2.17, .92, .42, f'menu:{(i, 0, 1)[v] % 4}', None, .6) for i in range(16 if v == 1 else 5)]
         [(s.tube([(3. + i * .22, -.62, 1.55), (3. + i * .22, -.62, 1.88)], .006, STEEL, n=5), s.blob(3. + i * .22, -.62, 1.49, .05, .05, .06, STEEL, 'metal')) for i in range(9)]; s.tube([(2.8, -.62, 1.9), (5.0, -.62, 1.9)], .010, STEEL)            # つるした玉じゃくし
-    s.box(.55, 1.55, .06, .66, .48, 1.72, lin('#d9d9d6'), e=.02); s.card(.55, 1.305, .52, .60, .96, 'ticket', None, .35); s.card(.55, 1.30, 1.52, .60, .20, 'cat:12', None, .7); s.box(.55, 1.28, .50, .34, .03, .10, IRON, 'metal', e=.004); s.box(.72, 1.295, .80, .05, .02, .03, STEEL, 'metal', e=0)      # 券売機
+    s.box(.55, 1.55, .06, .66, .48, 1.72, lin('#d9d9d6'), e=.02); s.card(.55, 1.305, .52, .60, .96, 'ticket', None, .35); s.card(.55, 1.30, 1.52, .60, .20, 'cat:18', None, .7); s.box(.55, 1.28, .50, .34, .03, .10, IRON, 'metal', e=.004); s.box(.72, 1.295, .80, .05, .02, .03, STEEL, 'metal', e=0)      # 券売機
     with s.wall('R'): s.box(D / 2, -.015, .06, D - .1, .03, 1.0, (BLACK, WALNUT, BIRCH)[v], 'wood'); [s.card(1.1 + i * .85, -.03, 1.35, .56, .78, 'poster:%d' % (9 if i % 2 else 13 + i * 4), fr) for i in range(4)]; s.track(1., 4., -.9, [(1.3 + i * .9, (1.3 + i * .9, 0, 1.7)) for i in range(3)], .7, tint=SOFT)
     with s.wall('L'): s.box(D / 2, -.015, .06, D - .1, .03, 1.0, (BLACK, WALNUT, BIRCH)[v], 'wood'); s.card(3.0, -.03, 1.3, .8, 1.1, 'poster:21', fr); [s.card(2.1 + i * .2, -.02, 1.9, .15, .55, f'tan:{i}') for i in range(3)]; s.card(4.0, -.03, 2.0, .32, .32, 'clock')
     for x in (2.3, 4.1, 5.9):                                                 # 窓ぎわの2人席
@@ -1060,6 +1095,8 @@ def drug(s, v):
     for k in 'LR':
         with s.wall(k): a, b = (.9, D - .4) if k == 'L' else (.4, D - 1.0); rs, bs = s.shelves(a, b, 0, .16, 1.95, 6, .30, LGREY, 'paint', bay=.9, led=.10, tint=day); [(s.row(x, y, -.28, z, q - .03, g2 if k == 'L' else g1, (.05, .10), .14), s.rail(x, y, -.302, z - .026)) for z, q in rs for x, y in bs]; s.box((a + b) / 2, -.16, 2.0, b - a, .30, .32, hd); s.card((a + b) / 2, -.315, 2.03, 1.4, .26, 'cat:4' if k == 'L' else 'cat:3', None, .7)
     for i, (x, y) in enumerate(((2.35, 2.55), (4.85, 2.55), (2.35, 3.85), (4.85, 3.85))): s.gondola(x, y, 1.75, 1.42, 5, g1 if i % 2 else g2, 0, WHITE, end=g2, sizes=(.055, .10), head=f'cat:{(4, 3, 5, 4)[i]}', rail=f'rail:{1 if v == 0 else 0}')
+    for k in 'LR':
+        with s.wall(k): b = .45 if k == 'L' else D - .5; s.card(b, -.02, 1.3, .62, .86, 'poster', LGREY, .3); s.card(b, -.02, 2.25, .7, .3, 'cat:4', None, .6)
     if v == 1:                                                                # 化粧品の試し台(鏡と光)
         for x in (1.6, 3.6, 5.6):
             s.box(x, .95, .06, 1.5, .55, .80, WHITE, 'gloss', e=.02); s.box(x, 1.18, .86, 1.5, .05, .62, WHITE, 'gloss'); s.q((x - .28, 1.152, 1.02), (x + .28, 1.152, 1.02), (x + .28, 1.152, 1.40), (x - .28, 1.152, 1.40), (.9, .9, .9), 'mirror'); s.strip(x - .7, x + .7, 1.13, 1.47, .4, SOFT); s.box(x, 1.18, 1.48, 1.5, .10, .24, ac); s.card(x, 1.125, 1.49, 1.3, .21, 'cat:4', None, .8)
@@ -1094,12 +1131,14 @@ def game(s, v):
     def cab(x, y, a, c):
         """ビデオゲームの筐体"""
         with s.at(x, y, a, .06):
-            s.box(0, .05, 0, .66, .72, .70, BLACK, 'gloss', e=.02); s.box(0, -.32, .60, .68, .34, .12, c, 'gloss', e=.02); s.box(0, .10, .70, .66, .52, .85, BLACK, 'gloss', e=.03); s.card(0, -.17, .84, .56, .46, 'game', None, 1.05, .10); s.box(0, -.06, 1.42, .70, .30, .24, c, 'gloss', e=.02); s.card(0, -.214, 1.44, .64, .20, 'marq', None, 1.1); s.tube([(-.18, -.34, .72), (-.18, -.34, .80)], .008, STEEL); s.blob(-.18, -.34, .79, .02, .02, .035, RED, 'gloss')
+            s.box(0, .05, 0, .66, .72, .70, BLACK, 'gloss', e=.02); s.box(0, -.32, .60, .68, .34, .12, c, 'gloss', e=.02); s.box(0, .10, .70, .66, .52, .85, BLACK, 'gloss', e=.03); s.card(0, -.225, .90, .54, .44, 'game', None, 1.5, .10); s.box(0, -.06, 1.42, .70, .30, .24, c, 'gloss', e=.02); s.card(0, -.214, 1.44, .64, .20, 'marq', None, 1.1); s.tube([(-.18, -.34, .72), (-.18, -.34, .80)], .008, STEEL); s.blob(-.18, -.34, .79, .02, .02, .035, RED, 'gloss')
             [s.cyl(.02 + (k % 3) * .06, -.36 + (k // 3) * .06, .72, .018, .012, lin(q), 'gloss', n=8, glow=.8) for k, q in enumerate(('#ff4fa0', '#ffe14a', '#5ff0ff', '#7bff6b', '#ff6b4a', '#ffffff'))]; s.box(.15, -.314, .28, .16, .008, .22, IRON, 'metal', e=0); [s.box(.11 + q * .08, -.320, .42, .035, .006, .05, RED, 'gloss', glow=.8) for q in (0, 1)]; [s.box(q * .335, .02, .10, .006, .60, 1.35, c, 'gloss', e=0) for q in (-1, 1)]; s.lite(0, -.55, 1.1, .16, col=(.6, .75, 1.)); s.lite(0, -.45, 1.35, .10, col=(1, .7, .8))
     if v == 0:                                                                # クレーンゲームの並ぶ明るい店
         s.shell((lin('#c9a86a'), 'tile', (.5, .5)), (lin('#d94a7a'), 'paint'), (lin('#5a3a8e'), 'paint'), (lin('#d9d5cf'), 'paint'), base=WHITE); s.key = .25; pal = [lin(c) for c in ('#e4007f', '#0097a7', '#f2b600', '#6a3a8e', '#0a4d9c')]
         [crane(.75 + i * 1.14, 4.75, 0, pal[i % 5]) for i in range(6)]; [crane(1.9 + i * 1.14, 2.75, 0, pal[(i + 2) % 5]) for i in range(4)]; [crane(x, y, a, pal[int(y)], y < 2) for x, y, a in ((.62, 3.3, math.pi / 2), (6.58, 3.3, -math.pi / 2), (.62, 1.4, math.pi / 2), (6.58, 1.4, -math.pi / 2))]; crane(2.75, 1.05, .0, pal[1], True); crane(4.45, 1.05, 0., pal[0], True); [s.panel(x, y, 1.2, .3, 1., col=(1, .95, .96)) for x in (1.2, 3.6, 6.0) for y in (1.7, 3.7)]
         with s.wall('B'): s.box(W / 2, -.04, 2.15, W - .1, .06, .5, lin('#ffd400')); [s.card(1.3 + i * 2.3, -.08, 2.18, 1.9, .44, f'marq:{i}', None, .9) for i in range(3)]
+        for k in 'LR':
+            with s.wall(k): s.box(D / 2, -.02, .06, D - .1, .03, .5, WHITE); [s.card(.7 + i * 1.02, -.02, 1.75, .62, .86, 'poster', lin('#ffd400'), .25) for i in range(5)]
         for i in range(8): x = .4 + i * .78; s.tube([(x + t * .39, 1.9, s.hc - .06 - .16 * math.sin(math.pi * t / 2)) for t in (0, 1, 2)], .006, WHITE); [s.add([(x + k * .16, 1.9, s.hc - .19), (x + k * .16 + .11, 1.9, s.hc - .19), (x + k * .16 + .055, 1.9, s.hc - .36)], [(0, 1, 2)], s.r.choice(pal), 'cloth') for k in range(4)]
     elif v == 1:                                                              # 暗いビデオゲームの店: 画面と蛍光色の線
         s.shell((lin('#2a2140'), 'cloth'), (lin('#1c1a2e'), 'paint'), (lin('#1f1b33'), 'paint'), (lin('#121118'), 'paint'), base=lin('#3a2a6a')); s.key = .085; s.amb = .5; pal = [lin(c) for c in ('#6a3a8e', '#0a4d9c', '#c8161d', '#0097a7')]; pk, cy = (1., .18, .55), (.15, .75, 1.)
@@ -1122,13 +1161,13 @@ def game(s, v):
                     s.turn_y(x - .055, y - .392, z + .135, .042, .03, LGREY, n=14 if near else 8); s.box(x - .055, y - .428, z + .128, .07, .012, .014, CHAR, e=0); s.box(x + .075, y - .392, z + .04, .10, .008, .11, BLACK, e=0); near and s.box(x + .07, y - .394, z + .175, .05, .010, .025, STEEL, 'metal', e=0); s.r.random() < .3 and s.blob(x + .075, y - .42, z + .045, .03, .03, .06, s.r.choice((RED, NAVY, MUSTARD, TEAL)), 'gloss', 8)
             w = n * .31; s.box(x0 + w / 2, y - .20, .06, w, .36, .08, CHAR); s.box(x0 + w / 2, y - .20, .14 + rows * .50, w, .40, .05, WHITE)
         with s.wall('B'): gacha(.12, 22, 0, 4); s.box(W / 2, -.05, 2.25, W - .1, .06, .42, lin('#e4007f')); s.card(3.6, -.09, 2.28, 2.6, .36, 'marq:4', None, .9)
-        with s.wall('L'): gacha(.9, 13, 0, 4); s.card(3., -.03, 2.28, 1.9, .36, 'marq:1', None, .8)
+        with s.wall('L'): gacha(.9, 13, 0, 4); s.card(3., -.03, 2.28, 1.9, .36, 'marq:4', None, .8)
         with s.wall('R'): gacha(.5, 14, 0, 4); s.card(2.4, -.03, 2.28, 1.9, .36, 'marq:4', None, .8)
         for f in (0, math.pi):
             with s.at(3.6, 2.9, f): gacha(-2.02, 13, 0, 3)
         s.box(3.6, 2.9, 1.70, 4.1, .1, .35, lin('#0097a7')); s.card(3.6, 2.84, 1.72, 2.2, .30, 'marq:4', None, .9)
         for x in (1.75, 5.35):
-            with s.at(x, 1.25, 0): gacha(-.93, 6, 0, 2, True); s.card(0, -.2, 1.22, 1.3, .32, 'marq:1', WHITE, .8)
+            with s.at(x, 1.25, 0): gacha(-.93, 6, 0, 2, True); s.card(0, -.2, 1.22, 1.3, .32, 'marq:4', WHITE, .8)
         s.turn(3.55, .95, .06, [(.40, 0), (.40, .55), (.42, .60)], lin('#e4007f'), 'gloss', 22, False)
         for t in np.arange(0, 60, .55): q = .35 * math.sqrt(s.r.random()); x, y, z = 3.55 + q * math.cos(t), .95 + q * math.sin(t), .56 + s.r.choice((0, .05, .10)) * (q < .28); s.turn(x, y, z, [(.012, 0), (.030, .012), (.036, .034)], (.85, .88, .9), 'gloss', 8, False); s.turn(x, y, z + .034, [(.037, 0), (.032, .020), (.012, .035)], lin(s.r.choice(('#c8161d', '#0a4d9c', '#ffd400', '#0b7a3e', '#e4007f', '#f47b00'))), 'gloss', 8)      # カプセルの山
         [s.panel(x, y, 1.6, .12, 1.2, col=(1, .98, .96)) for x in (1.2, 3.6, 6.0) for y in (1.3, 2.4, 4.0)]
@@ -1151,7 +1190,7 @@ def bakery(s, v):
     [s.tube([(3.45 + q * .06, .75 + q * .03, .30), (3.42 + q * .10, .72 + q * .05, 1.02)], .035, lin('#b87838'), 'gloss', 8) for q in (-1, 0, 1, 2)]; s.turn(3.5, .75, .06, [(.17, 0), (.20, .4), (.205, .42)], lin('#8a6238'), 'cloth', 16, False)          # バゲットのかご
     counter(s, 4.6, 6.9, 4.1, .5, .95, (wd, 'wood') if v != 1 else (lin('#e6e2d6'), 'tile', (.1, .1)), (BIRCH, 'wood')); s.pos(5.3, 4.1, .95); s.case(6.35, 4.08, .95, .45, 1.32, 0, wd, zb=.96, rows=1, fill=lambda q, a, b, y, z: q.bread(a, b, y, z, .28)); [s.box(4.85, 4.1, .95 + k * .012, .34, .26, .01, lin('#c9a26a'), 'wood', e=0) for k in range(8)]
     with s.wall('L'): [s.box(2.6, -.15, z, 2.9, .28, .03, wd, 'wood') for z in (1.45, 1.85)]; s.row(1.2, 4.0, -.26, 1.48, .24, ('cosme', 'snack', 'can'), (.08, .11), .1, full=.85); [s.plant(1.4 + i * .8, -.14, .32, 2, s.r.choice((WHITE, lin('#b5694a'))), .065, z=1.88) for i in range(4)]; [s.tray(1.5 + i * .55, -.28, .92, .46, .36) for i in range(5)]; s.box(2.6, -.28, .06, 2.9, .46, .84, wd, 'wood'); s.box(2.6, -.28, .89, 2.95, .5, .03, BIRCH, 'wood'); s.strip(1.2, 4.0, -.27, 1.448, .25, WARM); s.track(1.2, 4., -1.0, [(1.6 + i * .9, (1.6 + i * .9, 0, 1.5)) for i in range(3)], .7, tint=WARM)
-    with s.wall('R'): s.card(2.6, -.03, 1.35, .95, .68, 'menu:%d' % (3, 1, 0)[v], wd); s.card(3.7, -.03, 1.3, .56, .78, 'poster:11', wd); s.card(1.5, -.03, 1.4, .6, .45, 'art:0', wd); s.track(1.2, 4., -.9, [(1.6 + i * .9, (1.6 + i * .9, 0, 1.5)) for i in range(3)], .8, tint=WARM)
+    with s.wall('R'): slats(s, .5, D - .1, -.02, .06, 1.0, wd, .10, .055); s.box(D / 2 + .2, -.03, 1.06, D - .6, .06, .04, wd, 'wood'); s.box(D - .95, -.14, 1.75, 1.1, .26, .03, wd, 'wood'); s.row(D - 1.45, D - .45, -.24, 1.78, .24, 'cosme', (.09, .12), .1); s.box(D - .95, -.14, 1.4, 1.1, .26, .03, wd, 'wood'); s.bottles(D - 1.45, D - .45, -.14, 1.43, .24, [lin('#7a4a1c'), lin('#8a1f2b'), lin('#c9a24a')], .1); s.card(2.6, -.03, 1.35, .95, .68, 'menu:%d' % (3, 1, 0)[v], wd); s.card(3.55, -.03, 1.3, .5, .7, 'poster:11', wd); s.card(1.5, -.03, 1.4, .6, .45, 'art:0', wd); s.track(1.2, 4., -.9, [(1.6 + i * .9, (1.6 + i * .9, 0, 1.5)) for i in range(3)], .8, tint=WARM)
     s.track(3.4, 7.0, 3.7, [(x, (x, D - .2, 1.6)) for x in (3.9, 5.0, 6.1)], .8, tint=WARM); s.plant(6.75, 1.7, 1.6, 0, CREAM, .19); s.plant(.42, .5, 1.2, 0, lin('#b5694a')); s.box(3.45, 1.45, .06, .55, .42, .8, wd, 'wood'); [s.box(3.45, 1.45, .86 + k * .014, .42, .30, .011, lin('#a8804e'), 'wood', e=0) for k in range(9)]; [s.tube([(3.38 + k * .05, 1.35, 1.0), (3.38 + k * .05, 1.55, 1.0), (3.39 + k * .05, 1.35, 1.03)], .004, STEEL, n=4) for k in range(3)]; s.board(6.7, .65, 'menu:3', wd); s.bits(v != 2)
 
 
@@ -1166,7 +1205,7 @@ def salon(s, v):
             for i in range(4):
                 with s.at(.9 + i * .66, y, 0, .06): s.box(0, 0, .34, .56, .50, .11, tc[i % 2], 'cloth', e=.035); s.box(0, .23, .42, .56, .11, .42, tc[i % 2], 'cloth', e=.035); [s.tube([(a * .22, b * .18, 0), (a * .20, b * .16, .35)], .014, OAK, 'wood') for a in (-1, 1) for b in (-1, 1)]; [s.tube([(a * .29, .20, .36), (a * .29, .20, .60), (a * .29, -.18, .60), (a * .29, -.18, .36)], .012, OAK, 'wood') for a in (-1, 1)]
         s.sofa(5.1, 1.45, math.pi, 1.9, lin('#8fa09a')); s.rtable(5.1, 2.3, .34, .40, OAK); [s.stack(5.0 + i * .1, 2.25 + i * .06, .46 + i * .01, 1, 'mag', .008, .19, .26) for i in range(3)]
-        with s.wall('B'): s.card(1.75, -.05, 1.35, 1.35, .78, 'game:0', BLACK, .85, t=.04); s.card(.65, -.03, 1.4, .5, .7, 'poster:5', OAK); s.card(2.95, -.03, 1.4, .5, .7, 'poster:14', OAK)
+        with s.wall('B'): s.card(1.75, -.05, 1.35, 1.35, .78, 'tv:1', BLACK, .85, t=.04); s.card(.65, -.03, 1.4, .5, .7, 'poster:5', OAK); s.card(2.95, -.03, 1.4, .5, .7, 'poster:14', OAK)
         with s.wall('L'): s.bookcase(3.2, 4.8, 0, .16, 1.25, 3, .28, OAK, .08, .45, .8); s.box(1.9, -.02, .85, 2.0, .03, .10, OAK, 'wood'); s.card(1.4, -.03, 1.3, .8, .6, 'art:1', OAK); s.card(2.5, -.03, 1.3, .8, .6, 'art:3', OAK); s.box(4.4, -.18, 1.29, .28, .28, .32, WHITE, 'gloss', e=.03); s.turn(4.4, -.18, 1.61, [(.10, 0), (.12, .12), (.05, .30)], (.7, .82, .88), 'gloss', 14)
         with s.wall('R'): s.box(1.55, -.03, .06, .95, .06, 2.05, OAK, 'wood'); s.box(1.93, -.07, 1.0, .03, .05, .16, STEEL, 'metal', e=0); s.card(3.2, -.03, 1.25, .8, 1.05, 'poster:8', OAK)
         [s.down(x, y, .9, .05, SOFT) for x in (1., 2.4, 3.8, 5.2, 6.5) for y in (1.2, 2.6, 4.)]; [s.pend(3.75 + i * .28, 3.0 + (i % 2) * .3, 2.0 + .18 * (i % 3), 'globe', WHITE, .3, .09 + .02 * (i % 2), SOFT) for i in range(4)]; s.plant(6.7, 2.9, 1.8, 0, WHITE, .2); s.plant(.45, .55, 1.6, 0, WHITE, .18); s.plant(6.7, .5, 1.1, 1, CREAM); s.ac(2.4, 1.9); s.bits(); return
@@ -1195,10 +1234,14 @@ def salon(s, v):
     counter(s, .5, 2.3, 1.75, .55, 1.0, (lin('#cbb798') if v == 0 else wd, 'wood'), (wd, 'wood') if v == 0 else (lin('#3a3a3c'), 'gloss')); slats(s, .5, 2.3, 1.46, .15, .95, wd, .07, .03); s.pos(1.7, 1.75, 1.0); s.plant(.8, 1.75, .45, 2, WHITE, .07, z=1.0); s.sofa(4.7, 1.35, math.pi, 1.7, (lin('#a9a08c'), lin('#4a241a'))[v], v == 1, 'cloth' if v == 0 else 'gloss'); s.rtable(4.7, 2.2, .32, .42, wd); [s.stack(4.6 + i * .12, 2.15 + i * .05, .48 + i * .01, 1, 'mag', .008, .19, .26) for i in range(3)]
     with s.wall('L'):
         rs, bs = s.shelves(3.0, 4.6, 0, .9, 2.1, 4, .24, wd, led=.14, bay=.8); [s.bottles(a, b, -.14, z, .17, [WHITE, BLACK, lin('#6a4a34'), lin('#c9b48a')], .062) for z, g in rs for a, b in bs]; s.box(3.8, -.2, .06, 1.6, .38, .78, wd, 'wood'); s.card(1.7, -.03, 1.35, .55, .76, 'poster:7', wd); s.card(2.4, -.03, 1.35, .45, .6, 'poster:1', wd)
-        if v: s.turn(.65, -.18, 1.35, [(.085, 0), (.085, .06)], STEEL, 'metal', 14); [s.turn(.65, -.18, 1.41 + k * .06, [(.07, 0), (.07, .06)], c, 'paint', 14, False, 1.1) for k, c in enumerate((lin('#c8161d'), WHITE, lin('#0a4d9c')) * 3)]; s.turn(.65, -.18, 1.95, [(.085, 0), (.085, .05), (.03, .09)], STEEL, 'metal', 14)      # 回る看板
+        if v: s.box(.65, -.03, 1.5, .10, .05, .35, STEEL, 'metal'); s.turn(.65, -.18, 1.35, [(.085, 0), (.085, .06)], STEEL, 'metal', 14); [s.turn(.65, -.18, 1.41 + k * .06, [(.07, 0), (.07, .06)], c, 'paint', 14, False, 1.1) for k, c in enumerate((lin('#c8161d'), WHITE, lin('#0a4d9c')) * 3)]; s.turn(.65, -.18, 1.95, [(.085, 0), (.085, .05), (.03, .09)], STEEL, 'metal', 14)      # 回る看板
     with s.wall('R'):                                                         # 洗髪台
         for x in (1.3, 2.4): s.box(x, -.30, .06, .62, .55, .62, WHITE, 'gloss', e=.03); s.turn(x, -.34, .60, [(.12, 0), (.24, .10), (.27, .20), (.25, .21)], WHITE, 'gloss', 18, False); s.tube([(x, -.12, .82), (x, -.12, 1.02), (x, -.26, 1.0)], .012, STEEL); s.sofa(x, -1.15, 0, .60, seat, False, 'gloss', .95, .62)
         s.shelves(1.0, 2.8, 0, 1.35, 1.95, 2, .24, wd, led=.12); [s.fold(1.2 + i * .24, -.22, z, .20, .2, 5, WHITE if i % 2 else lin('#b9a88c')) for i in range(7) for z in (1.376, 1.676)]; s.card(4.3, -.03, 1.2, .62, .86, 'poster:10', wd)
+    if v == 0:
+        for k in 'LR':
+            with s.wall(k): slats(s, .1 if k == 'L' else D - 1.9, 1.35 if k == 'L' else D - .1, -.02, .06, 2.3, OAK, .10, .05)
+    with s.wall('L'): s.box(.7, -.13, 1.3, .8, .24, .03, wd, 'wood'); s.plant(.5, -.13, .34, 2, WHITE, .06, z=1.33); s.bottles(.65, 1.05, -.13, 1.33, .17, [WHITE, BLACK, lin('#c9b48a')], .07) if not v else None
     [s.pend(x, 1.5, 1.95, ('globe', 'cone')[v], (WHITE, BRASS)[v], .6, (.13, .17)[v]) for x in (3.3, 4.7, 6.1)]; s.lite(1.4, 1.6, s.hc - .1, .9, (0, 0, -1), 60, SOFT); s.plant(3.1, .55, 1.7, 0, (lin('#b9b4a8'), CHAR)[v], .2); s.plant(6.6, .55, 1.3, 1, (WHITE, BRASS)[v]); s.plant(.45, .45, 1.3, 0, (WHITE, CHAR)[v]); s.box(2.3, .6, .06, .5, .35, .7, wd, 'wood'); s.bottles(2.08, 2.52, .52, .76, .17, [WHITE, BLACK, lin('#c9b48a')], .07); s.board(1.35, .55, 'menu:1', wd); s.bits(v == 0)
 
 
@@ -1209,7 +1252,7 @@ def hotel(s, v):
         s.box(2.8, -1.10, .06, 1.42, 1.96, .24, CHAR, 'cloth'); s.box(2.8, -1.10, .30, 1.46, 2.0, .24, WHITE, 'cloth', e=.05); s.box(2.8, -1.28, .46, 1.56, 1.66, .13, lin('#efece6'), 'cloth', e=.05); s.box(2.8, -.50, .585, 1.56, .12, .018, WHITE, 'cloth', e=.006); s.box(2.8, -1.78, .585, 1.58, .50, .02, c3, 'cloth', e=.006); [s.box(2.8 + q * .36, -.36, .54, .62, .38, .15, lin('#f3f1ec'), 'cloth', e=.06) for q in (-1, 1)]; [s.box(2.8 + q * .30, -.58, .56, .40, .14, .30, c3, 'cloth', e=.05) for q in (-1, 1)]; s.fold(2.8, -1.98, .605, .34, .26, 3, WHITE)
         for q in (-1, 1): x = 2.8 + q * 1.02; s.box(x, -.24, .06, .42, .40, .46, WALNUT, 'wood', e=.01); s.box(x, -.445, .32, .36, .01, .16, tuple(.8 * k for k in WALNUT), 'wood', e=0); s.blob(x, -.455, .39, .015, .01, .02, BRASS, 'metal', 6); s.lamp(x, -.24, .52, .22, .15); s.box(x + .12, -.36, .52, .10, .12, .03, BLACK if q < 0 else WHITE, 'gloss', e=.006)
     with s.wall('R'):                                                         # 机・テレビ・鏡
-        s.box(2.9, -.24, .72, 2.5, .46, .04, WALNUT, 'wood', e=.008); [s.box(x, -.24, .06, .04, .44, .66, WALNUT, 'wood') for x in (1.68, 4.12)]; s.box(3.7, -.24, .20, .8, .42, .50, tuple(.85 * k for k in WALNUT), 'wood'); s.box(3.2, -.05, 1.02, 1.05, .05, .60, BLACK, 'gloss'); v and s.card(3.2, -.082, 1.04, 1.0, .56, 'game:4', None, .7); s.q((1.75, -.03, .95), (2.35, -.03, .95), (2.35, -.03, 1.75), (1.75, -.03, 1.75), (.9, .92, .92), 'mirror', cell=9); [s.box(2.05 + q * .31, -.03, .93, .03, .04, .84, WALNUT, 'wood', e=0) for q in (-1, 1)]; s.lamp(2.45, -.18, .76, .22, .11); s.cup(2.75, -.28, .76); s.turn(3.5, -.2, .76, [(.07, 0), (.075, .02), (.06, .14), (.05, .17), (.015, .19)], BLACK, 'gloss', 12); s.stack(2.95, -.3, .76, 1, 'mag', .008, .2, .27); s.box(4.85, -.02, .06, .85, .05, 2.05, WALNUT, 'wood'); s.box(4.5, -.06, 1.0, .03, .06, .14, STEEL, 'metal', e=0)
+        s.box(2.9, -.24, .72, 2.5, .46, .04, WALNUT, 'wood', e=.008); [s.box(x, -.24, .06, .04, .44, .66, WALNUT, 'wood') for x in (1.68, 4.12)]; s.box(3.7, -.24, .20, .8, .42, .50, tuple(.85 * k for k in WALNUT), 'wood'); s.box(3.2, -.05, 1.02, 1.05, .05, .60, BLACK, 'gloss'); v and s.card(3.2, -.082, 1.04, 1.0, .56, 'tv:%d' % (v % 3), None, .7); s.q((1.75, -.03, .95), (2.35, -.03, .95), (2.35, -.03, 1.75), (1.75, -.03, 1.75), (.9, .92, .92), 'mirror', cell=9); [s.box(2.05 + q * .31, -.03, .93, .03, .04, .84, WALNUT, 'wood', e=0) for q in (-1, 1)]; s.lamp(2.45, -.18, .76, .22, .11); s.cup(2.75, -.28, .76); s.turn(3.5, -.2, .76, [(.07, 0), (.075, .02), (.06, .14), (.05, .17), (.015, .19)], BLACK, 'gloss', 12); s.stack(2.95, -.3, .76, 1, 'mag', .008, .2, .27); s.box(4.85, -.02, .06, .85, .05, 2.05, WALNUT, 'wood'); s.box(4.5, -.06, 1.0, .03, .06, .14, STEEL, 'metal', e=0)
     s.office_chair(2.62, 3.3, math.pi / 2 + .3, c3) if v == 1 else s.chair(2.55, 3.3, -math.pi / 2, WALNUT, c3); s.sofa(.62, .95, math.pi / 2, .74, c3, False, 'cloth', .70, .74); s.rtable(1.35, .85, .24, .50, WALNUT); s.cup(1.35, .85, .56); s.bottle(1.45, .95, .56, .2, (.7, .8, .82)); s.down(1.7, 4.7, .5, .05, WARM); s.down(1.7, 1.2, .25, .05, WARM)
     for x0, n in ((.13, 9), (W - .13 - .56, 9)): s.add([(x0 + k * .07, .24 + .045 * (k % 2), z) for z in (.08, s.hc - .02) for k in range(n)], [(k, k + 1, k + n + 1, k + n) for k in range(n - 1)], c3, 'cloth', [[(k * .07, 0), (k * .07 + .07, 0), (k * .07 + .07, 2.4), (k * .07, 2.4)] for k in range(n - 1)], [((.6 if k % 2 else -.6), -.8, 0) for _ in (0, 1) for k in range(n)]); s.box(x0 + .28, .26, 1.0, .58, .08, .04, tuple(.7 * k for k in c3), 'cloth')      # 束ねたカーテン
     s.tube([(.06, .28, s.hc - .02), (W - .06, .28, s.hc - .02)], .012, WHITE, 'paint'); s.bits(False)
@@ -1233,6 +1276,7 @@ def materials(night):
             t, g, x = nb.node('ShaderNodeBsdfTransparent'), nb.node('ShaderNodeBsdfGlossy'), nb.node('ShaderNodeMixShader'); L(col, t.inputs[0]); g.inputs['Roughness'].default_value = .03; x.inputs[0].default_value = .07; L(t.outputs[0], x.inputs[1]); L(g.outputs[0], x.inputs[2]); L(x.outputs[0], o.inputs[0]); out.append(m); continue
         if k == 'mirror': g = nb.node('ShaderNodeBsdfGlossy'); g.inputs['Roughness'].default_value = .02; L(col, g.inputs[0]); L(g.outputs[0], o.inputs[0]); out.append(m); continue
         if k == 'print': t = nb.node('ShaderNodeTexImage', image=img); L(nb.node('ShaderNodeTexCoord').outputs['UV'], t.inputs[0]); base = nb.vop('MULTIPLY', t.outputs['Color'], col)
+        if k == 'paint': base = nb.vscale(col, M('ADD', .84, M('MULTIPLY', nb.noise(nb.vec(u, M('MULTIPLY', v, .45), 0.), 1.7, 5., .68), .28)))          # うすい汚れとむら
         if k == 'wood': base = nb.vscale(col, M('ADD', .62, M('MULTIPLY', nb.noise(nb.vec(M('MULTIPLY', u, 1.6), M('MULTIPLY', v, 34.), 0.), 1., 3.), .76)))
         if k == 'conc': base = nb.vscale(col, M('ADD', .66, M('MULTIPLY', nb.noise(nb.vec(u, v, 0.), 2.6, 5., .65), .68)))
         if k == 'cloth': base = nb.vscale(col, M('ADD', .74, M('MULTIPLY', nb.noise(nb.vec(M('MULTIPLY', u, 90.), M('MULTIPLY', v, 60.), 0.), 1., 2.), .52)))
@@ -1240,8 +1284,8 @@ def materials(night):
             cv = M('FLOOR', v); u2 = u if k == 'tile' else M('ADD', u, M('MULTIPLY', M('FRACT', M('MULTIPLY', cv, .5 if k == 'brick' else .37)), 1.)); cu = M('FLOOR', u2); fu, fv = M('FRACT', u2), M('FRACT', v); w = nb.white(cu, cv, 3.1); gu, gv, dk = dict(plank=(.0022, .018, .30), tile=(.022, .022, .62), brick=(.030, .085, 1.35))[k]
             j = M('MAXIMUM', M('LESS_THAN', M('MINIMUM', fu, M('SUBTRACT', 1., fu)), gu), M('LESS_THAN', M('MINIMUM', fv, M('SUBTRACT', 1., fv)), gv)); q = M('ADD', .72 if k != 'tile' else .90, M('MULTIPLY', w, .52 if k != 'tile' else .18))
             if k == 'plank': q = M('MULTIPLY', q, M('ADD', .72, M('MULTIPLY', nb.noise(nb.vec(M('ADD', M('MULTIPLY', u2, 2.), M('MULTIPLY', w, 40.)), M('MULTIPLY', v, 5.), 0.), 1., 3.), .56)))
-            base = nb.vscale(col, M('ADD', M('MULTIPLY', q, M('SUBTRACT', 1., j)), M('MULTIPLY', j, dk)))
-        b = bk.principled(nt, Roughness=dict(metal=.28, gloss=.16, tile=.22, plank=.36, print=.40, wood=.42, cloth=.9, conc=.75, brick=.55).get(k, .55), Metallic=.9 if k == 'metal' else 0.); L(base, b.inputs['Base Color']); L(nb.vscale(nb.vop('MULTIPLY', nb.vop('MULTIPLY', base, lit), oi), 4. * (.45 if k == 'metal' else 1.)), b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1. if night else .55; m.cycles.emission_sampling = 'NONE'; L(b.outputs[0], o.inputs[0]); out.append(m)
+            wear = M('SUBTRACT', 1., M('MULTIPLY', nb.sstep(nb.noise(nb.vec(u, v, 0.), .9 if k == 'tile' else 1.4, 5., .7), .52, .74), .20)); base = nb.vscale(col, M('MULTIPLY', wear, M('ADD', M('MULTIPLY', q, M('SUBTRACT', 1., j)), M('MULTIPLY', j, dk))))          # 踏まれて黒ずんだ所
+        b = bk.principled(nt, Roughness=dict(metal=.28, gloss=.16, tile=.22, plank=.36, print=.40, wood=.42, cloth=.9, conc=.75, brick=.55).get(k, .55), Metallic=.9 if k == 'metal' else 0.); L(base, b.inputs['Base Color']); L(nb.vscale(nb.vop('MULTIPLY', nb.vop('MULTIPLY', base, lit), oi), 4. * (.45 if k == 'metal' else 1.)), b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = .56 if night else .62; m.cycles.emission_sampling = 'NONE'; L(b.outputs[0], o.inputs[0]); out.append(m)
     return out
 
 
@@ -1268,7 +1312,7 @@ def template(kind, v, H, mats):
 
 def kelvin(k):
     """おおよその光の色(線形)"""
-    t = (k - 2400) / 3400; return np.array([1., .50 + .47 * t ** .8, .20 + .78 * t]) if t > 0 else np.array([1., .5, .2])
+    t = max(0., (k - 2400) / 3400); return .45 + .55 * np.array([1., .50 + .47 * t ** .8, .20 + .78 * t])          # 目もカメラも、店の灯りの色に半分ほど慣れて見える
 
 
 def floor_plan(bid, use, j, night):
