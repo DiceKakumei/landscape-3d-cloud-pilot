@@ -29,6 +29,7 @@ def M(name, col, rough=.5, metal=0., day=0., night=0., ecol=None, coat=0., inner
         f = A('ADD', f, A('MULTIPLY', A('SUBTRACT', 1., nb.sstep(z, .15, .75)), min(.35, dirt * 2)), clamp=True); q = b.inputs['Base Color']; src = q.links[0].from_socket if q.links else nb.rgb(col); nt.links.new(nb.vmix(src, nb.vop('MULTIPLY', src, nb.rgb((.42, .38, .33))), f), q); nt.links.new(A('ADD', rough, A('MULTIPLY', f, .3)), b.inputs['Roughness'])
     nt.links.new(b.outputs[0], out.inputs[0])
     if e and not sample or inner: m.cycles.emission_sampling = 'NONE'
+    if night: m['night_emission'] = night                                       # 夜の発光の強さ(昼の blend から夜にするとき用)
     MATS[name] = m; return m
 
 
