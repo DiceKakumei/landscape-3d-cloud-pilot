@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import city_kit as ck
 import building_kit as bk
 import types
-import real as rl, rooms, walk, people as ppl, vehicles
+import real as rl, rooms, walk, people as ppl, vehicles, props
 
 ARG = sys.argv[sys.argv.index('--') + 1:]
 OUT, MODE = os.path.abspath(ARG[0]), ARG[1]
@@ -249,35 +249,7 @@ def text(s, loc, size, facing, col, emit=0., depth=.25):
     cu.materials.append(mat('txt_%s' % (s + str(col)), col, .4, 0., emit if NIGHT else 0.)); return o
 
 
-def roofstuff(poly, z, rr, k=1.):
-    """屋上: 塔屋・室外機の列・ダクト・配管・水槽・受変電設備・手すり(空撮とストリートビューで見えるもの)"""
-    P = np.array(poly); c, u, v, eu, ev = ck.obb(poly); ac = rl.wall('ac', (.60, .61, .59), 'conc', .55, .1, 1.3); fan = mat('fan', (.03, .03, .032), .6); duct = mat('duct', (.50, .51, .52), .35, .8); pipe = mat('pipe', (.38, .37, .35), .6); st = mat('steel', (.3, .31, .32), .5, .6)
-    r = ck.inscribed_rect(P, c, u, v, eu, ev, max(.8, min(eu, ev) / 10))
-    if r is None or min(r[1:]) < 5: return
-    c, eu, ev = r; at = lambda x, y: c + u * eu * x + v * ev * y; g = u @ np.array([[0, 1], [-1, 0]])
-    pw, pd, px, py = min(7, eu * .35), min(6, ev * .4), rr.uniform(-.25, .25), rr.uniform(-.2, .2); ph = rr.uniform(2.8, 5); box(rl.wall('conc_grey', (.40, .41, .41)) if rr.random() < .5 else CONC(), at(px, py), u, pw, pd, z, z + ph); box(mat('sash', (.045, .046, .05), .4, .6), at(px, py) - v * (pd / 2 + .01), u, .9, .06, z + .1, z + 2.1)
-    if rr.random() < .6: rl_tank(at(px, py), z + ph, rr)
-    n = 0
-    for _ in range(int(min(18, 3 + eu * ev / 70) * k)):                       # 室外機は列でまとまって並ぶ
-        o = at(rr.uniform(-.42, .3), rr.uniform(-.44, .44)); w, dp, h = rr.choice([(.95, .78, 1.65), (1.25, .78, 1.65), (.9, .35, .8), (1.9, 1.9, 2.2)]); m = rr.randint(2, 7)
-        for j in range(m):
-            q = o + u * j * (w + .14); l = (q - c); 
-            if abs(l @ u) > eu / 2 - .8 or abs(l @ v) > ev / 2 - .8 or (abs((q - at(px, py)) @ u) < pw / 2 + 1 and abs((q - at(px, py)) @ v) < pd / 2 + 1): continue
-            box(ac, q, u, w, dp, z + .25, z + .25 + h); box(st, q, u, w, dp * .8, z, z + .25)
-            for t in ((-.24, .24) if w > 1.2 else (0,)): quad_disc(fan, q + u * w * t, min(w * .42 if w < 1.2 else w * .21, dp * .42), z + .27 + h)
-        n += 1
-    for _ in range(int(2 * k)):                                               # ダクトと配管
-        a = at(rr.uniform(-.45, 0), rr.uniform(-.45, .45)); L = rr.uniform(.2, .45) * eu; box(duct, a + u * L / 2, u, L, .55, z + .45, z + 1.); box(duct, a, u, .55, .55, z, z + 1.8)
-        a = at(-.46, rr.uniform(-.45, .45))
-        for j in range(4): box(pipe, a + u * eu * .4 + v * j * .16, u, eu * .75, .07, z + .18, z + .25)
-    if rr.random() < .5: q = at(rr.choice((-.38, .38)), rr.choice((-.36, .36))); box(rl.wall('cubicle', (.50, .50, .44), 'panel', .5), q, u, 2.6, 1.8, z + .1, z + 2.3)
-    if rr.random() < .5:
-        q = at(rr.uniform(-.4, .4), rr.uniform(-.4, .4)); bar(st, (*q, z), (*q, z + rr.uniform(5, 11)), .05)
-        for j in range(3): bar(st, (*(q - u * .5), z + 4 + j * .6), (*(q + u * .5), z + 4 + j * .6), .02)
-    Q = ck.rect_poly(c, u, v, eu * .96, ev * .96); 
-    for a, b in zip(Q, np.roll(Q, -1, 0)):                                    # 手すり
-        for h in (1.25, 1.75): bar(st, (*a, z + h), (*b, z + h), .025)
-        for t in np.arange(0, 1, 2.2 / max(3, math.dist(a, b))): q = a + (b - a) * t; bar(st, (*q, z), (*q, z + 1.75), .025)
+def roofstuff(poly, z, rr, k=1.): props.roof(poly, z, rr, k, HP)
 
 
 def quad_disc(m, c, r, z):
@@ -323,8 +295,8 @@ def landmarks():
     panel('s', 5, *seq[0], h + 1.2, h + 15.5, .9); panel('s', 2, *seq[1], h + 1.2, h + 15.5, .9); panel('h', 0, (-45.6, -46), (-44.2, -39), 27, 31); panel('h', 16, (-46.6, -51), (-45.8, -47), 27, 31)
     for k in range(5): panel('h', 3 + k * 4, (-43.6, -18.6), (-50.4, -10.5), 9 + k * 4.4, 12.6 + k * 4.4)
     for q in (.1, .5, .9):
-        p = np.array(seq[0][0]) * (1 - q) + np.array(seq[0][1]) * q; box(mat('steel', (.3, .31, .32), .5, .6), p + (-3, .6), (1, 0), .4, .4, h, h + 14)
-    roofstuff(P, h, rr)
+        p = np.array(seq[0][0]) * (1 - q) + np.array(seq[0][1]) * q; pass
+    roofstuff(P, h, rr); props.billboard(*seq[0], h + 1.2, h + 15.5, HP)
     # MAGNET: 白い長い壁、交差点側は黒いガラス
     P, h = B(116806281); prism(P, 4.6, h, fac('magnet'), parapet=1.2); prism(P, 0, 4.6, fac('shop')); roofstuff(P, h, rr, 2.)
     panel('h', 10, (21.06, 19.59), (28.11, 10.4), 5, 8); quad(mat('blackglass', (.015, .017, .02), .08, .6), [(20.9, 19.4, 8), (27.95, 10.2, 8), (27.95, 10.2, h), (20.9, 19.4, h)])
@@ -333,7 +305,7 @@ def landmarks():
     for k in range(6): panel('h', 1 + k * 3, (28.6, 10.35), (34.5, 10.05), 6 + k * 4.4, 9 + k * 4.4)
     # 大盛堂書店の三角の街区(センター街の入口)
     P, h = B(136690966); tip = [(-49.5, 42.), (-37, 29.2), (-43, 23.4), (-56, 22.)]
-    prism(P, 4.5, 24, fac('white'), parapet=1.); prism(P, 0, 4.5, fac('shop')); prism(ngon((-42.4, 28.6), 4.9), 4.5, 30, fac('dark'), parapet=.8)
+    prism(P, 4.5, 24, fac('white'), parapet=1.); prism(P, 0, 4.5, fac('shop')); prism(ngon((-42.4, 28.6), 4.9), 4.5, 30, fac('dark'), parapet=.8); roofstuff(P, 24, rr)
     q = lambda r, a: (-42.4 + r * math.cos(math.radians(a)), 28.6 + r * math.sin(math.radians(a)))
     for k in range(3):
         for j, z in ((1, 16), (3, 9)): panel('s', (j + k) % 6, q(5.2, -78 + k * 36), q(5.2, -42 + k * 36), z, z + 5.5, .2)
@@ -351,6 +323,7 @@ def landmarks():
         for z0, z1 in ((11., 13.6), (17., 19.6), (29., 32.)): box(rl.wall('seibu', (.56, .56, .54)), (cx_, cy_), (.18, .98), 19., 4.6, z0, z1); box(mat('blackglass', (.015, .017, .02), .08, .6), (cx_, cy_), (.18, .98), 18.9, 4.64, z0 + .9, z1 - .5)
     for sx, sy in ((8.6, 82.), (13., 121.)): text('SEIBU', (sx + 1.2, sy, 22.), 2.4, (.97, -.23), (.05, .12, .45), 3.)
     flat(mat('green_roof', (.10, .26, .16), .9), [(-40, 82), (-14, 72), (-9, 90), (-34, 97)], 30.06)
+    for i in (55895868, 355250634): P, h = B(i); roofstuff(P, h, rr)            # 109、駅の上の建物
     # 渋東シネタワー、第一勧銀共同ビル など: 看板つきの箱
     for i, f in ((136587834, 'grey'), (114755219, 'band'), (116710254, 'white'), (136691389, 'grey'), (155807221, 'white')):
         P, h = B(i); prism(P, 4.5, h, fac(f), parapet=1.); prism(P, 0, 4.5, fac('shop')); roofstuff(P, h, rr)
@@ -396,6 +369,7 @@ def landmarks():
     for b in C['buildings']:
         m = np.mean(b['p'], 0)
         if b['id'] in done or not math.hypot(*(m - (-20, 20))) < 150: continue
+        if b['id'] in props.ENTRANCES: done.add(b['id']); continue
         done.add(b['id']); r2 = random.Random(b['id']); f = r2.choice(keys); F = fac(f); F = dict(F, bay=F['bay'] * r2.uniform(.85, 1.2), floor=r2.uniform(3.25, 4.))
         if b['h'] > 7: prism(b['p'], 4.2, b['h'], F, parapet=.9); prism(b['p'], 0, 4.2, fac('shop')); roofstuff(b['p'], b['h'], r2)
         else: prism(b['p'], 0, b['h'], fac('shop' if b['h'] > 3 else 'station'), rl.wall('roof_w', (.34, .36, .37), 'panel', .45, .4, 1.4))
@@ -438,12 +412,7 @@ def seg(p, a, b):
     p, a, b = (np.array(x, float) for x in (p, a, b)); t = np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1); return float(np.hypot(*(p - a - (b - a) * t)))
 
 
-def signal(p, f, n):
-    """信号柱: p=柱, f=灯器の向き"""
-    m = mat('pole', (.10, .085, .07), .45, .5); bk_ = mat('sigbox', (.05, .05, .052), .5); bar(m, (*p, .1), (*p, 6.2), .062); q = p - n * 3.4; bar(m, (*p, 5.9), (*q, 5.9), .042); f = np.array(f); u = np.array([-f[1], f[0]]); gr = mat('sig_g', (.02, .7, .45), .3, 0, 5.); rd = mat('sig_r', (.8, .04, .03), .3, 0, 5.); off = mat('sig_off', (.06, .05, .03), .3)
-    box(bk_, q, u, 1.15, .22, 5.35, 5.72); box(bk_, p + f * .18, u, .34, .2, 2.5, 3.2)
-    for k, c in ((-.36, rd), (0, off), (.36, off)): o = q + f * .115 + u * k; quad(c, [(*(o - u * .13), 5.40), (*(o + u * .13), 5.40), (*(o + u * .13), 5.67), (*(o - u * .13), 5.67)])
-    o = p + f * .285; quad(gr, [(*(o - u * .11), 2.56), (*(o + u * .11), 2.56), (*(o + u * .11), 2.80), (*(o - u * .11), 2.80)]); quad(off, [(*(o - u * .11), 2.9), (*(o + u * .11), 2.9), (*(o + u * .11), 3.14), (*(o - u * .11), 3.14)])
+def signal(p, f, n): props.signal(p, f, n, HP)
 
 
 def ground():
@@ -462,22 +431,11 @@ def ground():
             a, b = np.array(a), np.array(b); d = (b - a) / math.dist(a, b); n = np.array([-d[1], d[0]]); z = .156 + i % 5 * .0008; quad(ty, [(*(a + n * .9), z), (*(b + n * .9), z), (*(b + n * 1.2), z), (*(a + n * 1.2), z)])      # 角で重なるので高さをずらす
     for a, b, w in CROSS: zebra(a, b, w)
     far = mat('farground', (.16, .16, .155), .95); flat(far, ngon((0, 0), 30000, 64), -.35); flat(asp, ngon((0, 0), 1160, 64), -.03)          # 道路の継ぎ目から下が見えないようにする
-    hole = mat('manhole', (.10, .095, .09), .5, .7); rr = random.Random(11)
-    for _ in range(26): quad_disc(hole, (rr.uniform(-60, 40), rr.uniform(-12, 10)), .33, .0225)
     for a, b, w in CROSS:                                                      # 信号機(歩行者用と車用)
         a, b = np.array(a), np.array(b); d = (b - a) / math.dist(a, b); n = np.array([-d[1], d[0]])
         for p, q in ((a, -d), (b, d)):
             if 3 < math.dist(p, VIEWS['street'][0][:2]) < 21: continue          # 街角の画の正面をふさぐ柱は省く
             signal(p + q * 1.3 + n * (w / 2 + .8), -q, n)
-    for k in ('nw', 'ne', 'sw'):                                               # 車道ぎわの防護柵
-        Q = ccw(SIDEWALK[k])
-        for a, b in zip(Q, Q[1:] + Q[:1]):
-            a, b = np.array(a), np.array(b); L = math.dist(a, b); d = (b - a) / L; n = np.array([-d[1], d[0]]); pm = mat('fence', (.32, .30, .27), .45, .5)
-            for s in np.arange(0, L - 2, 2.):
-                p, q = a + d * s + n * .4, a + d * (s + 2) + n * .4; m = (p + q) / 2
-                if not (ZONE[0] + 4 < m[0] < ZONE[1] - 4 and ZONE[2] + 4 < m[1] < ZONE[3] - 4) or any(seg(m, *x[:2]) < x[2] / 2 + 3 for x in CROSS): continue
-                bar(pm, (*p, .15), (*p, .95), .045)
-                for h in (.45, .88): bar(pm, (*p, h), (*q, h), .03)
     p = rl.paint('white')                                      # 停止線
     for a, b in (((-34.6, 5.5), (-33.2, 12)), ((2.4, 24), (8.6, 22.8)), ((25, -5), (24.2, -12)), ((-26, -24.6), (-19.5, -26.6))):
         d = np.subtract(b, a) / math.dist(a, b); n = np.array([-d[1], d[0]]) * .22; quad(p, [(*(np.array(a) - n), .022), (*(np.array(b) - n), .022), (*(np.array(b) + n), .022), (*(np.array(a) + n), .022)])
@@ -486,14 +444,6 @@ def ground():
         P = r['p']; a, b = P[0], P[-1]; m = np.mean([a, b], 0)
         if x0 < m[0] < x1 and y0 < m[1] < y1 or math.hypot(*m) > 520 or not 4 < math.dist(a, b) < 30: continue
         zebra(a, b, 4., .06)
-    # 地下鉄の出入口・ハチ公・植え込み
-    for i in (0,):
-        box(CONC(), (3.2, -47), (1, 0), 1.6, 1.2, .15, 1.75); br = mat('bronze', (.10, .075, .05), .45, .8)
-        for c, r, z in (((3.2, -47.1), .34, 2.15), ((3.2, -46.8), .26, 2.55), ((3.2, -46.62), .13, 2.5)): blob(br, c, r, z)
-        for dx in (-.13, .13): box(br, (3.2 + dx, -46.75), (1, 0), .12, .12, 1.75, 2.2); box(br, (3.2 + dx, -46.85), (1, 0), .1, .06, 2.72, 2.95)
-    for c, s in (((-55, -5.5), (9, 1.6)), ((34, -40), (0, 0))):
-        if s[0]: box(CONC(), c, (1, 0), *s, .15, .6); box(mat('hedge', (.05, .11, .03), .9), c, (1, 0), s[0] - .4, s[1] - .4, .6, 1.1)
-
 
 def blob(m, c, r, z, n=10):
     for i in range(n):
@@ -590,7 +540,7 @@ def people():
     V = ppl.load(NIGHT); near = lambda P: math.hypot(*np.mean(P, 0)) < 420
     for v in V:
         for i, m in enumerate(v['walk']): m.name = '%s_%02d' % (v['name'], i); m.use_fake_user = True; assert m.name == '%s_%02d' % (v['name'], i)
-    K = [(*VIEWS['street'][0][:2], 2.2), (*VIEWS['shop'][0][:2], 2.5), (*VIEWS['center'][0][:2], 2.5), (*VIEWS['dogenzaka'][0][:2], 3.)] + PARKED
+    K = [(*VIEWS['street'][0][:2], 2.2), (*VIEWS['shop'][0][:2], 2.5), (*VIEWS['center'][0][:2], 2.5), (*VIEWS['dogenzaka'][0][:2], 3.)] + PARKED + BUSY
     W = walk.Crowd(V, [b['p'] for b in C['buildings'] if near(b['p'])], list(SIDEWALK.values()), K); g = lambda s: R.gauss(0, s); rnd = lambda k: [R.uniform(0, 6.3) for _ in range(k)]
     for a, b, w in CROSS:                                                      # 渡っている人
         L = math.dist(a, b); ang = math.atan2(-(b[0] - a[0]), b[1] - a[1])
@@ -640,7 +590,7 @@ def signs(plan, hand):
         for z in np.arange(4.3, min(h - 3, 24), 3.6):
             if rr.random() < .42 * dens:
                 w = min(L * rr.uniform(.35, .9), 9.); s = rr.uniform(0, L - w); panel('h', rr.randrange(24), np.array(a) + d * s, np.array(a) + d * (s + w), z, z + min(1.5, w / 3.6), .18); n += 1
-        if rr.random() < .20 * dens and L > 8 and h > 18: w = min(L * .9, 15); s = (L - w) / 2; panel('s', rr.randrange(6), np.array(a) + d * s, np.array(a) + d * (s + w), h + 1.4, h + 1.4 + w * .5, .1); n += 1
+        if rr.random() < .20 * dens and L > 8 and h > 18: w = min(L * .9, 15); s = (L - w) / 2; panel('s', rr.randrange(6), np.array(a) + d * s, np.array(a) + d * (s + w), h + 1.4, h + 1.4 + w * .5, .1); props.billboard(np.array(a) + d * s, np.array(a) + d * (s + w), h + 1.4, h + 1.4 + w * .5, HP); n += 1
     log('signs', n)
 
 
@@ -648,12 +598,6 @@ NOSIGN = {55895868, 136691386, 60739635, 116806281, 136690966, 55896465, 1366921
 
 
 def night_lights():
-    m = mat('lamp', (1., .9, .75), .4, 0., 7. if NIGHT else 0.); g = mat('pole', (.10, .085, .07), .45, .5)
-    for x, y in ((-60, 13.5), (-44, 13), (-30, 13.2), (-10, 16), (1.5, 33), (6, 55), (16.5, 24), (22, 48), (24, 4.8), (38, 4), (12, -16), (30, -15), (4.5, -30), (0, -52), (-34, -12), (-32, -34), (-38, -50), (-56, -4), (-13, -38), (-20, -55), (28, -34), (36, -58), (18, -60)):
-        bar(g, (x, y, .1), (x, y, 1.), .11); bar(g, (x, y, 1.), (x, y, 7.4), .06); bar(g, (x - .8, y, 7.2), (x + .8, y, 7.2), .035)
-        for e in (-.8, .8): blob(m, (x + e, y), .19, 6.95, 12); bar(g, (x + e, y, 7.1), (x + e, y, 7.3), .15)
-        if NIGHT:
-            l = bpy.data.lights.new('st', 'POINT'); l.energy = 620; l.color = (1., .80, .58); l.shadow_soft_size = .25; o = bpy.data.objects.new('st', l); o.location = (x, y, 6.6); bpy.context.scene.collection.objects.link(o)
     if NIGHT:
         for p in lamp_red: box(mat('red', (.3, .01, .01), .5, 0., 25., (1., .03, .02)), p[:2], (1, 0), .7, .7, p[2], p[2] + .7)
 
@@ -723,6 +667,7 @@ def render():
 # ---------------------------------------------------------------- 実行
 bpy.ops.wm.read_factory_settings(use_empty=True)
 ROOT = bpy.data.objects.new('ShibuyaDetails', None); bpy.context.scene.collection.objects.link(ROOT)
+HP = types.SimpleNamespace(ROOT=ROOT, NIGHT=NIGHT, SIDEWALK=SIDEWALK, CROSS=CROSS, VIEWS=VIEWS, ZONE=ZONE, J109=J109)
 hand = landmarks(); log('手で合わせた建物', len(hand))
 cut = dict(C); cut['buildings'] = [b for b in C['buildings'] if b['id'] not in hand and b['id'] != 904666549]; cut['roads'] = []
 for r in C['roads']:                                      # 交差点の四角の中の道路は切り取る
@@ -740,6 +685,6 @@ ck.plan_all = lambda *a, **k: plan.setdefault('p', pa(*a, **k))              # �
 root = ck.build_city(cut, (0., 0.), 1150., [(0, 0), (-150, 10), (-60, 110), (20, 150)], hour=HOUR, seed=1, ground_z=0., emit=1.1, viaduct=False,
                      detail_policy=dict(near=60, mid=260, max_near=6, max_mid=70, houses=1200., street_far=330., street_mid=140., far_fence_dist=160., max_street_mid_m=900., tree_dist=1200.), street_emit=9., obs_emit=15.)
 assert sum(ck.last_stats['detail_counts'].values()) > 1500, ck.last_stats['detail_counts']
-ground(); vehicles.rails(C, ROOT, NIGHT, types.SimpleNamespace(ck=ck, ribbon=ribbon, box=box, CONC=CONC, mat=mat)); highway(); signs(plan['p'], hand); night_lights(); farcity(); flush(ROOT); cars(); rooms.place(ROOT, NIGHT, people()); world(); 'rooms' in VIEWS and rooms.swatch(NIGHT); rl.soften(); rl.haze(NIGHT)
+ground(); vehicles.rails(C, ROOT, NIGHT, types.SimpleNamespace(ck=ck, ribbon=ribbon, box=box, CONC=CONC, mat=mat)); highway(); signs(plan['p'], hand); night_lights(); HP.TREES = cut['trees']; BUSY = props.street(C, ROOT, NIGHT, HP); farcity(); flush(ROOT); cars(); rooms.place(ROOT, NIGHT, people()); world(); 'rooms' in VIEWS and rooms.swatch(NIGHT); rl.soften(); rl.haze(NIGHT)
 json.dump(dict(city=ck.last_stats, hand=len(hand), objects=len(bpy.data.objects)), open(f'{OUT}/stats_{MODE}.json', 'w'), ensure_ascii=False, indent=1, default=float)
 render(); log('done')

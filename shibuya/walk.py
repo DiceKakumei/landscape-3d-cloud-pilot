@@ -18,10 +18,10 @@ def inside(P, q):
 class Crowd:
     def __init__(s, protos, blocks, sidewalks, keep, seed=7):
         """blocks=入れない多角形、sidewalks=高さ .15 の歩道、keep=[(x, y, 半径)] カメラの前など空けておく所"""
-        s.P = protos; s.B = [(np.array(b, float), np.min(b, 0) - .4, np.max(b, 0) + .4) for b in blocks]; s.S = [np.array(p, float) for p in sidewalks]; s.K = keep; s.r = random.Random(seed); s.track = np.zeros((4096, len(T), 2)); s.n = 0; s.out = []
+        s.P = protos; s.B = [(np.array(b, float), np.min(b, 0) - .4, np.max(b, 0) + .4) for b in blocks]; s.S = [np.array(p, float) for p in sidewalks]; s.K = np.array(keep, float).reshape(-1, 3); s.r = random.Random(seed); s.track = np.zeros((4096, len(T), 2)); s.n = 0; s.out = []
 
     def ok(s, q, within=None):
-        if any((np.hypot(q[:, 0] - x, q[:, 1] - y) < r).any() for x, y, r in s.K): return False
+        if (((s.K[:, None, :2] - q) ** 2).sum(2) < np.maximum(s.K[:, 2:], .5) ** 2).any(): return False      # 点は約0.7mおきなので、細い柱も半径0.5mで避ける
         if within is not None and not inside(within, q).all(): return False
         for P, lo, hi in s.B:
             if (q.max(0) > lo).all() and (q.min(0) < hi).all() and inside(P, q).any(): return False
