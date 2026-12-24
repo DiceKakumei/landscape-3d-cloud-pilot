@@ -14,7 +14,7 @@ permissions:
 jobs:
   part:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
@@ -58,5 +58,5 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           gh release download "$TAG" -p "part_*.tar" -R "$GITHUB_REPOSITORY" && mkdir f && for t in part_*.tar; do tar -xf $t -C f; done
           test "$(ls f | wc -l)" = "$N"
-          ffmpeg -v error -framerate 24 -i "f/${NAME}_%04d.jpg" -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart "shibuya_$NAME.mp4"
+          ffmpeg -v error -framerate 24 -i "f/${NAME}_%04d.jpg" -vf scale=in_range=full:in_color_matrix=bt601:out_range=tv:out_color_matrix=bt709,format=yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 -c:v libx264 -crf 17 -movflags +faststart "shibuya_$NAME.mp4"
           gh release upload "$TAG" "shibuya_$NAME.mp4" --clobber -R "$GITHUB_REPOSITORY"

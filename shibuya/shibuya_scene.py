@@ -540,7 +540,7 @@ def people():
     V = ppl.load(NIGHT); near = lambda P: math.hypot(*np.mean(P, 0)) < 420
     for v in V:
         for i, m in enumerate(v['walk']): m.name = '%s_%02d' % (v['name'], i); m.use_fake_user = True; assert m.name == '%s_%02d' % (v['name'], i)
-    K = [(*VIEWS['street'][0][:2], 2.2), (*VIEWS['shop'][0][:2], 2.5), (*VIEWS['center'][0][:2], 2.5), (*VIEWS['dogenzaka'][0][:2], 3.)] + PARKED + BUSY
+    K = [(*VIEWS['street'][0][:2], 5.), (*VIEWS['shop'][0][:2], 2.5), (*VIEWS['center'][0][:2], 2.5), (*VIEWS['dogenzaka'][0][:2], 3.)] + PARKED + BUSY
     W = walk.Crowd(V, [b['p'] for b in C['buildings'] if near(b['p'])], list(SIDEWALK.values()), K); g = lambda s: R.gauss(0, s); rnd = lambda k: [R.uniform(0, 6.3) for _ in range(k)]
     for a, b, w in CROSS:                                                      # 渡っている人
         L = math.dist(a, b); ang = math.atan2(-(b[0] - a[0]), b[1] - a[1])
@@ -658,7 +658,7 @@ def render():
     if os.environ.get('FRAMES'):                                               # 動画: FRAMES=1-16 のコマだけ、最初の視点で描く
         a, b = map(int, os.environ['FRAMES'].split('-')); k = ONLY[0]; o = sc.camera = cams[k]; o.data.dof.use_dof = False; sc.render.use_persistent_data = True;
         for f in range(a, b + 1):                                              # カメラは固定(微妙に寄る動きは使わない)
-            t = time.time(); sc.frame_set(f); cy.seed = f; sc.render.filepath = f'{OUT}/{MODE}_{k}_{f:04d}.png'; bpy.ops.render.render(write_still=True); log('frame', f, round(time.time() - t), 's')
+            t = time.time(); sc.frame_set(f); sc.render.filepath = f'{OUT}/{MODE}_{k}_{f:04d}.png'; bpy.ops.render.render(write_still=True); log('frame', f, round(time.time() - t), 's')
         return
     for k in ONLY or VIEWS:
         t = time.time(); sc.camera = cams[k]; sc.render.filepath = f'{OUT}/{MODE}_{k}.png'; bpy.ops.render.render(write_still=True); log('render', k, round(time.time() - t), 's')
