@@ -1,0 +1,118 @@
+name: Droste (any CG picture)
+
+# 絵の用意は2通り。(1) scene= のBlenderスクリプトで描く (2) src= のReleaseに置いた *.png を名前順に使う
+# gh workflow run droste.yml -f tag=droste-t1 -f scene=scripts/droste_scene.py -f variants='[0,1,2]' -f args='--wind 1 --turns 1 --sec 12'
+# gh workflow run droste.yml -f tag=droste-t2 -f src=my-pictures -f args='--hole 700,300,1220,592 --wind 0'
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+      scene:
+        description: '原版を描くBlenderスクリプト(空なら src を使う)'
+        default: ""
+      variants:
+        description: '何枚描くか(段ごとに順に変わる)'
+        default: "[0]"
+      samples:
+        default: "64"
+      width:
+        description: '原版の横幅。出力の横幅 × 1段の縮み 以上'
+        default: "2880"
+      src:
+        description: '絵の入ったReleaseのタグ'
+        default: ""
+      args:
+        description: 'droste.py に渡す引数。scene のとき --hole は自動'
+        default: "--wind 1 --sec 10"
+
+permissions:
+  contents: write
+
+env:
+  BLENDER_USER_SCRIPTS: /home/runner/work/${{ github.event.repository.name }}/${{ github.event.repository.name }}/blender_user  # イラスト調アドオンを起動時に登録
+
+jobs:
+  master:
+    if: inputs.scene != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        no: ${{ fromJSON(inputs.variants) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        id: bcache
+        with:
+          path: blender
+          key: blender-5.0.1-linux-x64
+      - if: steps.bcache.outputs.cache-hit != 'true'
+        run: |
+          curl -fL --retry 3 -o b.tar.xz https://download.blender.org/release/Blender5.0/blender-5.0.1-linux-x64.tar.xz
+          tar -xf b.tar.xz && mv blender-5.0.1-linux-x64 blender
+      - run: (sudo apt-get update -qq || true) && sudo apt-get -o Acquire::Retries=5 install -y -qq libegl1 libgl1 libgl1-mesa-dri libxi6 libxkbcommon0 libsm6
+      - env:
+          SCENE: ${{ inputs.scene }}
+        run: ./blender/blender --background --python-exit-code 1 --python "$SCENE" -- m ${{ matrix.no }} ${{ inputs.samples }} ${{ inputs.width }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m-${{ matrix.no }}
+          path: m
+          retention-days: 7
+
+  spin:
+    needs: master
+    if: ${{ !cancelled() && needs.master.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+      - if: inputs.scene != ''
+        uses: actions/download-artifact@v4
+        with:
+          pattern: m-*
+          path: m
+          merge-multiple: true
+      - if: inputs.scene == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SRC: ${{ inputs.src }}
+        run: gh release download "$SRC" -p '*.png' -D m
+      - run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - env:
+          ARGS: ${{ inputs.args }}
+        run: |
+          pip install -q numpy opencv-python-headless
+          python scripts/droste.py --check
+          [ -f m/hole.txt ] && ARGS="$ARGS --hole $(cat m/hole.txt)"
+          python scripts/droste.py $(ls m/*.png | sort -V) $ARGS --part ${{ matrix.part }}/12 --out part_$(printf %02d ${{ matrix.part }}).mkv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.part }}
+          path: part_*.mkv
+          compression-level: 0
+          retention-days: 1
+
+  join:
+    needs: spin
+    if: ${{ !cancelled() && needs.spin.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: p
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          ARGS: ${{ inputs.args }}
+        run: |
+          command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          ls p/part_*.mkv | sed "s/.*/file '&'/" > list.txt
+          ffmpeg -v error -f concat -safe 0 -i list.txt -c:v libx264 -preset slow -pix_fmt yuv420p -crf 17 -maxrate 16M -bufsize 32M -bf 0 -x264-params ipratio=1.1 -movflags +faststart droste.mp4
+          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "$TAG" --notes "droste $ARGS" droste.mp4 $(ls p/*.png 2>/dev/null)
