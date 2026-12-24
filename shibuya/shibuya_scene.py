@@ -103,16 +103,32 @@ def ccw(P):
     return P if a > 0 else P[::-1]
 
 
+def rounded(P, r=.07, n=4):
+    """反時計回りの多角形の角を半径 r で丸める -> [(点, 外向き, 元の角の番号)]"""
+    out = []; N = len(P)
+    for i in range(N):
+        a, p, b = (np.array(P[k % N], float) for k in (i - 1, i, i + 1)); u, v = p - a, b - p; lu, lv = np.hypot(*u), np.hypot(*v)
+        if min(lu, lv) < 1e-6: continue
+        u, v = u / lu, v / lv; nu, nv = np.array([u[1], -u[0]]), np.array([v[1], -v[0]]); m = nu + nv; m /= np.hypot(*m) + 1e-9
+        if u @ v > .98 or min(lu, lv) < 4 * r: out.append((p, m, i)); continue
+        for t in np.linspace(0, 1, n): q = nu * (1 - t) + nv * t; out.append(((1 - t) ** 2 * (p - u * r) + 2 * t * (1 - t) * p + t * t * (p + v * r), q / (np.hypot(*q) + 1e-9), i))
+    return out
+
+
 def prism(poly, z0, z1, wall, roof=None, v0=None, parapet=0.):
-    """多角形を立ち上げる。壁のUVは m 単位"""
-    P = ccw(poly); s = 0.; v0 = z0 if v0 is None else v0
-    for a, b in zip(P, P[1:] + P[:1]):
-        L = math.dist(a, b)
+    """多角形を立ち上げる。縦の角と笠木は丸める。壁のUVは m 単位"""
+    P = ccw(poly); K = rounded(P); s = 0.; w = wall['wall'] if isinstance(wall, dict) else wall; N = len(P); mit = []
+    for i in range(N):                                                        # 元の角ごとの内向きの留め
+        a, p, b = (np.array(P[k % N], float) for k in (i - 1, i, i + 1)); u, v = (p - a) / (math.dist(a, p) + 1e-9), (b - p) / (math.dist(b, p) + 1e-9); m = np.array([-u[1], u[0]]) + np.array([-v[1], v[0]]); mit.append(m / max(m @ m / 2, .5))
+    at = lambda k, o: K[k][0] - K[k][1] * o if o < .1 else np.array(P[K[k][2]], float) + mit[K[k][2]] * o
+    for k in range(len(K)):
+        k2 = (k + 1) % len(K); a, b = K[k][0], K[k2][0]; L = math.dist(a, b)
         if isinstance(wall, dict): relief(a, b, z0, z1, wall)
         else: quad(wall, [(*a, z0), (*b, z0), (*b, z1), (*a, z1)], [(s, z0), (s + L, z0), (s + L, z1), (s, z1)])
-        if parapet:                                                          # 手すり壁: 外・笠木・内
-            d = np.subtract(b, a) / max(L, 1e-6); n = np.array([-d[1], d[0]]) * .28; w = wall['wall'] if isinstance(wall, dict) else wall; ai, bi = np.array(a) + n, np.array(b) + n; t = z1 + parapet
-            quad(w, [(*a, z1), (*b, z1), (*b, t), (*a, t)], [(s, z1), (s + L, z1), (s + L, t), (s, t)]); quad(w, [(*bi, z1), (*ai, z1), (*ai, t), (*bi, t)], [(s + L, z1), (s, z1), (s, t), (s + L, t)]); quad(mat('cap', (.52, .53, .53), .45, .6), [(*a, t + .01), (*b, t + .01), (*bi, t + .01), (*ai, t + .01)])
+        if parapet:                                                          # 手すり壁: 外・笠木(角を落とす)・内
+            t = z1 + parapet; cap = mat('cap', (.52, .53, .53), .45, .6)
+            for m, pr in ((w, [(0, z1), (0, t - .1)]), (cap, [(0, t - .1), (-.035, t - .1), (-.035, t - .02), (-.015, t), (.265, t), (.285, t - .02), (.285, t - .1)]), (w, [(.28, t - .1), (.28, z1)])):
+                for (o, h), (o2, h2) in zip(pr, pr[1:]): quad(m, [(*at(k, o), h), (*at(k2, o), h), (*at(k2, o2), h2), (*at(k, o2), h2)], [(s, h + o), (s + L, h + o), (s + L, h2 + o2), (s, h2 + o2)])
         s += L
     flat(roof or ROOF(), P, z1)
 
@@ -143,9 +159,17 @@ def box(m, c, u, sx, sy, z0, z1):
     """中心 c、向き u(単位)の箱。UVは面ごとに m 単位"""
     u = np.array(u, float); v = np.array([-u[1], u[0]]); c = np.array(c, float)
     P = [c - u * sx / 2 - v * sy / 2, c + u * sx / 2 - v * sy / 2, c + u * sx / 2 + v * sy / 2, c - u * sx / 2 + v * sy / 2]
-    for a, b in zip(P, P[1:] + P[:1]):
-        L = float(np.hypot(*(b - a))); quad(m, [(*a, z0), (*b, z0), (*b, z1), (*a, z1)], [(0, z0), (L, z0), (L, z1), (0, z1)])
-    quad(m, [(*p, z1) for p in P], [(0, 0)] * 4); quad(m, [(*p, z0) for p in P[::-1]], [(0, 0)] * 4)
+    e = min(.03, .1 * min(sx, sy, z1 - z0)) if min(sx, sy, z1 - z0) > .2 else 0.
+    if not e:
+        for a, b in zip(P, P[1:] + P[:1]):
+            L = float(np.hypot(*(b - a))); quad(m, [(*a, z0), (*b, z0), (*b, z1), (*a, z1)], [(0, z0), (L, z0), (L, z1), (0, z1)])
+        quad(m, [(*p, z1) for p in P], [(0, 0)] * 4); quad(m, [(*p, z0) for p in P[::-1]], [(0, 0)] * 4); return
+    S = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; I = [p - u * a * e - v * b * e for p, (a, b) in zip(P, S)]                 # 角を落とした箱
+    for k in range(4):
+        k2 = (k + 1) % 4; d = P[k2] - P[k]; L = float(np.hypot(*d)); d = d / L; o = np.array([d[1], -d[0]]); a, b = P[k] + d * e, P[k2] - d * e; c2 = P[k2] - o * e
+        quad(m, [(*a, z0), (*b, z0), (*b, z1 - e), (*a, z1 - e)], [(0, z0), (L, z0), (L, z1), (0, z1)]); quad(m, [(*b, z0), (*c2, z0), (*c2, z1 - e), (*b, z1 - e)], [(L, z0), (L + e, z0), (L + e, z1), (L, z1)])
+        quad(m, [(*a, z1 - e), (*b, z1 - e), (*I[k2], z1), (*I[k], z1)], [(0, z1), (L, z1), (L, z1 + e), (0, z1 + e)]); quad(m, [(*b, z1 - e), (*c2, z1 - e), (*I[k2], z1)], [(L, z1)] * 3)
+    quad(m, [(*p, z1) for p in I], [(0, 0), (sx, 0), (sx, sy), (0, sy)]); quad(m, [(*p, z0) for p in P[::-1]], [(0, 0)] * 4)
 
 
 def ngon(c, r, n=40): return [(c[0] + r * math.cos(i / n * math.tau), c[1] + r * math.sin(i / n * math.tau)) for i in range(n)]
@@ -741,6 +765,6 @@ ck.plan_all = lambda *a, **k: plan.setdefault('p', pa(*a, **k))              # �
 root = ck.build_city(cut, (0., 0.), 1150., [(0, 0), (-150, 10), (-60, 110), (20, 150)], hour=HOUR, seed=1, ground_z=0., emit=1.1, viaduct=False,
                      detail_policy=dict(near=60, mid=260, max_near=6, max_mid=70, houses=1200., street_far=330., street_mid=140., far_fence_dist=160., max_street_mid_m=900., tree_dist=1200.), street_emit=9., obs_emit=15.)
 assert sum(ck.last_stats['detail_counts'].values()) > 1500, ck.last_stats['detail_counts']
-ground(); rails(); highway(); signs(plan['p'], hand); night_lights(); farcity(); flush(ROOT); cars(); people(); world(); rl.haze(NIGHT)
+ground(); rails(); highway(); signs(plan['p'], hand); night_lights(); farcity(); flush(ROOT); cars(); people(); world(); rl.soften(); rl.haze(NIGHT)
 json.dump(dict(city=ck.last_stats, hand=len(hand), objects=len(bpy.data.objects)), open(f'{OUT}/stats_{MODE}.json', 'w'), ensure_ascii=False, indent=1, default=float)
 render(); log('done')

@@ -64,6 +64,9 @@ def wall(name, col, kind='conc', rough=.7, metal=0., dirt=1.):
         c = nb.vscale(c, lum(nb, 'concrete', nb.vscale(uv, .33)))
     # 汚れは少し茶色に寄せる
     c = nb.vmix(c, nb.vop('MULTIPLY', c, nb.rgb((.74, .66, .56))), d); nt.links.new(c, b.inputs['Base Color']); bump(nt, b, h, .008 if kind != 'panel' else .012, .55)
+    # 角: 丸みの幅をむらにし、こすれて明るい所と煤けた所を作る
+    bv = bevel(nb, M('ADD', .25, M('MULTIPLY', nb.noise(P, 5., 4., .65), 1.5))); dt = nb.node('ShaderNodeVectorMath', operation='DOT_PRODUCT'); nt.links.new(bv, dt.inputs[0]); nt.links.new(g.outputs['Normal'], dt.inputs[1]); ed = M('MULTIPLY', nb.sstep(M('SUBTRACT', 1., dt.outputs['Value']), .015, .16), nb.sstep(nb.noise(P, 3.1, 5., .7), .40, .62))
+    c = nb.vscale(c, M('ADD', 1., M('MULTIPLY', ed, .32 if metal < .4 else .16))); nt.links.new(c, b.inputs['Base Color'])
     nt.links.new(M('ADD', rough - .1, M('MULTIPLY', fine, .22)), b.inputs['Roughness']); nt.links.new(b.outputs[0], out.inputs[0]); MATS[name] = m; return m
 
 
@@ -96,6 +99,23 @@ def glass(name, W=3., H=3.6, tint=(.75, .82, .82), refl=.10, lit=.45, temp=(3300
     fr = nb.node('ShaderNodeFresnel'); fr.inputs['IOR'].default_value = 1.52; mx = nb.node('ShaderNodeMixShader'); nt.links.new(M('MINIMUM', M('ADD', refl, M('MULTIPLY', fr.outputs[0], 1.25)), 1.), mx.inputs[0]); nt.links.new(mb.outputs[0], mx.inputs[1]); nt.links.new(gl.outputs[0], mx.inputs[2]); nt.links.new(mx.outputs[0], out.inputs[0])
     if not shop: m.cycles.emission_sampling = 'NONE'
     MATS['glass_' + name] = m; return m
+
+
+def bevel(nb, k=None):
+    """角を丸めた法線。遠いほど丸みを広げ、画素より細い角がぎざつかないようにする"""
+    M = nb.m; cd = nb.node('ShaderNodeCameraData'); r = M('MINIMUM', M('MAXIMUM', M('MULTIPLY', cd.outputs['View Distance'], .0007), .022), .13); n = nb.node('ShaderNodeBevel'); n.samples = 4; nb.nt.links.new(r if k is None else M('MULTIPLY', r, k), n.inputs['Radius']); return n.outputs[0]
+
+
+def soften():
+    """残りの全材質(街ビルダーの建物・柱・箱・車止めなど)の角も丸める。ガラス・布・葉・路面・看板は除く"""
+    n = 0
+    for m in bpy.data.materials:
+        nt = m.node_tree
+        if nt is None or m.name.startswith(('rg_', 'cl_', 'gr_', 'pt_', 'real_leaf', 'far', 'sb_sign', 'sb_screen', 'sb_txt', 'sb_farground')): continue
+        t = [q for q in nt.nodes if q.type in ('BSDF_PRINCIPLED', 'BUMP') and not q.inputs['Normal'].links]
+        if any(q.type == 'TEX_IMAGE' for q in nt.nodes) and not m.name.startswith('rw_') or not t: continue
+        o = bevel(bk.NB(nt)); [nt.links.new(o, q.inputs['Normal']) for q in t]; n += 1
+    print('SHIBUYA 角を丸めた材質', n, flush=True)
 
 
 def ground(name, file, col, scale=.28, rough=.85, tiles=None, patch=0.):
@@ -152,17 +172,20 @@ def farmat(i):
 def cell(bw, fh, win, d, cham=0., sill=.0, bars=(1, 0), extra=None):
     """1スパン・1階の形 -> [(種類, 4点の(横, 縦, 外向き))]。種類 w=壁, f=枠, g=ガラス"""
     a, b, c, e = win[0] * bw, win[1] * bw, win[2] * fh, win[3] * fh; Q = []; F = lambda k, *p: Q.append((k, p)); r = lambda k, x0, x1, y0, y1, z: F(k, (x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z))
-    if a > .001: r('w', 0, a, 0, fh, 0)
-    if b < bw - .001: r('w', b, bw, 0, fh, 0)
-    if c > .001: r('w', a, b, 0, c, 0)
-    if e < fh - .001: r('w', a, b, e, fh, 0)
-    P = [(a, c), (b, c), (b, e), (a, e)]
+    E = .025 if d > .04 else 0.; A, B_, C_, D_ = a - (E if a > E else 0), b + (E if b < bw - E else 0), c - (E if c > E else 0), e + (E if e < fh - E else 0)      # 開口の縁を落とす幅
+    if A > .001: r('w', 0, A, 0, fh, 0)
+    if B_ < bw - .001: r('w', B_, bw, 0, fh, 0)
+    if C_ > .001: r('w', A, B_, 0, C_, 0)
+    if D_ < fh - .001: r('w', A, B_, D_, fh, 0)
+
+    def loop(a, b, c, e): return [(a + cham, c), (b - cham, c), (b, c + cham), (b, e - cham), (b - cham, e), (a + cham, e), (a, e - cham), (a, c + cham)] if cham else [(a, c), (b, c), (b, e), (a, e)]
     if cham:                                                                  # 角を落とした窓(西武のプレキャスト)
-        for (x, y), sx, sy in zip(P, (1, -1, -1, 1), (1, 1, -1, -1)):
+        for (x, y), sx, sy in zip([(A, C_), (B_, C_), (B_, D_), (A, D_)], (1, -1, -1, 1), (1, 1, -1, -1)):
             tri = [(x, y, 0), (x + sx * cham, y, 0), (x, y + sy * cham, 0)]; tri = tri if sx * sy > 0 else tri[::-1]; F('w', *tri, tri[-1])
-        P = [(a + cham, c), (b - cham, c), (b, c + cham), (b, e - cham), (b - cham, e), (a + cham, e), (a, e - cham), (a, c + cham)]
-    k = 'w' if d > .22 else 'f'
-    for (x, y), (x2, y2) in zip(P, P[1:] + P[:1]): F(k, (x, y, 0), (x2, y2, 0), (x2, y2, -d), (x, y, -d))
+    k = 'w' if d > .22 else 'f'; P, O = loop(a, b, c, e), loop(A, B_, C_, D_)
+    for p, p2, q, q2 in zip(P, P[1:] + P[:1], O, O[1:] + O[:1]):
+        if E: F('w', (*q, 0), (*q2, 0), (*p2, -E), (*p, -E))
+        F(k, (*p, -E), (*p2, -E), (*p2, -d), (*p, -d))
     r('g', a, b, c, e, -d); fw = .045
     for i in range(1, bars[0] + 1):
         x = a + (b - a) * i / (bars[0] + 1); r('f', x - fw / 2, x + fw / 2, c, e, -d + .05); F('f', (x + fw / 2, c, -d + .05), (x + fw / 2, c, -d), (x + fw / 2, e, -d), (x + fw / 2, e, -d + .05)); F('f', (x - fw / 2, c, -d), (x - fw / 2, c, -d + .05), (x - fw / 2, e, -d + .05), (x - fw / 2, e, -d))
