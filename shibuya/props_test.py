@@ -18,6 +18,8 @@ PATCH = [
     ('def signal(p, f, n):', 'def signal(p, f, n): props.signal(p, f, n, HP)\n\n\n', 'def ground():'),
     ("    for k in ('nw', 'ne', 'sw'):                                               # 車道ぎわの防護柵", '', "    p = rl.paint('white')                                      # 停止線"),
     ("    hole = mat('manhole'", '', '    for a, b, w in CROSS:                                                      # 信号機'),
+    ('    # 渋東シネタワー', '    for i in (55895868, 355250634): P, h = B(i); roofstuff(P, h, rr)            # 109、駅の上の建物\n    # 渋東シネタワー', None),
+    ("fac('dark'), parapet=.8)", "fac('dark'), parapet=.8); roofstuff(P, 24, rr)", None),
     ('    # 地下鉄の出入口・ハチ公・植え込み', '', '\ndef blob('),
     ("    m = mat('lamp', (1., .9, .75)", '', '    if NIGHT:\n        for p in lamp_red'),
     ("        if b['id'] in done or not math.hypot(*(m - (-20, 20))) < 150: continue\n", "        if b['id'] in done or not math.hypot(*(m - (-20, 20))) < 150: continue\n        if b['id'] in props.ENTRANCES: done.add(b['id']); continue\n", None),
@@ -59,15 +61,15 @@ def pack(ns, bpy, H):
     from mathutils import Vector
     import math
     x = y = row = 0.; W = {'roof': 26, 'street': 24, 'bus': 14, 'dog': 9}[WHAT]; P = []
-    for k, n in PACK[WHAT]:
+    for k, n in sorted(PACK[WHAT], key=lambda q: max(v.co.z for v in props.mesh(q[0], H).vertices)) if WHAT in ('roof', 'street') else PACK[WHAT]:      # 低い物を手前に
         o = props.put(k, H, 0, 0, 0); o.name = n; o.data.name = n; o.parent = None; a, b = np.array(o.bound_box)[[0, 6]]; w = b[0] - a[0] + .7
         if x + w > W: x, y, row = 0., y - row - 1.1, 0.
         o.location = (-(x + w / 2 + (a[0] + b[0]) / 2) + W / 2, y - b[1], max(0., -a[2])); x += w; row = max(row, b[1] - a[1]); P.append((n, [round(float(q), 3) for q in b - a], sum(len(f.vertices) - 2 for f in o.data.polygons)))
         if WHAT == 'dog': o.location = (0, 0 if k == 'dog' else -.1, 0)
     if WHAT == 'bus':
-        for i, (n, q) in enumerate((('A8', (4.4, 9.)), ('A2', (3.4, 7.)))): props.entrance([(sx * q[0] / 2, sy * q[1] / 2) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], n, H, (0, 99)); o = bpy.context.scene.collection.objects[-1]; o.name = o.data.name = '地下出入口上屋_' + '大小'[i]; o.parent = None; o.location = (3.4 - i * 6.5, -9.5, 0); P.append((o.name, [round(float(v), 3) for v in np.array(o.bound_box)[6] - np.array(o.bound_box)[0]], sum(len(f.vertices) - 2 for f in o.data.polygons)))
+        for i, (n, q) in enumerate((('A8', (4.4, 9.)), ('A2', (3.4, 7.)))): props.entrance([(sx * q[0] / 2, sy * q[1] / 2) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], n, H, (0, 99)); o = bpy.context.scene.collection.objects[-1]; o.name = o.data.name = '地下出入口上屋_' + '大小'[i]; o.parent = None; o.location = (3.4 - i * 6.5, -14, 0); P.append((o.name, [round(float(v), 3) for v in np.array(o.bound_box)[6] - np.array(o.bound_box)[0]], sum(len(f.vertices) - 2 for f in o.data.polygons)))
     if WHAT == 'street':
-        props.signal((0, 0), (0, 1), (1, 0), H); C = bpy.context.scene.collection.objects; o = next(q for q in C if q.data and q.data.name.startswith('pr_pole')); o.name = o.data.name = '信号柱_腕つき'; keep = [q for q in C if q.parent == H.ROOT and q != o]; [bpy.data.objects.remove(q) for q in keep]; o.parent = None; o.location = (W / 2 + 2, -3, 0); P.append((o.name, [round(float(v), 3) for v in np.array(o.bound_box)[6] - np.array(o.bound_box)[0]], sum(len(f.vertices) - 2 for f in o.data.polygons)))
+        props.signal((0, 0), (0, 1), (1, 0), H); C = bpy.context.scene.collection.objects; o = next(q for q in C if q.data and q.data.name.startswith('pr_pole')); o.name = o.data.name = '信号柱_腕つき'; keep = [q for q in C if q.parent == H.ROOT and q != o]; [bpy.data.objects.remove(q) for q in keep]; o.parent = None; o.location = (W / 2 + 2, y - 2, 0); P.append((o.name, [round(float(v), 3) for v in np.array(o.bound_box)[6] - np.array(o.bound_box)[0]], sum(len(f.vertices) - 2 for f in o.data.polygons)))
     if WHAT == 'roof':
         Q = [(-13, -9), (13, -9), (13, 6), (6.5, 9), (-13, 9)]; props.roof([(a, b - 45) for a, b in Q], 0, random.Random(6), 1., H); G = bpy.data.collections.new('屋上の組み合わせ例_26x18m'); bpy.context.scene.collection.children.link(G)
         for o in list(bpy.context.scene.collection.objects):
@@ -79,7 +81,7 @@ def pack(ns, bpy, H):
     r = dict(file=os.path.basename(f), bytes=os.path.getsize(f), blender=bpy.app.version_string, objects=len(bpy.data.objects), saved_objects=n, meshes=len(bpy.data.meshes), materials=len(bpy.data.materials), no_material=bad, external=ext, parts=P); assert len(bpy.data.objects) == n and not bad and not ext, (n, len(bpy.data.objects), bad, ext); print('SHIBUYA 開き直し 合格', {k: v for k, v in r.items() if k != 'parts'}, flush=True); json.dump(r, open(f"{ns['OUT']}/pack_{WHAT}.json", 'w'), ensure_ascii=False, indent=1)
     B = np.array([o.matrix_world @ Vector(c) for o in M if WHAT != 'roof' or o.location[1] > -30 for c in o.bound_box]); a, b = B.min(0), B.max(0); c = (a + b) / 2; c[2] = min(c[2], 1.3); R = max(b[0] - a[0], (b[1] - a[1]) * 1.2) * .5; V = {}
     if WHAT == 'dog': c, R = np.array((0, 0, 1.15)), 1.9
-    for k, (az, el, q) in {'1_front': (30, 22, 1.75), '2_left': (-35, 22, 1.75), '3_back': (190, 30, 1.85), '4_side': (90, 14, 1.8), '5_top': (0, 62, 1.8), '6_eye': (8, 7, 1.7)}.items(): u = np.array((math.sin(math.radians(az)) * math.cos(math.radians(el)), math.cos(math.radians(az)) * math.cos(math.radians(el)), math.sin(math.radians(el)))); V[f'{WHAT}_{k}'] = (tuple(c + u * R * q * 1.35), tuple(c), 36)
+    for k, (az, el, q) in {'1_front': (30, 22, 1.75), '2_left': (-35, 22, 1.75), '3_back': (190, 30, 1.85), '4_side': (90, 14, 1.8), '5_top': (0, 62, 1.8), '6_eye': (8, 7, 1.7)}.items(): u = np.array((math.sin(math.radians(az)) * math.cos(math.radians(el)), math.cos(math.radians(az)) * math.cos(math.radians(el)), math.sin(math.radians(el)))); V[f'{WHAT}_{k}'] = (tuple(c + u * R * q * 1.1), tuple(c), 36)
     if WHAT == 'roof': V['roof_7_example'] = ((15, -18, 21), (0, -45, 0), 40); V['roof_8_billboard'] = ((8, -82, 9), (0, -66, 4), 60)
     ns['VIEWS'].clear(); ns['VIEWS'].update(V)
 
