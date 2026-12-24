@@ -1,0 +1,24 @@
+name: Shibuya rooms parts
+# アセット庫の部品(下書きリリース src にある元blend)を軽くして rooms_parts.npz にまとめ、同じ下書きリリースへ置く
+on:
+  workflow_dispatch:
+    inputs:
+      src: { required: true }
+permissions:
+  contents: write
+jobs:
+  parts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with: { path: blender, key: blender-5.0.1-linux-x64, fail-on-cache-miss: true }
+      - env: { GH_TOKEN: "${{ github.token }}", SRC: "${{ inputs.src }}" }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libegl1
+          gh release download "$SRC" -R "$GITHUB_REPOSITORY" -D src -p "*.blend"; ls -la src
+          [ -f src/shop_v1_parts.blend ] && mv src/shop_v1_parts.blend "src/shop_v1_部品.blend"
+          set -o pipefail
+          blender/blender --background --factory-startup --python-exit-code 1 --python shibuya/rooms_parts.py -- src out 2>&1 | tee out_log.txt | grep -E "SHIBUYA|Error|Traceback|File \"" || true
+          mv out_log.txt parts_log.txt; gh release upload "$SRC" out/* parts_log.txt --clobber -R "$GITHUB_REPOSITORY"
