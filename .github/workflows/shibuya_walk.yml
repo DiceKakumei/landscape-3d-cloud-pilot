@@ -1,0 +1,60 @@
+name: Shibuya walk video
+# 人が歩く動画。12台で分けて描き、最後につなぐ。 gh workflow run shibuya_walk.yml -f tag=shibuya-walk-1 -f mode=day -f view=street
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { required: true }
+      mode: { default: "day" }
+      view: { default: "street" }
+      samples: { default: "24" }
+      width: { default: "1280" }
+      frames: { default: "192" }
+permissions:
+  contents: write
+jobs:
+  part:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v4
+      - id: bcache
+        uses: actions/cache@v4
+        with: { path: blender, key: blender-5.0.1-linux-x64 }
+      - if: steps.bcache.outputs.cache-hit != 'true'
+        run: |
+          curl -L -f --retry 3 -o blender.tar.xz https://download.blender.org/release/Blender5.0/blender-5.0.1-linux-x64.tar.xz
+          tar -xf blender.tar.xz && mv blender-5.0.1-linux-x64 blender && rm blender.tar.xz
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk libegl1 && pip install -q pillow numpy && python3 shibuya/shibuya_tex.py shibuya/tex
+      - name: 車と路面の素材(自分の公開リポジトリから)
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/DiceKakumei/highway-chase-blender hc
+          cd hc && git sparse-checkout set --no-cone '/vehicles.json' '/assets/veh_*/*.glb' '/assets/tex/*.jpg'; cd ..
+          mkdir -p shibuya/cars && cp hc/vehicles.json shibuya/cars/ && cp -r hc/assets/veh_* shibuya/cars/ && cp hc/assets/tex/*.jpg shibuya/tex/
+      - name: Build and render
+        env: { MODE: "${{ inputs.mode }}", SAMPLES: "${{ inputs.samples }}", VIEW: "${{ inputs.view }}", WIDTH: "${{ inputs.width }}", N: "${{ inputs.frames }}", I: "${{ matrix.i }}" }
+        run: |
+          set -o pipefail
+          export FRAMES="$((I * N / 12 + 1))-$(((I + 1) * N / 12))"
+          blender/blender --background --factory-startup --python-exit-code 1 --python shibuya/shibuya_scene.py -- out "$MODE" "$SAMPLES" "$VIEW" "$WIDTH" 2>&1 | tee log_$I.txt | grep -E "SHIBUYA|city_kit|Error|Traceback|File \"" 
+          pip install -q numpy && python3 shibuya/shibuya_post.py out "$MODE"
+          tar -cf part_$(printf %02d $I).tar -C out $(cd out && ls *.jpg)
+      - if: always()
+        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ inputs.tag }}" }
+        run: |
+          gh release create "$TAG" --title "$TAG" --notes "Shibuya walk" -R "$GITHUB_REPOSITORY" || true
+          gh release upload "$TAG" $(ls part_*.tar log_*.txt) --clobber -R "$GITHUB_REPOSITORY"
+  join:
+    needs: part
+    runs-on: ubuntu-latest
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ inputs.tag }}", NAME: "${{ inputs.mode }}_${{ inputs.view }}", N: "${{ inputs.frames }}" }
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          gh release download "$TAG" -p "part_*.tar" -R "$GITHUB_REPOSITORY" && mkdir f && for t in part_*.tar; do tar -xf $t -C f; done
+          test "$(ls f | wc -l)" = "$N"
+          ffmpeg -v error -framerate 24 -i "f/${NAME}_%04d.jpg" -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart "shibuya_$NAME.mp4"
+          gh release upload "$TAG" "shibuya_$NAME.mp4" --clobber -R "$GITHUB_REPOSITORY"
