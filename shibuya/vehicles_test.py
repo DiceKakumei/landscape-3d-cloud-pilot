@@ -35,12 +35,12 @@ for n, i, rot in (('car_front', 1, math.pi + .62), ('car_rear', 2, .62), ('car_t
     for k, me in enumerate(types_): put(me, X + (k % 3 - 1) * 6.4, (k // 3 - 1) * 5.6, rot)
     cam(n, X, (0, -34, 15), (0, -.2, .3), 24) if n != 'car_top' else cam(n, X, (0, -.01, 42), (0, 0, 0), 23)
 for n, i, me, d in (('close_a', 4, types_[0], (-4.6, 5.6)), ('close_b', 5, types_[8], (-4.4, 5.4)), ('close_c', 6, types_[4], (-4.2, -5.8))): X = group(i); put(me, X, 0); cam(n, X, (*d, 1.7), (0, 0, .75), 32)
-X = group(7); [put(K['bus'][k], X + (k - 1) * 6.6, 0, math.pi + .5) for k in range(3)]; cam('bus_front', X, (0, -26, 5), (0, 0, 1.4), 26); X = group(8); [put(K['bus'][k], X + (k - 1) * 6.6, 0, -.5) for k in range(3)]; cam('bus_rear', X, (0, -24, 11), (0, 0, 1.2), 27)
+X = group(7); [put(K['bus'][k], X + (k - 1) * 6.6, 0, math.pi + .5) for k in range(3)]; cam('bus_front', X, (0, -30, 5), (0, 0, 1.4), 30); X = group(8); [put(K['bus'][k], X + (k - 1) * 6.6, 0, -.5) for k in range(3)]; cam('bus_rear', X, (0, -24, 11), (0, 0, 1.2), 27)
 X = group(9); k = 0
 for v in K['parked'].values():
     for me in v: put(me, X + (k - 3) * 1.25, 0, math.pi * .5 + .75 + (math.pi if k % 2 else 0)); k += 1
 cam('bikes', X, (0, -9.5, 2.1), (0, 0, .5), 24)
-X = group(10); [put(TR[l]['tail' if k == 3 else 'lead'], X + (k - 1.5) * 5.2, 6, math.pi + .28) for k, l in enumerate(('green', 'orange', 'yellow', 'blue'))]; cam('train_front', X, (2, -24, 5.5), (0, 0, 1.7), 34)
+X = group(10); [put(TR[l]['tail' if k == 3 else 'lead'], X + (k - 1.5) * 5.2, 6, math.pi + .28) for k, l in enumerate(('green', 'orange', 'yellow', 'blue'))]; cam('train_front', X, (3.5, -26, 6), (1.5, 0, 1.7), 34)
 X = group(11); put(TR['green']['panto'], X, 0, math.pi / 2); put(TR['orange']['mid'], X, 6, math.pi / 2); cam('train_side', X, (-5, -16, 3.0), (0, 0, 2.2), 36); cam('train_roof', X, (-4, -14, 16), (0, 1, 3), 40)
 # 街の座標: 線路一式と道路の車(建物なし)
 quad(mat('road_city', (.075, .075, .08), .85), [(-700, -700, 0), (700, -700, 0), (700, 700, 0), (-700, 700, 0)]); H_ = types.SimpleNamespace(ck=ck, ribbon=ribbon, box=box, CONC=CONC, mat=mat); t = time.time(); S = vh.rails(C, ROOT, NIGHT, H_); log('rails', S['faces'], round(time.time() - t, 1), 's')
