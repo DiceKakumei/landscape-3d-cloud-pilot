@@ -37,7 +37,7 @@ def png16(path, A):
 
 
 # ---------------------------------------------------------------- 配役
-FAIR, MID, TAN = hexc('e6bd9f'), hexc('dcae8a'), hexc('c4926f')
+FAIR, MID, TAN = hexc('e2b491'), hexc('d6a37b'), hexc('bd8963')
 BLK, DBR, BRN, LBR, ASH, GRY, WHT = hexc('1d1a1a'), hexc('2b2120'), hexc('4a3024'), hexc('7a5236'), hexc('5d5048'), hexc('6d6b69'), hexc('b9b6b1')
 C = dict(black='1e1e21', char='38393d', gray='77787b', lgray='a9a9a8', navy='232c41', camel='b48a5c', beige='c9b697', ivory='e6dfd0', white='eeece6', olive='585940', khaki='8d7f5e', brown='5b4131', dbrown='3a2a22', wine='6a2630', red='a83232', green='2f4d3e', blue='3f5f8c', sky='8fa9c2', indigo='2d3b57', wash='62799a', pink='d3a2a4', lav='a79bb8', mustard='b98a35', orange='bd6530', sax='6f8aa8', mocha='876b57', teal='2f5a62'); C = {k: hexc(v) for k, v in C.items()}
 EYE_ = {'d': hexc('3a251b'), 'b': hexc('5b3a26'), 'g': hexc('4a3d33')}

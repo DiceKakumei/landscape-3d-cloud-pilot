@@ -88,11 +88,11 @@ def make_head(M, tone, lipc, browc, irisc, f, stubble=0., makeup=0., browt=1.):
         # 耳
         a = np.arange(14) / 14 * math.tau; rr = np.interp(a, (0, .9, 1.57, 2.4, 3.14, 4.0, 4.71, 5.4, 6.28), (.0165, .0190, .0195, .0165, .0115, .0125, .0245, .0165, .0165)); oy = -np.cos(a) * rr; oz = np.sin(a) * rr * 1.45 - .001; base = np.array((.0705 * (.4 + .6 * s.f['w']), -.004, -.012)); Rg = []
         for q, o in ((.98, -.006), (1., .0060), (.92, .0095), (.80, .0080), (.62, .0030), (.28, .0015)): Rg.append(np.stack((base[0] + o + .006 * ss(.004, -.018, oy * q) * (o > 0), base[1] + oy * q - .003 * (o > 0), base[2] + oz * q), 1) * (sx, 1, 1))
-        V_, F_, U_ = grid(np.stack(Rg), True); V_, F_, U_ = cap(V_, F_, U_, range(70, 84), True); C_ = np.tile(tone * (1., .91, .88), (len(V_), 1)); C_[56:] = tone * (.80, .60, .54); M.b.add(to(V_), F_, SKIN, C_, H(len(V_)), None, 'plain', .5, flip=sx < 0)
+        V_, F_, U_ = grid(np.stack(Rg), True); V_, F_, U_ = cap(V_, F_, U_, range(70, 84), True); C_ = np.tile(tone * (1., .96, .945), (len(V_), 1)); C_[56:] = tone * (.86, .70, .64); M.b.add(to(V_), F_, SKIN, C_, H(len(V_)), None, 'plain', .5, flip=sx < 0)
     # 首
     n = 16; a = np.arange(n) / n * math.tau; H_ = M.H; nk = .0585 if M.m else .0490; zt = M.cz - .062 * k; z = np.linspace(.815 * H_, zt, 7); R = []
     for q in z: t = (q - z[0]) / (zt - z[0]); r = nk * (1 + .5 * M.fat) * np.interp(t, (0, .25, .6, 1), (1.28, 1.05, 1., 1.04)); R.append(np.stack((np.cos(a) * r, np.interp(t, (0, 1), (-.012, .008)) + np.sin(a) * r * 1.05, np.full(n, q)), 1))
-    V_, F_, U_ = grid(np.stack(R), True); t = np.repeat(np.linspace(0, 1, 7), n)[:, None]; w = H(len(V_)) * ss(.5, 1, t) + bone(len(V_), neck=1.) * (1 - ss(.5, 1, t)) * ss(0, .35, t) + bone(len(V_), chest=1.) * (1 - ss(0, .35, t)); M.b.add(V_, F_, SKIN, tone * (.93, .85, .82) * (1 - .10 * t * (V_[:, 1:2] > .02)), w, None, 'plain', .55)
+    V_, F_, U_ = grid(np.stack(R), True); t = np.repeat(np.linspace(0, 1, 7), n)[:, None]; w = H(len(V_)) * ss(.5, 1, t) + bone(len(V_), neck=1.) * (1 - ss(.5, 1, t)) * ss(0, .35, t) + bone(len(V_), chest=1.) * (1 - ss(0, .35, t)); M.b.add(V_, F_, SKIN, tone * (.97, .935, .92) * (1 - .10 * t * (V_[:, 1:2] > .02)), w, None, 'plain', .55)
 
 
 # ---------------------------------------------------------------- 髪

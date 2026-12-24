@@ -125,7 +125,7 @@ def outer(M, kind, col, col2=None, **o):
 def back(M, ez, extra=.012, collar_r=.078):
     """髪が服にめり込まないように外へ出す"""
     def f(P, front=False):
-        P = P.copy(); q = P.reshape(-1, 3); w = ss(.865, .825, q[:, 2] / M.H); lim = .085 if front else .105; q[:, 0] += w * (lim * np.tanh(q[:, 0] / lim) - q[:, 0]); q[:, 1] += w * (.05 if front else -.05); z = np.minimum(q[:, 2], .87 * M.H); a, fr, bk, c = M.sec(z); e = ez(z / M.H) + extra; a, b = np.maximum(a + e, collar_r), np.maximum(np.where(q[:, 1] > c, fr, bk) + e, collar_r); r = np.hypot(q[:, 0] / a, (q[:, 1] - c) / b); k = np.maximum(r, 1 + .14 * r) / np.maximum(r, .2); k = 1 + (k - 1) * ss(.875, .855, q[:, 2] / M.H); q[:, 0] *= k; q[:, 1] = c + (q[:, 1] - c) * k; return P
+        P = P.copy(); q = P.reshape(-1, 3); w = ss(.865, .825, q[:, 2] / M.H); lim = .068 if front else .084; q[:, 0] += w * (lim * np.tanh(q[:, 0] / lim) - q[:, 0]); q[:, 1] += w * (.05 if front else -.05); z = np.minimum(q[:, 2], .87 * M.H); a, fr, bk, c = M.sec(z); e = ez(z / M.H) + extra; a, b = np.maximum(a + e, collar_r), np.maximum(np.where(q[:, 1] > c, fr, bk) + e, collar_r); r = np.hypot(q[:, 0] / a, (q[:, 1] - c) / b); k = np.maximum(r, 1 + .14 * r) / np.maximum(r, .2); k = 1 + (k - 1) * ss(.875, .855, q[:, 2] / M.H); q[:, 0] *= k; q[:, 1] = c + (q[:, 1] - c) * k; return P
     return f
 
 
