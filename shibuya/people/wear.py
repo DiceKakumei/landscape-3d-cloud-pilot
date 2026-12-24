@@ -205,7 +205,7 @@ def glasses(M, col, kind='wel', r=.0014):
 def mask(M, col=(.93, .93, .92)):
     s = M.face; az = np.linspace(-66, 66, 17); t = np.linspace(0, 1, 9); top = -8.5 - 7 * ss(5, 50, np.abs(az)); bot = -58 + 24 * ss(20, 66, np.abs(az)); D = dirs(np.broadcast_to(az, (9, 17)), top + (bot - top) * t[:, None]); P = s.cast(D.reshape(-1, 3), 0., False); r = np.linalg.norm(P - s.C0, axis=1).reshape(9, 17)
     for _ in range(6): q = np.pad(r, 1, 'edge'); r = np.maximum(r, (q[:-2, 1:-1] + q[2:, 1:-1] + q[1:-1, :-2] + q[1:-1, 2:]) / 4)
-    r = r + .0035 - .002 * (np.abs(az) > 62) + .0011 * np.sin(t[:, None] * math.pi * 6) * (np.abs(az) < 60); P = s.C0 + D * r[..., None]; V, F, UV = grid(P); M.b.add(M.org + V * M.k, F, CLOTH, col, bone(len(V), head=1.), UV, 'plain', .9)
+    tip = s.front(0., -.0335) - s.C0; e = np.degrees(np.arctan2(tip[2], tip[1])); el = top + (bot - top) * t[:, None]; r = np.maximum(r, r + (np.linalg.norm(tip) + .002 - r) * np.exp(-(az / 17) ** 2 - ((el - e) / np.where(el > e, 7.5, 13)) ** 2)); r = r + .0035 - .002 * (np.abs(az) > 62) + .0011 * np.sin(t[:, None] * math.pi * 6) * (np.abs(az) < 60); P = s.C0 + D * r[..., None]; V, F, UV = grid(P); M.b.add(M.org + V * M.k, F, CLOTH, col, bone(len(V), head=1.), UV, 'plain', .9)
     for sx, j in ((1, -1), (-1, 0)):
         for i, z in ((1, .010), (7, -.030)): V, F, _ = grid(tube(np.array((P[i, j], (sx * .0755 * s.f['w'], .020, z * .6 - .004), (sx * .0785 * s.f['w'], -.008, z))), (.0012, .0012), 4, (0, 0, 1)), True); on_face(M, V, F, CLOTH, col)
 

@@ -32,9 +32,8 @@ class Face:
         f = s.f; p = p.copy(); p[:, 0] = np.abs(p[:, 0]); lo = ss(-.02, -.11, p[:, 2]); p[:, 2] += lo * f['long'] * .012; w = f['w']
         d = smin(ell(p, (0, -.013, .030), (.0745 * w, .096, .087)), s.base(p, w), .010); d = smin(d, ell(p, (.022, .068, .020), (.034, .0150 + .0022 * f['brow'], .014)), .018)
         d = -smin(-d, ell(p, (s.ex - .003, .1000, .0070), (.0200, .0165, .0100)), .014); n = f['nose']; b = f['bridge']
-        d = smin(d, cap_(p, (0, .079 + .0045 * b, .008), (0, .0905 + .0040 * n, -.0335), .0052, .0074), .016); d = smin(d, ell(p, (0, .0925 + .0050 * n, -.0345), (.0088 * f['nosew'], .0090, .0078)), .008); d = smin(d, ell(p, (.0104 * f['nosew'], .0875, -.0380), (.0062, .0092, .0062)), .009)
-        L = f['lip']; d = smin(d, ell(p, (0, .0858, -.0595), (.0200 * f['mouth'], .0062, .0044 * L)), .008); d = smin(d, ell(p, (0, .0850, -.0690), (.0170 * f['mouth'], .0070, .0054 * L)), .008); d = -smin(-d, cap_(p, (0, .0942, -.0635), (.0200 * f['mouth'], .0862, -.0635 + .0022 * f['smile']), .0014, .0004), .004); d = -smin(-d, ell(p, (0, .0965, -.081), (.018, .008, .0050)), .010)
-        if f['age'] > .5: g = f['age']; d = -smin(-d, cap_(p, (.0195, .0935, -.043), (.0300, .080, -.064), .0012 * g, .0004 * g), .007 * g)
+        d = smin(d, cap_(p, (0, .079 + .0045 * b, .008), (0, .0905 + .0040 * n, -.0335), .0052, .0074), .016); d = smin(d, ell(p, (0, .0918 + .0050 * n, -.0335), (.0084 * f['nosew'], .0090, .0078)), .008); d = smin(d, ell(p, (.0104 * f['nosew'], .0875, -.0380), (.0062, .0092, .0062)), .009)
+        L = f['lip']; d = smin(d, ell(p, (0, .0858, -.0595), (.0200 * f['mouth'], .0062, .0044 * L)), .008); d = smin(d, ell(p, (0, .0850, -.0690), (.0170 * f['mouth'], .0070, .0054 * L)), .008); d = -smin(-d, cap_(p, (0, .0942, -.0635), (.0200 * f['mouth'], .0890, -.0635 + .0022 * f['smile']), .0014, .0004), .004); d = -smin(-d, ell(p, (0, .0965, -.081), (.018, .008, .0050)), .010)
         if lids: d = smin(d, np.linalg.norm(p - s.ec, axis=1) - s.er - .0017, .0085)
         return d
 
@@ -56,14 +55,14 @@ class Face:
         t = np.linspace(0, 1, n); up = np.stack((-s.ew + 2 * s.ew * t, s.eh * np.sin(math.pi * t ** .86) ** .78 + s.f['tilt'] * (2 * t - 1)), 1); t = t[1:-1][::-1]; dn = np.stack((-s.ew + 2 * s.ew * t, -s.eh * .82 * np.sin(math.pi * t ** 1.12) ** .85 + s.f['tilt'] * (2 * t - 1)), 1); return up, dn
 
 
-def flip_edges(P, T, rounds=6):
+def flip_edges(P, T, hold, rounds=6):
     """展開図でのDelaunayは鼻や唇の急な面で細長い三角になる。向かい合う角の和が180度を超える辺を立体のまま入れ替えて、陰影の筋を消す"""
     T = [list(t) for t in T]; ang = lambda a, b, c: math.acos(max(-1, min(1, float(np.dot(P[a] - P[c], P[b] - P[c]) / (np.linalg.norm(P[a] - P[c]) * np.linalg.norm(P[b] - P[c]) + 1e-15)))))
     nrm = lambda t: np.cross(P[t[1]] - P[t[0]], P[t[2]] - P[t[0]])
     for _ in range(rounds):
         E = {}; [E.setdefault((min(t[k], t[k - 1]), max(t[k], t[k - 1])), []).append(i) for i, t in enumerate(T) for k in range(3)]; used = set(); n = 0
         for (a, b), q in E.items():
-            if len(q) != 2 or q[0] in used or q[1] in used: continue
+            if hold[a] and hold[b] or len(q) != 2 or q[0] in used or q[1] in used: continue
             c, d = ([v for v in T[i] if v != a and v != b][0] for i in q)
             if (min(c, d), max(c, d)) in E or ang(a, b, c) + ang(a, b, d) < math.pi + .02: continue
             t = T[q[0]]; k = t.index(a); fw = t[(k + 1) % 3] == b; u, w = ([a, d, c], [d, b, c]) if fw else ([b, d, c], [d, a, c]); N0 = nrm(T[q[0]]) + nrm(T[q[1]])
@@ -75,6 +74,7 @@ def flip_edges(P, T, rounds=6):
 
 def make_head(M, tone, lipc, browc, irisc, f, stubble=0., makeup=0., browt=1.):
     s = Face(M.g['sex'], f); M.face = s; k = M.hh / .235; org = np.array((0, M.cy, M.cz)); M.org, M.k = org, k; to = lambda P: org + np.asarray(P) * k; tone = np.asarray(tone); H = lambda n: bone(n, head=1.)
+    dist = lambda p, a, b: np.linalg.norm(p - a - np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)[:, None] * (b - a), axis=1)
     up, dn = s.lid(); ring = np.concatenate((up, dn)); nl = len(ring); cen = ring.mean(0); pts, kind = [], []
     for sx in (1, -1):
         for j, o in enumerate((0, .0012, .0030, .0056, .0092)):
@@ -85,33 +85,36 @@ def make_head(M, tone, lipc, browc, irisc, f, stubble=0., makeup=0., browt=1.):
     t = np.linspace(-1, 1, 17); mw = .0225 * s.f['mouth']; L = s.f['lip']; mz = -.0635 + .0022 * s.f['smile'] * np.abs(t) ** 2 - .0006 * np.cos(t * 9) * (np.abs(t) < .5); env = np.sqrt(np.maximum(1 - t ** 2, 0)); unw = lambda z: z - ss(-.02, -.11, z) * s.f['long'] * .012      # 顔の長さの補正に口の輪郭も合わせる
     bow = 1 - .20 * gs(t, 0, .13)
     for o, kd in ((0 * t, 20), (.0036 * L * env ** .8 * bow, 21), (.0074 * L * env ** .9 * bow, 22), (.0092 * L * env ** .9 * bow + .0012, 23), (-.0045 * L * env, 21), (-.0098 * L * env, 22), (-.0118 * L * env - .0012, 23)):
-        q = slice(None) if kd in (20, 23) else slice(1, -1); P = s.front(t[q] * mw, unw((mz + o)[q])); pts.append(P); kind += [kd] * len(P)
+        if kd == 20: tt = np.linspace(-1, 1, 41); P = s.front(tt * mw, unw(np.interp(tt, t, mz))); pts.append(P); kind += [20] * 41; continue
+        q = slice(None) if kd == 23 else slice(1, -1); P = s.front(t[q] * mw, unw((mz + o)[q])); pts.append(P); kind += [kd] * len(P)
     P0 = np.concatenate(pts); g = []
     for i, e in enumerate(np.linspace(-1.45, 1.52, 27)):                         # 地の点: 顔の前面は細かく、後ろは粗く
         z = math.sin(e); n = max(4, int(math.tau * math.cos(e) / .108)); a = (np.arange(n) + .5 * (i % 2)) / n * math.tau; g.append(np.stack((np.cos(a) * math.cos(e), np.sin(a) * math.cos(e), np.full(n, z)), 1))
     G = np.concatenate(g); G = s.cast(G); G = G[(G[:, 1] < .045) | (np.abs(G[:, 0]) > .06) | (G[:, 2] > .055) | (G[:, 2] < -.116)]
-    x, z = np.meshgrid(np.arange(-.063, .0631, .0052), np.arange(-.114, .056, .0052)); x = x + .0026 * (np.arange(len(x))[:, None] % 2); Fp = s.front(x.ravel(), z.ravel()); Fp = Fp[Fp[:, 1] > .040]; nx, nz = np.meshgrid(np.arange(-.0299, .0300, .0023), np.arange(-.0770, -.0180, .0023)); Np = s.front(nx.ravel(), nz.ravel()); Fp = Fp[~((np.abs(Fp[:, 0]) < .0320) & (Fp[:, 2] > -.0790) & (Fp[:, 2] < -.0160))]
+    x, z = np.meshgrid(np.arange(-.063, .0631, .0052), np.arange(-.114, .056, .0052)); x = x + .0026 * (np.arange(len(x))[:, None] % 2); Fp = s.front(x.ravel(), z.ravel()); Fp = Fp[Fp[:, 1] > .040]; nx, nz = np.meshgrid(np.arange(-.0299, .0300, .0023), np.arange(-.0770, -.0180, .0023)); ux, uz = np.meshgrid(np.arange(-.0138, .0139, .0023), np.arange(-.0157, .0090, .0023)); Np = s.front(np.concatenate((nx.ravel(), ux.ravel())), np.concatenate((nz.ravel(), uz.ravel()))); Fp = Fp[~((np.abs(Fp[:, 0]) < .0320) & (Fp[:, 2] > -.0790) & (Fp[:, 2] < -.0160) | (np.abs(Fp[:, 0]) < .0155) & (np.abs(Fp[:, 2] + .004) < .0135))]
     keep = lambda A, Bk, r: A[cKDTree(Bk).query(A)[0] > r]; G = keep(G, Fp, .007); Fp = np.concatenate((Fp, Np)); Fp = keep(Fp, P0, .0026); inside = np.zeros(len(Fp), bool)
     from matplotlib.path import Path
     for sx in (1, -1): inside |= Path(ring * (1, 1)).contains_points(np.stack((Fp[:, 0] * sx - s.ex, Fp[:, 2]), 1))
     Fp = Fp[~inside]; P = np.concatenate((P0, Fp, G)); kind = np.array(kind + [0] * (len(Fp) + len(G)))
     d = unit_rows(P - s.C0); psi = np.arccos(np.clip(d[:, 1], -1, 1)); r = np.hypot(d[:, 0], d[:, 2]) + 1e-9; q = np.stack((d[:, 0] / r * psi, d[:, 2] / r * psi), 1); T = Delaunay(q).simplices; ctr = P[T].mean(1); bad = np.zeros(len(T), bool)
     for sx in (1, -1): bad |= Path(ring).contains_points(np.stack((ctr[:, 0] * sx - s.ex, ctr[:, 2]), 1)) & (ctr[:, 1] > 0)
-    bad |= np.ptp(psi[T], axis=1) > 1.2; T = T[~bad]; T = flip_edges(P, T); V = P; F = np.concatenate((T, np.full((len(T), 1), -1)), 1)
+    bad |= np.ptp(psi[T], axis=1) > 1.2; T = T[~bad]; T = flip_edges(P, T, kind == 20); V = P; F = np.concatenate((T, np.full((len(T), 1), -1)), 1)
     fr = V[:, 1] > .03; X, Y, Z = V.T; Z = Z + ss(-.02, -.11, Z) * s.f['long'] * .012; ax = np.abs(X); red = np.array((.90, .52, .47)); C = np.tile(tone, (len(V), 1)); mix = lambda c, w: C.__setitem__(slice(None), C * (1 - w[:, None]) + np.asarray(c) * w[:, None])
     mix(tone * (1.0, .84, .80), (.30 + .30 * makeup) * gs(ax, .040, .026) * gs(Z, -.030, .024) * fr); mix(tone * (1., .82, .78), .45 * gs(ax, 0, .012) * gs(Z, -.037, .011) * (Y > .087)); mix(tone * (.80, .64, .60), .20 * gs(np.hypot(ax - s.ex, (Z - .003) * 1.5), 0, .020) * fr); mix(tone * (.86, .72, .68), .35 * ss(-.095, -.118, Z)); mix(tone * (.42, .27, .24), gs(np.hypot(ax - .0066 * s.f['nosew'], (Z + .0448) * 1.2), 0, .0030) * (Y > .080)); mix(tone * (.80, .66, .62), .25 * gs(Z, -.0475, .003) * gs(ax, 0, .014) * (Y > .08))
     if stubble: mix(tone * (.70, .70, .72), stubble * (ss(-.040, -.056, Z) * (1 - gs(ax, 0, .012) * gs(Z, -.052, .004) * .3)) * (Y > .0))
+    if s.f['age'] > .5: mix(tone * (.80, .68, .62), s.f['age'] * .38 * gs(dist(np.stack((ax, Z), 1), np.array((.0195, -.043)), np.array((.0295, -.062))), 0, .0030) * fr)
     if s.f['age']: mix(tone * (.78, .66, .60), s.f['age'] * .3 * gs(np.hypot(ax - .034, (Z + .0145) * 2), 0, .012) * fr)
-    lip = np.asarray(lipc); kd = kind; C[kd == 21] = lip; C[kd == 22] = lip * .6 + C[kd == 22] * .4; C[kd == 20] = lip * (.42, .30, .30)
+    lip = np.asarray(lipc); kd = kind; C[kd == 21] = lip; C[kd == 22] = lip * .6 + C[kd == 22] * .4; w20 = ss(1., .72, np.abs(X[kd == 20]) / mw)[:, None]; C[kd == 20] = lip * (.42, .30, .30) * w20 + (lip * .5 + tone * .35) * (1 - w20)
     ey = np.nonzero(kd == 10)[0]; iu = np.tile(np.arange(nl) < 13, 2); C[ey[iu]] = tone * (.30, .22, .20); C[ey[~iu]] = tone * (.84, .68, .64); e1 = np.nonzero(kd == 11)[0]; C[e1[iu]] = tone * (.80, .67, .63); e2 = np.nonzero(kd == 12)[0]; C[e2[iu]] = tone * ((.86, .75, .72) if makeup else (.90, .82, .79))
     M.b.add(to(V), F, SKIN, C, H(len(V)), None, 'plain', .52, flip=vol(V, F) < 0); M.tone = tone
     for sx in (1, -1):
-        e0 = s.ec * (sx, 1, 1); inn = np.stack(((ring[:, 0] * .97) * sx, np.sqrt(np.maximum((s.er - .0008) ** 2 - ring[:, 0] ** 2 * .94 - ring[:, 1] ** 2, 0)), ring[:, 1] * .9), 1) + e0; edge = rim * (sx, 1, 1)
-        W_, F_, U_ = grid(np.stack((edge, inn)), True); M.b.add(to(W_), F_, SKIN, np.concatenate([np.where((np.arange(nl) < 13)[:, None], tone * (.22, .15, .14), tone * (.80, .56, .52))] * 2), H(len(W_)), None, 'plain', .4)
+        e0 = s.ec * (sx, 1, 1); exc = rim[:13, 1] - s.ec[1] - np.sqrt((s.er + .0011) ** 2 - (up ** 2).sum(1)); lift = lambda x: np.interp(x * sx, up[:, 0], exc)[:, None] * (0, 1, 0)      # 白目を縁に沿わせ、目頭に黒いすき間を作らない
+        inn = np.stack(((ring[:, 0] * .97) * sx, np.sqrt(np.maximum((s.er - .0008) ** 2 - ring[:, 0] ** 2 * .94 - ring[:, 1] ** 2, 0)), ring[:, 1] * .9), 1) + e0 + lift(ring[:, 0] * sx); edge = rim * (sx, 1, 1)
+        W_, F_, U_ = grid(np.stack((edge, inn)), True); M.b.add(to(W_), F_, SKIN, np.concatenate([np.where(((np.arange(nl) > 3) & (np.arange(nl) < 13))[:, None], tone * (.30, .21, .20), tone * (.86, .64, .60))] * 2), H(len(W_)), None, 'plain', .4)
         n = 16; a = np.arange(n) / n * math.tau; look = np.array((0, 0, .0010)); ir = .0080 if s.m else .0090; rad = np.array((.00001, ir * .42, ir * .47, ir * .86, ir, ir * 1.07, .0125, .0180)); cols = np.array(((.02, .02, .02), (.02, .02, .02), np.asarray(irisc) * .75, np.asarray(irisc) * 1.1, np.asarray(irisc) * .30, (.80, .77, .75), (.88, .86, .84), (.78, .68, .66))); R = []
-        for r_ in rad: x = np.cos(a) * r_; z = np.sin(a) * r_; R.append(np.stack((x, np.sqrt(np.maximum(s.er ** 2 - x * x - z * z, 0)), z), 1) + e0 + look)
+        for r_ in rad: x = np.cos(a) * r_; z = np.sin(a) * r_; R.append(np.stack((x, np.sqrt(np.maximum(s.er ** 2 - x * x - z * z, 0)), z), 1) + e0 + look + lift(x))
         V_, F_, U_ = grid(np.stack(R), True); C_ = np.repeat(cols, n, 0); hh = V_[:, 2]; C_ = C_ * (1 - .55 * ss(s.eh * .35, s.eh * 1.05, hh))[:, None]; C_ = np.clip(C_ * (1 + .5 * (np.repeat(rad, n) < ir * .9)[:, None] * ss(.001, -.005, hh)[:, None]), 0, 1); M.b.add(to(V_), F_, EYE, C_, H(len(V_)), None, 'plain', .12)
-        hx, hz = -.0024, .0024; a6 = np.arange(6) / 6 * math.tau; h = np.stack((hx + np.cos(a6) * .00125, 0 * a6, hz + np.sin(a6) * .0016), 1); h[:, 1] = np.sqrt((s.er + .0002) ** 2 - h[:, 0] ** 2 - h[:, 2] ** 2); V_, F_, U_ = cap(h + e0, np.zeros((0, 4), int), np.zeros((0, 4, 2)), range(6), True); M.b.add(to(V_), F_, SCREEN, (.95, .95, .95), H(7), None, 'plain', .3)
+        hx, hz = -.0024, .0024; a6 = np.arange(6) / 6 * math.tau; h = np.stack((hx + np.cos(a6) * .00125, 0 * a6, hz + np.sin(a6) * .0016), 1); h[:, 1] = np.sqrt((s.er + .0002) ** 2 - h[:, 0] ** 2 - h[:, 2] ** 2); V_, F_, U_ = cap(h + e0 + lift(h[:, 0]), np.zeros((0, 4), int), np.zeros((0, 4, 2)), range(6), True); M.b.add(to(V_), F_, SCREEN, (.95, .95, .95), H(7), None, 'plain', .3)
         t = np.linspace(0, 1, 13); ln = (.0010 + .0016 * makeup) * np.interp(t, (0, .2, .75, 1), (.4, .8, 1.25, 1.1)) * (1. if not s.m else .65); b0 = rim[:13] * (sx, 1, 1) + (0, .0002, 0); tipx = np.interp(t, (0, .5, 1), (-.0002, .0003, .0022)) * sx * (.5 + makeup); b1 = b0 + np.stack((tipx, .0008 + ln * 1.1, ln * (.75 + .3 * t)), 1); b2 = b0 + np.stack((0 * t, .0002 + 0 * t, .0006 + ln * .5), 1); V_, F_, U_ = grid(np.stack((b0 - (0, .0004, .0003), b1, b2))); M.b.add(to(V_), F_, SKIN, (.055, .042, .040), H(len(V_)), None, 'plain', .6)   # まつ毛
         t = np.linspace(0, 1, 10); bz = .0164 + (.0018 if not s.m else 0) + .0008 * s.f['brow']; bx = np.interp(t, (0, 1), (.0135, .0500)) * (.35 + .65 * s.f['w'] * s.f['sp']); arch = (.0030 + .0030 * (1 - s.f['brow'])) * np.sin(math.pi * np.minimum(t * .78, 1)) * (.8 if s.m else 1.1) - .0050 * ss(.62, 1, t); wd = (.0068 if s.m else .0038) * browt * np.interp(t, (0, .08, .35, .7, 1), (.45, .85, 1., .72, .12)); c = np.stack([s.front(bx * sx, bz + arch + o * wd) + (0, .0009 * (1 - abs(o * 1.9)) + .0002, 0) for o in (-.5, 0, .5)]); V_, F_, U_ = grid(c); bc = np.asarray(browc); C_ = np.tile(np.interp(t, (0, .15, 1), (.35, .85, .9))[:, None] * bc + np.interp(t, (0, .15, 1), (.65, .15, .10))[:, None] * tone, (3, 1)); M.b.add(to(V_), F_, SKIN, C_, H(len(V_)), None, 'plain', .75)
         # 耳
