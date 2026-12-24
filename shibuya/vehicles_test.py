@@ -77,7 +77,7 @@ X = group(7); [put(K['bus'][k], X + (k - 1) * 6.6, 0, math.pi + .5) for k in ran
 X = group(9); k = 0
 for v in K['parked'].values():
     for me in v: put(me, X + (k - 3) * 1.25, 0, math.pi * .5 + .75 + (math.pi if k % 2 else 0)); k += 1
-cam('bikes', X, (0, -9.5, 2.1), (0, 0, .5), 24)
+cam('bikes', X, (0, -12, 2.6), (0, 0, .5), 24)
 X = group(10); [put(TR[l]['tail' if k == 3 else 'lead'], X + (k - 1.5) * 5.2, 6, math.pi + .28) for k, l in enumerate(('green', 'orange', 'yellow', 'blue'))]; cam('train_front', X, (3.5, -26, 6), (1.5, 0, 1.7), 34)
 X = group(11); put(TR['green']['panto'], X, 0, math.pi / 2); put(TR['orange']['mid'], X, 6, math.pi / 2); cam('train_side', X, (-5, -16, 3.0), (0, 0, 2.2), 36); cam('train_roof', X, (-4, -14, 16), (0, 1, 3), 40)
 # 街の座標: 線路一式と道路の車(建物なし)
@@ -91,7 +91,7 @@ for y, s in ((-6.6, 1), (-3.3, 1), (3.3, -1), (6.6, -1)):                       
 for x in np.arange(-175, 32, 8.): [box(lane, (x, y), (1, 0), 4, .14, 0, .012) for y in (-5, 5)]; box(lane, (x, 0), (1, 0), 8, .15, 0, .012)
 for k in range(26): kind = ('bicycle', 'scooter', 'motorcycle')[(k // 5) % 3]; put(R.choice(K['parked'][kind]), -60 + k * .75, 11.2, R.uniform(-.1, .1), .0)
 rl.flush(ROOT)
-VIEWS.update(aerial=((103, -99, 205), (-34, 34, 0), 36), road=((-22, 5.0, 6.), (-137, 0, 1.), 40), eye=((-52, 12.5, 1.7), (-75, 3, 1.0), 45), rail_low=((40, 60, 17), (66, 120, 6), 45), rail_near=((74, 30, 10.5), (62, 75, 7.), 50), home=((61.3, -2, 8.6), (62.5, -40, 7.6), 60), rail_top=((90, 40, 75), (66, 95, 5), 36), ginza=((60, -125, 22), (60, -75, 12), 45))
+VIEWS.update(aerial=((103, -99, 205), (-34, 34, 0), 36), road=((-22, 5.0, 6.), (-137, 0, 1.), 40), eye=((-52, 12.5, 1.7), (-75, 3, 1.0), 45), rail_low=((40, 60, 17), (66, 120, 6), 45), rail_near=((74, 30, 10.5), (62, 75, 7.), 50), home=((61.3, -2, 8.6), (62.5, -40, 7.6), 60), rail_top=((90, 40, 75), (66, 95, 5), 36), gantry=((80, 40, 15.5), (64, 62, 11.), 45), ginza=((60, -125, 22), (60, -75, 12), 45))
 rl.soften(); rl.haze(NIGHT)
 sc.render.engine = 'CYCLES'; cy = sc.cycles; cy.device = 'CPU'; cy.samples = SAMPLES; cy.use_adaptive_sampling = True; cy.use_denoising = True; cy.max_bounces = 6; cy.diffuse_bounces = 3; cy.glossy_bounces = 3; cy.transmission_bounces = 2; cy.sample_clamp_indirect = 6.
 sc.render.resolution_x = WIDTH; sc.render.resolution_y = WIDTH * 9 // 16; sc.view_settings.view_transform = 'AgX'; sc.view_settings.exposure = 1.25 if NIGHT else .62; sc.render.use_persistent_data = True; sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 92
