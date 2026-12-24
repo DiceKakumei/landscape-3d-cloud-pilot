@@ -1,0 +1,51 @@
+name: Shibuya props
+# gh workflow run shibuya_props.yml -f tag=shibuya-props-1 -f samples=32   小物の一覧(items)と街に入れた姿(city)。結果は Release(tag)
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { required: true }
+      samples: { default: "32" }
+      views: { default: "" }
+      width: { default: "1600" }
+      jobs: { default: '["items day","city day","items night","city night"]' }
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(inputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: bcache
+        uses: actions/cache@v4
+        with: { path: blender, key: blender-5.0.1-linux-x64 }
+      - if: steps.bcache.outputs.cache-hit != 'true'
+        run: |
+          curl -L -f --retry 3 -o blender.tar.xz https://download.blender.org/release/Blender5.0/blender-5.0.1-linux-x64.tar.xz
+          tar -xf blender.tar.xz && mv blender-5.0.1-linux-x64 blender && rm blender.tar.xz
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk libegl1 && pip install -q pillow numpy && python3 shibuya/shibuya_tex.py shibuya/tex
+      - name: 車と路面の素材(自分の公開リポジトリから)
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/DiceKakumei/highway-chase-blender hc
+          cd hc && git sparse-checkout set --no-cone '/vehicles.json' '/assets/veh_*/*.glb' '/assets/tex/*.jpg'; cd ..
+          mkdir -p shibuya/cars && cp hc/vehicles.json shibuya/cars/ && cp -r hc/assets/veh_* shibuya/cars/ && cp hc/assets/tex/*.jpg shibuya/tex/
+      - name: Build and render
+        env: { JOB: "${{ matrix.job }}", SAMPLES: "${{ inputs.samples }}", VIEWS: "${{ inputs.views }}", WIDTH: "${{ inputs.width }}" }
+        run: |
+          set -o pipefail; set -- $JOB
+          blender/blender --background --factory-startup --python-exit-code 1 --python shibuya/props_test.py -- out "$2" "$SAMPLES" "$1" "$VIEWS" "$WIDTH" 2>&1 | tee log_$1_$2.txt | grep -E "SHIBUYA|Error|Traceback|File \"|assert"
+      - if: always()
+        env: { JOB: "${{ matrix.job }}" }
+        run: |
+          set -- $JOB; python3 shibuya/shibuya_post.py out $2; rm -f out/*.png out/*.blend
+          for f in out/*.jpg; do mv "$f" "out/$1_$(basename "$f")"; done
+      - name: Upload
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ inputs.tag }}" }
+        run: |
+          gh release create "$TAG" --title "$TAG" --notes "Shibuya props" -R "$GITHUB_REPOSITORY" || true
+          gh release upload "$TAG" $(ls out/* log_*.txt) --clobber -R "$GITHUB_REPOSITORY"
