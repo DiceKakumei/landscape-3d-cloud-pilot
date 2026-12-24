@@ -28,19 +28,62 @@ if kind == 'sheet':                                                           # 
             for r, (yaw, me) in enumerate(((0, p['stand'][0]), (-math.pi / 2, p['walk'][1]), (math.pi, p['stand'][0]))): o = put(me, -c * 1.0, 0, yaw); o.location.z = -r * 2.02
         [setattr(o, 'hide_render', True) for o in bpy.data.objects if o.name.startswith('g')]; shot('sheet_%d' % a, (-4.5, 30, -1.12), (-4.5, 0, -1.12), 1900, 1160, 10.1)
 elif kind == 'face':
-    studio(); ground((.42, .42, .42)); [setattr(o, 'hide_render', True) for o in bpy.data.objects if o.name.startswith('g')]
+    studio()
     for a in range(3):
-        [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o.name.startswith('p')]
-        for c, p in enumerate(P[a * 10:a * 10 + 10]):
-            for r, yaw in enumerate((0, -.75)): o = put(p['walk'][6], -c * .5, -r * 6, yaw); o.location.z = -p['height'] - r * .56
-        for r in range(2): shot('face_%d%s' % (a, 'ab'[r]), (-2.25, 5.9 - r * 6 if r else 30, -.17 - r * .56), (-2.25, -r * 6, -.17 - r * .56), 1900, 480, 5.05)
+        for r, yaw in enumerate((0, -.75)):
+            [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o.name.startswith('p')]
+            for c, p in enumerate(P[a * 10:a * 10 + 10]): put(p['walk'][6], -c * .5, 0, yaw).location.z = -p['height']
+            shot('face_%d%s' % (a, 'ab'[r]), (-2.25, 30, -.17), (-2.25, 0, -.17), 1900, 480, 5.05)
+elif kind == 'asset':                                                         # アセット庫へ渡す blend。保存して開き直し、中身を確かめてから撮る
+    import numpy as np
+    def child(name, parent): c = bpy.data.collections.new(name); parent.children.link(c); return c
+    def node(nt, t, **k): n = nt.nodes.new(t); [setattr(n, a, v) for a, v in k.items()]; return n
+    ng = bpy.data.node_groups.new('歩き24コマ', 'GeometryNodeTree'); ng.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry'); ng.interface.new_socket('コマ', in_out='INPUT', socket_type='NodeSocketCollection'); ng.interface.new_socket('ずらし', in_out='INPUT', socket_type='NodeSocketInt'); ln = ng.links.new
+    gi, go, ci, tm, ad, md, pt, ins = (node(ng, 'NodeGroupInput'), node(ng, 'NodeGroupOutput'), node(ng, 'GeometryNodeCollectionInfo'), node(ng, 'GeometryNodeInputSceneTime'), node(ng, 'ShaderNodeMath', operation='ADD'), node(ng, 'ShaderNodeMath', operation='FLOORED_MODULO'), node(ng, 'GeometryNodeMeshLine'), node(ng, 'GeometryNodeInstanceOnPoints'))
+    ci.inputs['Separate Children'].default_value = True; ci.inputs['Reset Children'].default_value = True; pt.inputs['Count'].default_value = 1; ins.inputs['Pick Instance'].default_value = True; md.inputs[1].default_value = 24; ln(gi.outputs[0], ci.inputs[0]); ln(tm.outputs['Frame'], ad.inputs[0]); ln(gi.outputs[1], ad.inputs[1]); ln(ad.outputs[0], md.inputs[0]); ln(pt.outputs[0], ins.inputs['Points']); ln(ci.outputs[0], ins.inputs['Instance']); ln(md.outputs[0], ins.inputs['Instance Index']); ln(ins.outputs[0], go.inputs[0])
+    root = child('渋谷の通行人30人', sc.collection)
+    for i, p in enumerate(P):
+        k = p['name']; c = child(k, root); fr = child(k + '_コマ', c); x = -(i % 10) * 1.1; y = -(i // 10) * 5.
+        for j, me in enumerate(p['walk'] + p['stand']):
+            v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', v); me.vertices.foreach_set('co', np.round(v * 8192) / 8192); w = j < 24; o = bpy.data.objects.new('%s_%s' % (k, 'コマ%02d' % (j + 1) if w else ('立ち', 'スマホ')[j - 24]), me); (fr if w else c).objects.link(o); me.name = o.name
+            if not w: o.location = (x, y - (j - 24) * 1.4, 0)
+        o = bpy.data.objects.new(k + '_歩き', bpy.data.meshes.new(k + '_歩き')); c.objects.link(o); o.location = (x, y - 2.8, 0); m = o.modifiers.new('歩き', 'NODES'); m.node_group = ng; ids = [s_.identifier for s_ in ng.interface.items_tree if s_.in_out == 'INPUT']; m[ids[0]] = fr; m[ids[1]] = i * 5 % 24
+        o['stride_m'] = p['stride']; o['height_m'] = p['height']; o['sex'] = p['sex']; fr.hide_render = True; fr.hide_viewport = True
+    sc.render.fps = 24; sc.frame_start = 1; sc.frame_end = 24; bpy.ops.file.pack_all(); f = os.path.abspath(os.path.join(out, 'shibuya_people_30.blend')); bpy.data.orphans_purge(do_recursive=True); bpy.ops.wm.save_as_mainfile(filepath=f, compress=True); print('PEOPLE blend %.1fMB' % (os.path.getsize(f) / 1e6), flush=True)
+    bpy.ops.wm.open_mainfile(filepath=f); sc = bpy.context.scene; D = bpy.data; root = D.collections['渋谷の通行人30人']; ims = [m for m in D.images if m.source == 'FILE']
+    assert len(root.children) == 30 and not D.libraries and all(m.packed_file for m in ims), 'reopen'
+    dg = bpy.context.evaluated_depsgraph_get(); inst = {}
+    for q in dg.object_instances:
+        if q.is_instance and q.parent: inst[q.parent.name] = q.object.name
+    first = dict(inst); sc.frame_set(7); dg = bpy.context.evaluated_depsgraph_get(); inst = {q.parent.name: q.object.name for q in dg.object_instances if q.is_instance and q.parent}
+    for c in root.children: assert len(c.children[0].objects) == 24 and len(c.objects) == 3 and all(o.data.materials and all(o.data.materials) for o in [*c.children[0].objects, *[o for o in c.objects if not o.name.endswith('歩き')]]), c.name
+    assert len(inst) == 30 and all(first[k] != inst[k] and k[:3] == inst[k][:3] for k in inst), inst
+    print('PEOPLE reopen OK 人', len(root.children), 'メッシュ', len(D.meshes), '材質', len(D.materials), '外部', len(D.libraries), '画像', [(m.name, bool(m.packed_file)) for m in ims], '歩き', len(inst), sorted(inst.items())[0], '最大寸法', max(o.dimensions.z for c in root.children for o in c.objects if o.name.endswith('立ち')), flush=True)
+    W = D.worlds.new('w'); sc.world = W; W.use_nodes = True; bg = next(n for n in W.node_tree.nodes if n.type == 'BACKGROUND'); studio(); bg.inputs[1].default_value = 1.; ground((.42, .42, .42)); sc.render.engine = 'CYCLES'; sc.cycles.samples = int(spp); sc.cycles.use_denoising = True; sc.view_settings.view_transform = 'AgX'; sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 92
+    for c in root.children:
+        i = list(root.children).index(c)
+        for o in c.objects: o.location = (-(i % 10) * .95 + (i // 10 % 2) * .47, -(i // 10) * 1.3, 0); o.hide_render = not o.name.endswith('立ち')
+    shot('01_naname', (3.2, 11.5, 3.6), (-4.0, -1.1, .72), 1600, 900, lens=42)
+    for n, y in (('02_shomen', 0), ('03_yoko', math.pi / 2), ('04_ushiro', math.pi)):
+        for c in root.children:
+            i = list(root.children).index(c)
+            for o in c.objects: o.location = (-(i % 10), 0, -(i // 10) * 2.05); o.rotation_euler[2] = y; o.hide_render = not o.name.endswith('歩き' if n == '03_yoko' else '立ち')
+        [setattr(o, 'hide_render', True) for o in D.objects if o.name.startswith('g')]; shot(n, (-4.5, 30, -1.12), (-4.5, 0, -1.12), 1600, 1000, 10.2)
+    for c in root.children:
+        for o in c.objects: o.rotation_euler[2] = .4; o.hide_render = not o.name.endswith('スマホ')
+    shot('05_sumaho', (-4.5, 30, -1.12), (-4.5, 0, -1.12), 1600, 1000, 10.2)
+    for c in root.children:
+        for o in c.objects: o.hide_render = True
+    c = root.children[0].children[0]
+    for j, o in enumerate(sorted(c.objects, key=lambda o: o.name)): q = put(o.data, -(j % 12) * 1.25, 0, -math.pi / 2); q.location.z = -(j // 12) * 1.95
+    shot('06_aruki', (-6.9, 30, -.08), (-6.9, 0, -.08), 1600, 430, 15.2)
 elif kind == 'walk':                                                          # 24コマ、横から
     studio(); bg.inputs[1].default_value = 1.
     for r, i in enumerate((0, 15, 17, 21)):
         [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o.name.startswith('p')]
         for k in range(24): o = put(P[i]['walk'][k], -(k % 12) * 1.25, 0, -math.pi / 2); o.location.z = -(k // 12) * 1.95
         shot('walk_' + P[i]['name'][:3], (-6.9, 30, -.08), (-6.9, 0, -.08), 1900, 510, 15.2)
-else:
+elif kind in ('crowd', 'night'):
     ground((.40, .39, .38) if kind == 'crowd' else (.10, .10, .11)); r = random.Random(5); pts = []
     if kind == 'crowd': day()
     else:

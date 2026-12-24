@@ -165,7 +165,18 @@ class Man:
             W[:, 0] = up; W[:, B['thigh' + sd]] = (1 - up) * (1 - a1); W[:, B['knee' + sd]] = a1 - a2; W[:, B['shin' + sd]] = a2 * (1 - a3); W[:, B['foot' + sd]] = a2 * a3; s.b.add(V, F, mat, col if colf is None else colf(V), W, UV, tile, rough, flip=vol(V, F) < 0)
         s.over = mat != CLOTH or not hem; s.calf = lambda z_: (np.interp(z_, z, rx), np.interp(z_, z, ry), np.interp(z_, z, oy)); s.legr = tuple(float(np.interp(x, q, np.maximum(rx, ry))) + .008 for x in (.46, an + .247, .10))
 
+    def girl_boots(s, col, sole_col):
+        """アセット庫の girl_boots(自作)を足の長さに合わせて履かせる。色と筒の太さだけ直す"""
+        S0, F, g = (PARTS['girl_boots_' + k] for k in 'vfc'); L = .147 * s.H + .012; q = L / .254; hl = .255 * L; col = np.asarray(col); c = np.stack((sole_col, col, col * .55 + .10, (.62, .60, .56)))[g]
+        for sd, sx in (('R', 1), ('L', -1)):
+            A = s.J[B['foot' + sd]]; x, y, z = (.0585 - S0[:, 0]) * q, (.127 - S0[:, 1]) * q - hl, (S0[:, 2] - .006) * q; w = ss(.06 * q, .11 * q, z); rx, ry, oy = s.calf(np.maximum(z, s.ank))
+            x = x * (1 + w * (np.maximum((rx + .009) / (.039 * q), 1) - 1)); yc = (.127 - .058) * q - hl; y = y + w * ((y - yc) * (np.maximum((ry + .010) / (.056 * q), 1) - 1) + (oy + A[1] - .006 - yc) * .5); V = np.stack((A[0] - sx * x, y, z), 1)
+            t = ss(s.J[B['toe' + sd]][1] - .012, s.J[B['toe' + sd]][1] + .018, y); up = ss(s.ank + .01, s.ank + .06, z); W = np.zeros((len(V), len(pp.BONES))); W[:, B['toe' + sd]] = t * (1 - up); W[:, B['foot' + sd]] = (1 - t) * (1 - up); W[:, B['shin' + sd]] = up
+            Q = np.concatenate((F, np.full((len(F), 1), -1)), 1); s.b.add(V, Q, CLOTH, ('f', c), W, None, 'plain', .34, flip=sx > 0)
+        s.legr = (s.legr[0], s.legr[1] + .014, .075); s.foot = dict(ank=float(s.ank), heel=float(hl), ball=float(s.J[B['toeR']][1] + .004), toe=float(L - hl))
+
     def shoes(s, kind, col, sole_col, col2=None):
+        if kind == 'boot' and getattr(s, 'over', False): return s.girl_boots(col, sole_col)
         H = s.H; L = .147 * H * s.g.get('foot', 1.) + .010; hl = .255 * L; tl = L - hl; so = s.sole; col2 = col if col2 is None else col2; boot = {'boot': .165 if getattr(s, 'over', False) else .088, 'long': .255}.get(kind, 0) * H; w = (.0275 if s.m else .0258) * H
         lev = [(.0, .94, .93, .95), (.004, 1., 1., 1.), (so * .75, 1.01, 1., 1.), (so, 1., .99, 1.), (so + .002, .965, .955, .95), (so + .018, .97, .97, .98), (so + .036, .90, .97, .95), (so + .052, .68, .95, .88), (so + .068, .42, .93, .80), (so + .085, .20, .92, .72)] + ([] if boot else [(so + (.098 if kind == 'sneaker' else .088), .15, .93, .70), (so + .075, .10, .85, .60)])
         pt = {'leather': 2.05, 'pump': 1.9}.get(kind, 2.5); nc = 22; a = np.arange(nc) / nc * math.tau
@@ -183,6 +194,7 @@ class Man:
         s.foot = dict(ank=float(s.ank), heel=float(hl), ball=float(s.J[B['toeR']][1] + .004), toe=float(tl))
 
 
+PARTS = np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reuse', 'parts.npz'))
 def unit_rows(v): return v / (np.linalg.norm(v, axis=1, keepdims=True) + 1e-9)
 
 

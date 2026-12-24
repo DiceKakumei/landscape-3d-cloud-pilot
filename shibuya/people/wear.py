@@ -192,7 +192,10 @@ def on_face(M, V, F, mat, col, tile='plain', rough=.5, UV=None): M.b.add(M.org +
 
 
 def glasses(M, col, kind='wel', r=.0014):
-    s = M.face; a = np.arange(18) / 18 * math.tau; w, h, p = dict(wel=(.0228, .0165, 3.), round=(.0205, .0190, 2.), half=(.0230, .0135, 3.4))[kind]; ys = s.front(np.array((0., s.ex + .018)), np.array((.004, -.004)))[:, 1]
+    s = M.face
+    if kind == 'half':                                                          # アセット庫の girl_glasses(自作)。顔幅に合わせて縮め、色だけ替える
+        V, F = PARTS['girl_glasses_v'].astype(float), PARTS['girl_glasses_f']; q = .150 * (.4 + .6 * s.f['w']) / .172; V = np.stack((-V[:, 0] * q, .1025 - (V[:, 1] + .077) * .72, (V[:, 2] - .029) * q), 1); return M.b.add(M.org + V * M.k, np.concatenate((F, np.full((len(F), 1), -1)), 1), CLOTH, col, bone(len(V), head=1.), None, 'plain', .3)
+    a = np.arange(18) / 18 * math.tau; w, h, p = dict(wel=(.0228, .0165, 3.), round=(.0205, .0190, 2.), half=(.0230, .0135, 3.4))[kind]; ys = s.front(np.array((0., s.ex + .018)), np.array((.004, -.004)))[:, 1]
     for sx in (1, -1):
         x = s.ex + .0015 + se(np.cos(a), p) * w; z = -.002 + se(np.sin(a), p) * h; y = .1005 - .25 * np.maximum(x - .012, 0) ** 1.0 * .55; C = np.stack((x * sx, y, z), 1); P = tube(C, (r * (1.25 if kind == 'wel' else .8), r), 5, (0, 1, 0), True); V, F, _ = grid(np.concatenate((P, P[:1])), True); on_face(M, V, F, CLOTH, col, rough=.3); e = C[np.argmax(x)]; V, F, _ = grid(tube(np.array((e + (0, 0, .004), (sx * .0735 * s.f['w'], .070, .003), (sx * .0775 * s.f['w'], .010, .002), (sx * .0765 * s.f['w'], -.012, -.010))), (r * .8, r * 1.3), 5, (0, 0, 1)), True); on_face(M, V, F, CLOTH, col, rough=.3)
     V, F, _ = grid(tube(np.array(((-.0105, .0985, .001), (0, .1015, .003), (.0105, .0985, .001))), (r, r), 5, (0, 0, 1)), True); on_face(M, V, F, CLOTH, col, rough=.3)
