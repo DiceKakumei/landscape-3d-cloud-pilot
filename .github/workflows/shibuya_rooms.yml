@@ -1,0 +1,55 @@
+name: Shibuya rooms
+# 内装のひな形の確認。 gh workflow run shibuya_rooms.yml -f tag=shibuya-rooms-1 -f kinds=cafe,book   結果は Release(tag)
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { required: true }
+      samples: { default: "32" }
+      kinds: { default: "" }
+      width: { default: "800" }
+      modes: { default: '["day","night"]' }
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ${{ fromJSON(inputs.modes) }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: bcache
+        uses: actions/cache@v4
+        with: { path: blender, key: blender-5.0.1-linux-x64 }
+      - if: steps.bcache.outputs.cache-hit != 'true'
+        run: |
+          curl -L -f --retry 3 -o blender.tar.xz https://download.blender.org/release/Blender5.0/blender-5.0.1-linux-x64.tar.xz
+          tar -xf blender.tar.xz && mv blender-5.0.1-linux-x64 blender && rm blender.tar.xz
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk libegl1 && pip install -q pillow numpy && mkdir -p shibuya/tex && python3 shibuya/rooms.py shibuya/tex && python3 shibuya/rooms.py
+      - name: Render
+        env: { MODE: "${{ matrix.mode }}", SAMPLES: "${{ inputs.samples }}", KINDS: "${{ inputs.kinds }}", WIDTH: "${{ inputs.width }}" }
+        run: |
+          set -o pipefail
+          blender/blender --background --factory-startup --python-exit-code 1 --python shibuya/rooms_test.py -- out "$MODE" "$SAMPLES" "$KINDS" "$WIDTH" 2>&1 | tee log_$MODE.txt | grep -E "SHIBUYA|Error|Traceback|File \""
+      - name: 業種ごとの一覧(上=正面、下=斜め近く)
+        if: always()
+        run: |
+          python3 - <<'P'
+          import glob, os, re
+          from PIL import Image
+          for k in sorted({re.sub(r'\d[ab]\.jpg$', '', os.path.basename(f)) for f in glob.glob('out/*[ab].jpg')}):
+              s = Image.new('RGB', (2400, 900))
+              for v in range(3):
+                  for j, t in enumerate('ab'):
+                      f = f'out/{k}{v}{t}.jpg'
+                      if os.path.exists(f): s.paste(Image.open(f).resize((800, 450)), (v * 800, j * 450))
+              s.save(f'out/sheet_{k}.jpg', quality=88)
+          P
+      - name: Upload
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ inputs.tag }}" }
+        run: |
+          gh release create "$TAG" --title "$TAG" --notes "Shibuya rooms" -R "$GITHUB_REPOSITORY" || true
+          gh release upload "$TAG" $(ls out/* log_*.txt) --clobber -R "$GITHUB_REPOSITORY"
