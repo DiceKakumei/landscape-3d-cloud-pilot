@@ -4,6 +4,7 @@ import bpy, bmesh, math, os, random
 import numpy as np
 from mathutils import Vector
 import building_kit as bk
+import rooms
 
 HERE = os.path.dirname(os.path.abspath(__file__)); TEX = os.path.join(HERE, 'tex')
 NIGHT = False
@@ -70,9 +71,14 @@ def wall(name, col, kind='conc', rough=.7, metal=0., dirt=1.):
     nt.links.new(M('ADD', rough - .1, M('MULTIPLY', fine, .22)), b.inputs['Roughness']); nt.links.new(b.outputs[0], out.inputs[0]); MATS[name] = m; return m
 
 
-def glass(name, W=3., H=3.6, tint=(.75, .82, .82), refl=.10, lit=.45, temp=(3300, 5200), E=1.1, depth=5., shop=False, blind=.4, day=.05):
+OPEN = {}
+
+
+def glass(name, W=3., H=3.6, tint=(.75, .82, .82), refl=.10, lit=.45, temp=(3300, 5200), E=1.1, depth=5., shop=False, blind=.4, day=.05, see=False):
     """窓。UV の整数部=窓の番号、小数部=窓の中の位置。奥の部屋(天井灯・壁・家具)を視線に合わせて描き、手前にガラスの映り込みを重ねる"""
+    if see: name = 'open_' + name                                             # 奥に本物の部屋がある、向こうが透けるガラス
     if 'glass_' + name in MATS: return MATS['glass_' + name]
+    if not see: OPEN['rg_' + name] = lambda: glass(name, W, H, tint, refl, 1., temp, E, depth, False, 0. if shop else blind * .5, day, True)
     m, nt, out = bk.new_material('rg_' + name); nb = bk.NB(nt); M = nb.m; u, v = nb.uv(); cu, cv = M('FLOOR', u), M('FLOOR', v); fu, fv = M('FRACT', u), M('FRACT', v)
     r1, r2, r3, r4 = (nb.white(cu, cv, s) for s in (3.7, 9.1, 17.3, 29.9)); g = nb.node('ShaderNodeNewGeometry'); ix, iy, iz = nb.sep(g.outputs['Incoming']); nx, ny, _ = nb.sep(g.outputs['True Normal'])
     dx = M('ADD', M('SUBTRACT', M('MULTIPLY', ny, ix), M('MULTIPLY', nx, iy)), 1e-4); dy = M('SUBTRACT', 1e-4, iz); dz = M('MAXIMUM', M('ADD', M('MULTIPLY', nx, ix), M('MULTIPLY', ny, iy)), .02)
@@ -92,6 +98,7 @@ def glass(name, W=3., H=3.6, tint=(.75, .82, .82), refl=.10, lit=.45, temp=(3300
     em = nb.node('ShaderNodeEmission'); nt.links.new(nb.vop('MULTIPLY', inner, nb.rgb(tint)), em.inputs[0])
     bl = bk.principled(nt, Roughness=.8); bc = nb.vscale(nb.vmix(nb.rgb((.70, .69, .65)), nb.rgb((.46, .48, .50)), r4), M('ADD', .82, M('MULTIPLY', M('GREATER_THAN', M('FRACT', M('MULTIPLY', fv, 26.)), .25), .18))); nt.links.new(nb.vscale(bc, .55), bl.inputs['Base Color']); nt.links.new(nb.vop('MULTIPLY', bc, lamp_k), bl.inputs['Emission Color']); nt.links.new(M('MULTIPLY', on, .32 * e), bl.inputs['Emission Strength'])
     mb = nb.node('ShaderNodeMixShader'); nt.links.new(M('MULTIPLY', M('LESS_THAN', r4, blind), M('GREATER_THAN', fv, M('SUBTRACT', 1., M('MULTIPLY', M('ADD', .15, r2), .8)))), mb.inputs[0]); nt.links.new(em.outputs[0], mb.inputs[1]); nt.links.new(bl.outputs[0], mb.inputs[2])
+    if see: tr = nb.node('ShaderNodeBsdfTransparent'); tr.inputs[0].default_value = (*[c ** .5 for c in tint], 1); nt.links.new(tr.outputs[0], mb.inputs[1]); nt.links.remove(bl.inputs['Emission Strength'].links[0]); bl.inputs['Emission Strength'].default_value = .05 if NIGHT else 0.
     # 1枚ずつわずかに傾いたガラスの映り込み
     gl = nb.node('ShaderNodeBsdfGlossy'); gl.inputs['Roughness'].default_value = .025; gl.inputs['Color'].default_value = (*[.55 + .45 * c for c in tint], 1)
     tilt = nb.vop('SUBTRACT', nb.vec(r1, r2, r3), nb.rgb((.5, .5, .5))); wav = nb.node('ShaderNodeTexNoise'); wav.inputs['Scale'].default_value = .55; nt.links.new(g.outputs['Position'], wav.inputs['Vector']); w2 = nb.vop('SUBTRACT', wav.outputs['Color'], nb.rgb((.5, .5, .5)))
@@ -111,7 +118,7 @@ def soften():
     n = 0
     for m in bpy.data.materials:
         nt = m.node_tree
-        if nt is None or m.name.startswith(('rg_', 'cl_', 'gr_', 'pt_', 'real_leaf', 'far', 'sb_sign', 'sb_screen', 'sb_txt', 'sb_farground')): continue
+        if nt is None or m.name.startswith(('rg_', 'in_', 'cl_', 'gr_', 'pt_', 'real_leaf', 'far', 'sb_sign', 'sb_screen', 'sb_txt', 'sb_farground')): continue
         t = [q for q in nt.nodes if q.type in ('BSDF_PRINCIPLED', 'BUMP') and not q.inputs['Normal'].links]
         if any(q.type == 'TEX_IMAGE' for q in nt.nodes) and not m.name.startswith('rw_') or not t: continue
         o = bevel(bk.NB(nt)); [nt.links.new(o, q.inputs['Normal']) for q in t]; n += 1
@@ -151,7 +158,7 @@ def haze(night):
     D = 4500. if night else 5200.; col = (.050, .040, .050) if night else (.60, .67, .76)
     for m in bpy.data.materials:
         nt = m.node_tree
-        if nt is None: continue
+        if nt is None or m.name.startswith('rg_open_'): continue             # 透けるガラスは奥の部屋の側でかすむ
         o = next((n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL' and n.is_active_output), None)
         if o is None or not o.inputs[0].links: continue
         nb = bk.NB(nt); M = nb.m; src = o.inputs[0].links[0].from_socket; cd = nb.node('ShaderNodeCameraData'); lp = nb.node('ShaderNodeLightPath'); em = nb.node('ShaderNodeEmission'); em.inputs[0].default_value = (*col, 1); mx = nb.node('ShaderNodeMixShader')
@@ -198,7 +205,7 @@ def cell(bw, fh, win, d, cham=0., sill=.0, bars=(1, 0), extra=None):
 def relief(a, b, z0, z1, st, seed=0):
     """壁 a→b(反時計回り)を、様式 st で作る"""
     a, b = np.array(a, float), np.array(b, float); L = math.dist(a, b)
-    if L < .05 or z1 - z0 < .5: return
+    if L < 1e-4 or z1 - z0 < .5: return
     d = (b - a) / L; n = np.array([d[1], -d[0]]); M = dict(w=st['wall'], f=st['frame'], g=st['glass'], x=st.get('x') or st['frame']); rr = np.random.RandomState((seed * 7919 + int(abs(a[0] * 13 + a[1] * 7))) % 2 ** 31)
 
     def put(kind, Q, S0, T0, uvcell=None):
@@ -207,6 +214,7 @@ def relief(a, b, z0, z1, st, seed=0):
     if L < 1.3 or st.get('blank'):
         put('w', [(0, 0, 0), (L, 0, 0), (L, z1 - z0, 0), (0, z1 - z0, 0)], np.zeros(1), np.zeros(1)); return
     nb_, nf = max(1, round(L / st['bay'])), max(1, round((z1 - z0) / st['floor'])); bw, fh = L / nb_, (z1 - z0) / nf; I, J = [x.ravel() for x in np.meshgrid(np.arange(nb_), np.arange(nf))]; has = rr.rand(len(I)) < st.get('p', 1.); off = rr.randint(0, 400, 2)
+    if st.get('room') and has.any(): M['g'] = OPEN[st['glass'].name](); rooms.WALLS.append(dict(st['room'], a=a, d=d, n=n, L=L, z0=z0, nf=nf, fh=fh, rec=st['d']))
     c = cell(bw, fh, st['win'], st['d'], st.get('cham', 0.), st.get('sill', 0.), st.get('bars', (1, 0)), st.get('extra')); S0, T0 = I * bw, J * fh; w0, w1, h0, h1 = st['win'][0] * bw, st['win'][1] * bw, st['win'][2] * fh, st['win'][3] * fh
     for k, q in c:
         if k == 'g':

@@ -8,7 +8,7 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import city_kit as ck
 import building_kit as bk
-import real as rl
+import real as rl, rooms
 
 ARG = sys.argv[sys.argv.index('--') + 1:]
 OUT, MODE = os.path.abspath(ARG[0]), ARG[1]
@@ -63,6 +63,7 @@ def styles():
         sss=A(W('sss', (.34, .41, .46), 'panel', .3, .7), al, tower, bay=1.55, floor=4.4, win=(.02, .98, .015, .985), d=.05, bars=(0, 0), sill=0., fin=.16), hikarie=A(W('hikarie', (.60, .62, .63), 'panel', .4, .2), al, tower, bay=1.6, floor=4.3, win=(.03, .97, .26, .98), d=.10, bars=(0, 0), sill=0.),
         hotel=A(W('hotel', (.62, .61, .58), 'conc', .7, 0., .8), al, clear, bay=3.3, floor=3.3, win=(.27, .73, .25, .82), d=.55, extra=[('w', 0., .10, 0., 1., .55)]), cerulean=A(W('cerulean', (.43, .38, .33), 'panel', .6), dk, clear, bay=2.6, floor=3.5, win=(.18, .82, .22, .84), d=.22),
         shop=A(W('shopw', (.22, .22, .22), 'panel', .5), dk, store, bay=3.6, floor=4.8, win=(.04, .96, .03, .72), d=.35, bars=(1, 0), sill=0.), station=A(W('station', (.55, .56, .57), 'panel', .5, .2), al, green, bay=6., floor=5., win=(.05, .95, .45, .75), bars=(3, 0)))
+    for k, u in {'white': 'mix', 'grey': 'office', 'beige': 'mix', 'dark': 'office', 'brick': 'food', 'band': 'office', 'balcony': 'hotel', 'old': 'mix', 'curtain': 'office', 'q': 'qfront', 'seibu': 'depart', 'magnet': 'depart', 'ekimae': 'mix', 'sss': 'office', 'hikarie': 'office', 'hotel': 'hotel', 'cerulean': 'hotel', 'shop': 'shop'}.items(): r[k]['use'] = u      # 窓の奥に並べる内装の業種
     r['magnet']['x'] = dk; r['ekimae']['frame'] = al; return r
 
 
@@ -117,7 +118,7 @@ def rounded(P, r=.07, n=4):
 
 def prism(poly, z0, z1, wall, roof=None, v0=None, parapet=0.):
     """多角形を立ち上げる。縦の角と笠木は丸める。壁のUVは m 単位"""
-    P = ccw(poly); K = rounded(P); s = 0.; w = wall['wall'] if isinstance(wall, dict) else wall; N = len(P); mit = []
+    P = ccw(poly); CUR[:] = [P]; K = rounded(P); s = 0.; w = wall['wall'] if isinstance(wall, dict) else wall; N = len(P); mit = []
     for i in range(N):                                                        # 元の角ごとの内向きの留め
         a, p, b = (np.array(P[k % N], float) for k in (i - 1, i, i + 1)); u, v = (p - a) / (math.dist(a, p) + 1e-9), (b - p) / (math.dist(b, p) + 1e-9); m = np.array([-u[1], u[0]]) + np.array([-v[1], v[0]]); mit.append(m / max(m @ m / 2, .5))
     at = lambda k, o: K[k][0] - K[k][1] * o if o < .1 else np.array(P[K[k][2]], float) + mit[K[k][2]] * o
@@ -133,7 +134,18 @@ def prism(poly, z0, z1, wall, roof=None, v0=None, parapet=0.):
     flat(roof or ROOF(), P, z1)
 
 
-FOOT = []
+FOOT = []; CUR = []
+
+
+def room_of(a, b, st):
+    """この壁の奥に置く内装の情報。交差点から 230m より遠い建物は、計算で描く窓のまま"""
+    P = np.array(CUR[0]); c = P.mean(0); L = math.dist(a, b)
+    if 'use' not in st or L < 1.3 or math.hypot(*c) > 230: return None
+    m = (np.array(a) + b) / 2; d = (np.array(b) - a) / L; i = np.array([-d[1], d[0]]); t = [40.]
+    for p, q in zip(P, np.roll(P, -1, 0)):                                     # 向かいの壁までの距離
+        e = q - p; k = i[0] * e[1] - i[1] * e[0]
+        if abs(k) > 1e-9: w = p - m; x, y = (w[0] * e[1] - w[1] * e[0]) / k, (w[0] * i[1] - w[1] * i[0]) / k; t += [x] if x > .3 and 0 <= y <= 1 else []
+    return dict(bid=int(abs(c[0] * 131 + c[1] * 17)), use=st['use'], depth=min(t), poly=P)
 
 
 def relief(a, b, z0, z1, st):
@@ -146,7 +158,7 @@ def relief(a, b, z0, z1, st):
     i = 2 * m - q                                                             # 壁の内側の点。これも含む輪郭は自分自身なので除く
     hid = max([h for P, lo, hi, h in FOOT if (lo < q).all() and (q < hi).all() and ck.points_in_poly(P, q[:1], q[1:])[0] and not ck.points_in_poly(P, i[:1], i[1:])[0]], default=0) if z0 < 60 else 0
     if hid > z0 + 1: t = min(z1, hid); rl.relief(a, b, z0, t, dict(st, blank=True)); z0 = t
-    rl.relief(a, b, z0, z1, st)
+    rl.relief(a, b, z0, z1, dict(st, room=room_of(a, b, st)))
 
 
 def bar(m, p, q, r=.12):
@@ -648,7 +660,7 @@ def people():
                 d = (b - a) / (math.dist(a, b) + 1e-9); o = R.uniform(-.4, .4) * r['w'] if ped or r['c'] in ('residential', 'unclassified', 'living_street') else R.choice((-1, 1)) * (r['w'] / 2 + R.uniform(1., 2.6)); q = a + np.array([-d[1], d[0]]) * o
                 if ZONE[0] < q[0] < ZONE[1] and ZONE[2] < q[1] < ZONE[3] and not ped or not ok(*q): continue
                 put(R.choice(V), q[0], q[1], .08, math.atan2(-d[0], d[1]) + (math.pi if R.random() < .5 else 0) + g(.2), R.uniform(.92, 1.05)); n += 1
-    log('people', n)
+    log('people', n); return V
 
 
 # ---------------------------------------------------------------- 街ビルダーの建物と、近くの建物に看板をつける
@@ -725,7 +737,8 @@ def world():
 
 VIEWS = {  # 位置, 注視点, 縦画角
     'aerial': ((103, -99, 205), (-34, 34, 0), 36), 'crossing': ((44, -46, 62), (-14, 14, 8), 44), 'street': ((15, -31, 3.4), (-24, 24, 13.5), 58),
-    'dogenzaka': ((-22, 5.5, 6.), (-137, 7, 22), 40), 'skyline': ((-300, 430, 260), (90, -90, 95), 38), 'center': ((-14, 9, 3.), (-62, 62, 11), 55)}
+    'dogenzaka': ((-22, 5.5, 6.), (-137, 7, 22), 40), 'skyline': ((-300, 430, 260), (90, -90, 95), 38), 'center': ((-14, 9, 3.), (-62, 62, 11), 55), 'shop': ((-11, 17.5, 2.1), (-17, 30, 2.7), 50), 'windows': ((-14, -38, 15), (-44, -38, 14.5), 32)}
+if ONLY and 'rooms' in ONLY: VIEWS['rooms'] = ((15.6, -42, 2012), (15.6, 0, 2012), 35)      # 内装のひな形の一覧
 
 
 def render():
@@ -765,6 +778,6 @@ ck.plan_all = lambda *a, **k: plan.setdefault('p', pa(*a, **k))              # �
 root = ck.build_city(cut, (0., 0.), 1150., [(0, 0), (-150, 10), (-60, 110), (20, 150)], hour=HOUR, seed=1, ground_z=0., emit=1.1, viaduct=False,
                      detail_policy=dict(near=60, mid=260, max_near=6, max_mid=70, houses=1200., street_far=330., street_mid=140., far_fence_dist=160., max_street_mid_m=900., tree_dist=1200.), street_emit=9., obs_emit=15.)
 assert sum(ck.last_stats['detail_counts'].values()) > 1500, ck.last_stats['detail_counts']
-ground(); rails(); highway(); signs(plan['p'], hand); night_lights(); farcity(); flush(ROOT); cars(); people(); world(); rl.soften(); rl.haze(NIGHT)
+ground(); rails(); highway(); signs(plan['p'], hand); night_lights(); farcity(); flush(ROOT); cars(); rooms.place(ROOT, NIGHT, people()); world(); 'rooms' in VIEWS and rooms.swatch(NIGHT); rl.soften(); rl.haze(NIGHT)
 json.dump(dict(city=ck.last_stats, hand=len(hand), objects=len(bpy.data.objects)), open(f'{OUT}/stats_{MODE}.json', 'w'), ensure_ascii=False, indent=1, default=float)
 render(); log('done')
