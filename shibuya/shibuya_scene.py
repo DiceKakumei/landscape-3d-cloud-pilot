@@ -1,14 +1,15 @@
 """渋谷駅前の街。 背景の街ビルダー(city_kit.build_city)で街全体を作り、交差点・目印の建物・線路・首都高・看板・人・車を足す。
   blender --background --factory-startup --python shibuya_scene.py -- OUT day|night [samples] [view,view] [幅]
 座標: 原点=スクランブル交差点の中心、X=東、Y=北、Z=上、m。 地面は平ら(実際の谷の高低差は入れていない)。 地図データ: © OpenStreetMap contributors(ODbL)"""
-import bpy, bmesh, json, math, os, random, sys, time
+import bpy, json, math, os, random, sys, time
 import numpy as np
 from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import city_kit as ck
 import building_kit as bk
-import real as rl, rooms, walk, people as ppl
+import types
+import real as rl, rooms, walk, people as ppl, vehicles
 
 ARG = sys.argv[sys.argv.index('--') + 1:]
 OUT, MODE = os.path.abspath(ARG[0]), ARG[1]
@@ -502,39 +503,6 @@ def blob(m, c, r, z, n=10):
 
 
 # ---------------------------------------------------------------- 線路・首都高・歩道橋
-def rails():
-    bal, st, cc = mat('ballast', (.20, .17, .145), .95), mat('rail', (.35, .30, .27), .35, .9), CONC(); green = mat('e235', (.24, .62, .10), .4); sil = mat('silver', (.62, .64, .66), .3, .7); win = mat('trainwin', (.02, .025, .03), .1, .3, 3.5 if NIGHT else 0, (1., .93, .80))
-    H = 5.6; longest = None
-    for r in C['rails']:
-        P = r['p']
-        if len(P) < 2 or r['k'] == 'platform' or '井の頭' in r['n']: continue
-        S = ck.resample(P, 6.)
-        if len(S) < 2 or np.hypot(*S.T).min() > 950: continue
-        z = 12. if r['k'] == 'subway' else H
-        if r['k'] == 'subway' and S[:, 0].min() < -140: continue
-        over = lambda q: -22 < q[1] < 13 or 200 < q[1] < 222 or -290 < q[1] < -205 or r['k'] == 'subway'      # 下を道路が通る所は桁だけ
-        for a, b in zip(S, S[1:]):
-            m = (a + b) / 2; e = (b - a) * .02; ribbon(bal, [a - e, b + e], 6.6 if r['k'] != 'subway' else 4.4, z - 1.3 if over(m) else 0, z, side=cc)
-        for o in (-.534, .534): ribbon(st, S, .09, z + .02, z + .18, off=o)
-        if r['k'] == 'subway':
-            for k in range(0, len(S), 4): box(cc, S[k], (1, 0), 1.6, 1.6, 0, z - 1.3)
-        if r['n'] == '山手線' and tuple(P[0]) == (54.69, 11.23): longest = S
-    # 山手線の電車(緑のドア)
-    if longest is not None:
-        L = ck.resample(longest, 1.); t = 26
-        for car in range(11):
-            a, b = L[min(t, len(L) - 1)], L[min(t + 19, len(L) - 1)]
-            if math.dist(a, b) < 15: break
-            u = (b - a) / math.dist(a, b); c = (a + b) / 2; box(sil, c, u, 19.5, 2.9, H + 1., H + 3.75); box(mat('dark', (.05, .05, .055), .7), c, u, 18, 2.4, H + .3, H + 1.); box(mat('ac', (.55, .56, .56), .6, .2), c, u, 4.5, 1.8, H + 3.75, H + 4.1)
-            box(win, c, u, 18.6, 2.94, H + 2., H + 2.95)
-            for d in (-7.2, -2.4, 2.4, 7.2): box(green, c + u * d, u, 1.3, 2.98, H + 1.1, H + 3.3)
-            t += 20
-    for y in range(-10, 420, 45):                                              # 架線柱
-        xs = [np.interp(y, *np.array(sorted((p[1], p[0]) for p in S_)).T) for S_ in [longest]]; x = xs[0] + 9.5; g = mat('steel', (.3, .31, .32), .5, .6)
-        for dx in (-14, 14): box(g, (x + dx, y), (1, 0), .35, .35, 0, H + 7.5)
-        box(g, (x, y), (1, 0), 28, .35, H + 6.6, H + 7.1)
-
-
 def highway():
     dk = mat('hwroad', (.12, .12, .125), .8); side = mat('hwside', (.55, .57, .58), .7); cc = CONC()
     gp = np.vstack([np.array(r['p']) for r in C['roads'] if not r['c'] in ('service', 'pedestrian')]); H = 13.5
@@ -556,70 +524,15 @@ def highway():
 
 
 # ---------------------------------------------------------------- 車・人
-def mesh_from(name, parts):
-    """parts = [(材質, [(中心), (寸法)], 上の縮み)] の箱を1メッシュに"""
-    bm = bmesh.new(); ms = []
-    for m, c, s, k in parts:
-        if m not in ms: ms.append(m)
-        g = bmesh.ops.create_cube(bm, size=1.)['verts']
-        for v in g:
-            t = k if v.co.z > 0 else 1.; v.co = (c[0] + v.co.x * s[0] * (1 + (t - 1) * .5 if t < 1 else 1), c[1] + v.co.y * s[1] * t, c[2] + v.co.z * s[2])
-        for f in {f for v in g for f in v.link_faces}: f.material_index = ms.index(m)
-    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); [me.materials.append(m) for m in ms]; return me
-
-
-def car_mesh(name, col, L=4.4, W=1.75, H=1.5, bus=False, taxi=False):
-    b = mat('car_' + name, col, .25, .3); g = mat('carglass', (.02, .025, .03), .05, .4); k = mat('tyre', (.02, .02, .02), .8); hl = mat('headl', (1., .95, .85), .3, 0., 25. if NIGHT else 0.); tl = mat('taill', (.5, .01, .01), .3, 0., 9. if NIGHT else 0., (1, .02, .01))
-    if bus: P = [(b, (0, 0, .85), (W, L, 1.0), 1.), (g, (0, 0, 1.85), (W * .985, L * .985, 1.0), 1.), (b, (0, 0, 2.65), (W, L, .6), .98)]
-    else: P = [(b, (0, 0, .58), (W, L, .62), .96), (g, (0, -L * .05, 1.12), (W * .92, L * .56, .50), .74), (b, (0, -L * .05, H - .06), (W * .80, L * .41, .07), .95)]
-    P += [(k, (sx * (W / 2 - .1), sy * L * .31, .32), (.24, .64 if not bus else .95, .64 if not bus else .95), 1.) for sx in (-1, 1) for sy in (-1, 1)]
-    P += [(hl, (sx * W * .36, L / 2 - .01, .68), (.34, .06, .16), 1.) for sx in (-1, 1)] + [(tl, (sx * W * .38, -L / 2 + .01, .78), (.26, .06, .16), 1.) for sx in (-1, 1)]
-    if taxi: P.append((mat('taxilamp', (.9, .85, .6), .4, 0., 8. if NIGHT else 0.), (0, 0, H + .08), (.5, .2, .14), .9))
-    return mesh_from('car_' + name, P)
-
-
 def put(me, x, y, z, rot, s=1.):
     o = bpy.data.objects.new(me.name, me); bpy.context.scene.collection.objects.link(o); o.location = (x, y, z); o.rotation_euler = (0, 0, rot); o.scale = (s,) * 3; o.parent = ROOT; return o
 
 
-def glb_cars():
-    """アセット庫の車(車体と車輪が別のGLB)を1つのメッシュにまとめ、色違いを作る"""
-    cfg = json.load(open(os.path.join(HERE, 'cars', 'vehicles.json'), encoding='utf-8')); out = {}
-    def load(f):
-        old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f); new = [o for o in bpy.data.objects if o not in old]; ms = [o for o in new if o.type == 'MESH']; me = ms[0].data; me.transform(ms[0].matrix_world)
-        for o in new: bpy.data.objects.remove(o)
-        return me
-    from mathutils import Matrix
-    for name in ('veh_sedan', 'veh_suv', 'veh_hatch', 'veh_truck'):
-        c = cfg[name]; d = os.path.join(HERE, 'cars', name); me = load(d + '/2_nowheel.glb'); me.transform(Matrix.Rotation(-math.pi / 2, 4, 'Z')); co = np.array([v.co for v in me.vertices]); lo, hi = co.min(0), co.max(0); k = c['L'] / (hi[1] - lo[1])
-        me.transform(Matrix.Translation((0, 0, c['body_z'])) @ Matrix.Scale(k, 4) @ Matrix.Translation((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]))); wh = load(d + '/3_wheels.glb'); wh.transform(Matrix.Rotation(math.pi / 2, 4, 'Z')); bm = bmesh.new(); bm.from_mesh(me); n0 = len(me.materials) or 1
-        for w in c['wheels']:
-            y0, y1 = c['wheel_islands'][w['island']]; b2 = bmesh.new(); b2.from_mesh(wh); bmesh.ops.delete(b2, geom=[f for f in b2.faces if not y0 <= f.calc_center_median().y < y1], context='FACES'); a = np.array([v.co for v in b2.verts]); l2, h2 = a.min(0), a.max(0); q = w['r'] / (max(h2[1] - l2[1], h2[2] - l2[2]) / 2); t = Matrix.Translation((w['x'], w['y'], w['r'])) @ (Matrix.Rotation(math.pi, 4, 'Z') if w.get('flip') else Matrix()) @ Matrix.Diagonal((q * w.get('wscale', 1.), q, q, 1)) @ Matrix.Translation(tuple(-(l2 + h2) / 2)); b2.transform(t)
-            for f in b2.faces: f.material_index = n0
-            tmp = bpy.data.meshes.new('w'); b2.to_mesh(tmp); b2.free(); bm.from_mesh(tmp); bpy.data.meshes.remove(tmp)
-        W2, L = c['wheels'][0]['x'] + .1, c['L']; hl = mat('headl', (1., .95, .85), .3, 0., 14. if NIGHT else 0.); tl = mat('taill', (.5, .01, .01), .3, 0., 5. if NIGHT else 0., (1, .02, .01))
-        base = bpy.data.meshes.new(name); 
-        bm.to_mesh(base); bm.free(); [base.materials.append(m) for m in (list(me.materials) or [mat('silver', (.62, .64, .66), .3, .7)]) + [wh.materials[0]]]
-        if NIGHT:                                                              # 前後の灯火
-            b3 = bmesh.new(); b3.from_mesh(base); co = np.array([v.co for v in base.vertices]); n1 = len(base.materials); base.materials.append(hl); base.materials.append(tl)
-            for x in (-1, 1):
-                for e, mi in ((1, n1), (-1, n1 + 1)):
-                    z = c['lamps'][0]['z'] + (.12 if e < 0 else 0); near = co[(abs(co[:, 0] - x * c['lamps'][0]['x']) < .12) & (abs(co[:, 2] - z) < .08)]; y = (near[:, 1].max() + .012) if e > 0 else (near[:, 1].min() - .012) if len(near) else e * L / 2
-                    vs = [b3.verts.new((x * c['lamps'][0]['x'] + p * .11, y, z + r * .04)) for p, r in ((-e, -1), (e, -1), (e, 1), (-e, 1))][::-1]; b3.faces.new(vs).material_index = mi
-            b3.to_mesh(base); b3.free()
-        out[name] = [base]
-        for hue, sat, val in ((.5, 0., .35), (.5, 0., 1.9), (.5, .1, .9), (.42, .9, .8)) if name != 'veh_truck' else ():     # 白・黒・銀・紺
-            v = base.copy(); m = v.materials[0].copy(); nt = m.node_tree; b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'); s_ = b.inputs['Base Color'].links
-            if s_: h = nt.nodes.new('ShaderNodeHueSaturation'); h.inputs['Hue'].default_value = hue; h.inputs['Saturation'].default_value = sat; h.inputs['Value'].default_value = val; src = s_[0].from_socket; nt.links.new(src, h.inputs['Color']); nt.links.new(h.outputs[0], b.inputs['Base Color'])
-            v.materials[0] = m; out[name].append(v)
-        log('car', name, len(base.polygons), [tuple(round(x, 2) for x in np.array([v.co for v in base.vertices]).min(0)), tuple(round(x, 2) for x in np.array([v.co for v in base.vertices]).max(0))])
-    return out
+PARKED = []
 
 
 def cars():
-    K = glb_cars()
-    M = [(v, 3 if i else 2) for k in ('veh_sedan', 'veh_suv', 'veh_hatch') for i, v in enumerate(K[k])] + [(K['veh_truck'][0], 3)]
-    bus = [car_mesh('busred', (.60, .06, .05), 10.5, 2.5, 3., bus=True), car_mesh('buswhite', (.70, .72, .74), 10.5, 2.5, 3., bus=True)]; W = [w for _, w in M]; n = 0; used = []
+    K = vehicles.load(NIGHT); M = K['cars'] + [(m, 9 / len(K['taxi']), 4.4) for m in K['taxi']]; bus = K['bus']; W = [w for _, w, _ in M]; n = 0; used = []      # used = (x, y, 半分の長さ)
     for r in C['roads']:
         if r['c'] not in ('trunk', 'primary', 'secondary', 'tertiary') : continue
         S = ck.resample(r['p'], 1.)
@@ -631,11 +544,23 @@ def cars():
                 while i < len(T) - 2:
                     k = int(i); d = T[k + 1] - T[k]; d = d / (np.hypot(*d) + 1e-9); q = T[k] + np.array([-d[1], d[0]]) * (1.7 + ln * 3.2)          # 左側通行
                     big = r['c'] == 'tertiary' and ln == 0 and R.random() < .07
-                    if math.hypot(*(q - (0, -2))) > 20 and all(seg(q, *x[:2]) > x[2] / 2 + 3.4 for x in CROSS) and all(math.dist(q, p) > (9 if big else 6.2) for p in used[-400:]):
-                        put(R.choice(bus) if big else R.choices([m for m, _ in M], W)[0], q[0], q[1], .02, math.atan2(-d[0], d[1])); used.append(tuple(q)); n += 1
+                    m, _, L = (R.choice(bus), 1, 10.7) if big else R.choices(M, W)[0]
+                    if math.hypot(*(q - (0, -2))) > 20 and all(seg(q, *x[:2]) > x[2] / 2 + L / 2 + 1.2 for x in CROSS) and all(math.dist(q, p[:2]) > (L / 2 + p[2] + 1.2 if abs(np.dot(q - p[:2], d)) > 2.6 else 2.9) for p in used[-400:]):
+                        put(m, q[0], q[1], .02, math.atan2(-d[0], d[1])); used.append((*q, L / 2)); n += 1
                     i += R.choice([7.5, 9, 14, 24, 40]) + (6 if big else 0)
     for x, y, a in ((-20.5, -40, .25), (-24.5, -56, .25), (-30, -47, 2.95)): put(bus[n % 2], x, y, .02, -a); n += 1
-    log('cars', n)
+    pk = [m for k, c in (('bicycle', 3), ('scooter', 1), ('motorcycle', 1)) for m in K['parked'][k] * c]      # 路地の端に並べた自転車・バイク
+    for r in C['roads']:
+        S = ck.resample(r['p'], .75)
+        if r['c'] not in ('residential', 'unclassified', 'living_street') or np.hypot(*S.T).min() > 260: continue
+        k = R.randrange(8, 40)
+        while k < len(S) - 12:
+            side = R.choice((-1, 1))
+            for j in range(k, k + R.randrange(3, 10)):
+                d = S[j + 1] - S[j]; d = d / (np.hypot(*d) + 1e-9); q = S[j] + np.array([-d[1], d[0]]) * side * (r['w'] / 2 - .9)
+                if not in_zone(*q): put(R.choice(pk), q[0], q[1], .02, math.atan2(-d[0], d[1]) + side * 1.25 + R.gauss(0, .05)); PARKED.append((q[0], q[1], 1.1))
+            k += R.randrange(35, 90)
+    log('cars', n, '駐輪', len(PARKED))
 
 
 MOVE = """# 人を歩かせる(コマごとに、位置と歩きの絵を差し替える)。このファイルを開いたら、上の再生マーク(スクリプト実行)を1回押す
@@ -657,7 +582,7 @@ def people():
     V = ppl.load(NIGHT); near = lambda P: math.hypot(*np.mean(P, 0)) < 420
     for v in V:
         for i, m in enumerate(v['walk']): m.name = '%s_%02d' % (v['name'], i); m.use_fake_user = True; assert m.name == '%s_%02d' % (v['name'], i)
-    K = [(*VIEWS['street'][0][:2], 2.2), (*VIEWS['shop'][0][:2], 2.5), (*VIEWS['center'][0][:2], 2.5), (*VIEWS['dogenzaka'][0][:2], 3.)]
+    K = [(*VIEWS['street'][0][:2], 2.2), (*VIEWS['shop'][0][:2], 2.5), (*VIEWS['center'][0][:2], 2.5), (*VIEWS['dogenzaka'][0][:2], 3.)] + PARKED
     W = walk.Crowd(V, [b['p'] for b in C['buildings'] if near(b['p'])], list(SIDEWALK.values()), K); g = lambda s: R.gauss(0, s); rnd = lambda k: [R.uniform(0, 6.3) for _ in range(k)]
     for a, b, w in CROSS:                                                      # 渡っている人
         L = math.dist(a, b); ang = math.atan2(-(b[0] - a[0]), b[1] - a[1])
@@ -807,6 +732,6 @@ ck.plan_all = lambda *a, **k: plan.setdefault('p', pa(*a, **k))              # �
 root = ck.build_city(cut, (0., 0.), 1150., [(0, 0), (-150, 10), (-60, 110), (20, 150)], hour=HOUR, seed=1, ground_z=0., emit=1.1, viaduct=False,
                      detail_policy=dict(near=60, mid=260, max_near=6, max_mid=70, houses=1200., street_far=330., street_mid=140., far_fence_dist=160., max_street_mid_m=900., tree_dist=1200.), street_emit=9., obs_emit=15.)
 assert sum(ck.last_stats['detail_counts'].values()) > 1500, ck.last_stats['detail_counts']
-ground(); rails(); highway(); signs(plan['p'], hand); night_lights(); farcity(); flush(ROOT); cars(); rooms.place(ROOT, NIGHT, people()); world(); 'rooms' in VIEWS and rooms.swatch(NIGHT); rl.soften(); rl.haze(NIGHT)
+ground(); vehicles.rails(C, ROOT, NIGHT, types.SimpleNamespace(ck=ck, ribbon=ribbon, box=box, CONC=CONC, mat=mat)); highway(); signs(plan['p'], hand); night_lights(); farcity(); flush(ROOT); cars(); rooms.place(ROOT, NIGHT, people()); world(); 'rooms' in VIEWS and rooms.swatch(NIGHT); rl.soften(); rl.haze(NIGHT)
 json.dump(dict(city=ck.last_stats, hand=len(hand), objects=len(bpy.data.objects)), open(f'{OUT}/stats_{MODE}.json', 'w'), ensure_ascii=False, indent=1, default=float)
 render(); log('done')

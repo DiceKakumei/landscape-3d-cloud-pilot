@@ -28,11 +28,11 @@ jobs:
           curl -L -f --retry 3 -o blender.tar.xz https://download.blender.org/release/Blender5.0/blender-5.0.1-linux-x64.tar.xz
           tar -xf blender.tar.xz && mv blender-5.0.1-linux-x64 blender && rm blender.tar.xz
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk libegl1 && pip install -q pillow numpy && python3 shibuya/shibuya_tex.py shibuya/tex
-      - name: 車と路面の素材(自分の公開リポジトリから)
+      - name: 路面の素材(自分の公開リポジトリから)
         run: |
           git clone -q --depth 1 --filter=blob:none --sparse https://github.com/DiceKakumei/highway-chase-blender hc
-          cd hc && git sparse-checkout set --no-cone '/vehicles.json' '/assets/veh_*/*.glb' '/assets/tex/*.jpg'; cd ..
-          mkdir -p shibuya/cars && cp hc/vehicles.json shibuya/cars/ && cp -r hc/assets/veh_* shibuya/cars/ && cp hc/assets/tex/*.jpg shibuya/tex/
+          cd hc && git sparse-checkout set --no-cone '/assets/tex/*.jpg'; cd ..
+          cp hc/assets/tex/*.jpg shibuya/tex/
       - name: Build and render
         env: { MODE: "${{ matrix.mode }}", SAMPLES: "${{ inputs.samples }}", VIEWS: "${{ inputs.views }}", WIDTH: "${{ inputs.width }}" }
         run: |
