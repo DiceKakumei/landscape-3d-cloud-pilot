@@ -67,7 +67,7 @@ elif kind == 'asset':                                                         # 
     for c in root.children:
         i = list(root.children).index(c)
         for o in c.objects: o.location = (-(i % 10) * .95 + (i // 10 % 2) * .47, -(i // 10) * 1.3, 0); o.hide_render = not o.name.endswith('立ち')
-    shot('01_naname', (1.6, 10.5, 2.7), (-4.1, -1.2, .80), 1600, 900, lens=50)
+    shot('01_naname', (1.6, 10.5, 2.7), (-3.75, -1.2, .80), 1600, 900, lens=45)
     for n, y in (('02_shomen', 0), ('03_yoko', math.pi / 2), ('04_ushiro', math.pi)):
         for c in root.children:
             i = list(root.children).index(c)
