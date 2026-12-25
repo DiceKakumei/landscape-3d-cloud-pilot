@@ -30,10 +30,12 @@ def paint(ob, col):
 
 bpy.ops.mesh.primitive_plane_add(size=200)
 paint(bpy.context.object, (.9, .9, .9))
+columns = []
 for i, col in enumerate(COLORS.values()):
     bpy.ops.mesh.primitive_cylinder_add(vertices=128, radius=.6, depth=2.6, location=((i - 2) * 2.5, 0, 1.3))
     bpy.ops.object.shade_smooth_by_angle()
     paint(bpy.context.object, col)
+    columns.append(bpy.context.object)
 to_sun = Vector((-math.sin(math.radians(60)), -math.cos(math.radians(60)), math.tan(math.radians(40))))
 bpy.ops.object.light_add(type="SUN", rotation=to_sun.to_track_quat("Z", "Y").to_euler())
 bpy.context.object.data.energy, bpy.context.object.data.angle = 4.5, .01
@@ -88,4 +90,23 @@ r.engine, sc.cycles.samples, sc.cycles.use_denoising = "CYCLES", 16, True
 look.disable(sc)
 d = shot("c4_Cycles.png", **{"色相のずらし": 1.0, "暖色と寒色の光": 0.0, "影の範囲": .5})
 assert 140 < d["黄緑"]["影"][0] < 190, d["黄緑"]
+look.disable(sc)
+r.engine = "BLENDER_EEVEE"
+
+# 同じ5色のまま、形を 立方体・円柱・球・円すい・ドーナツ に替えて描く
+M = bpy.ops.mesh
+for ob, make, z in zip(columns, (lambda: M.primitive_cube_add(size=1.5, rotation=(0, 0, .6)), None, lambda: M.primitive_uv_sphere_add(segments=96, ring_count=48, radius=.95),
+                                 lambda: M.primitive_cone_add(vertices=128, radius1=.9, depth=2.2), lambda: M.primitive_torus_add(major_segments=96, minor_segments=48, major_radius=.7, minor_radius=.32)),
+                       (.75, 1.3, .95, 1.1, .32)):
+    if make:
+        make()
+        new = bpy.context.object
+        bpy.ops.object.shade_smooth_by_angle()
+        new.data.materials.append(ob.data.materials[0])
+        new.location = ob.location.x, 0, z
+        bpy.data.objects.remove(ob)
+for name, k in (("s1_同系色だけ.png", (0.0, 0.0)), ("s2_色相をずらす.png", (1.0, 0.0)), ("s3_オーバーレイも.png", (1.0, 1.0))):
+    look.enable(sc, **CLEAN, **dict(zip(("色相のずらし", "暖色と寒色の光"), k)))
+    r.filepath = os.path.join(out, name)
+    bpy.ops.render.render(write_still=True)
 print("OK: 色相のずらし・暖色と寒色の光")
