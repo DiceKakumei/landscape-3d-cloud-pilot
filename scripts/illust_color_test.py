@@ -124,10 +124,11 @@ for ob, make, z in zip(columns, (lambda: M.primitive_cube_add(size=1.5, rotation
         new.location = ob.location.x, 0, z
         bpy.data.objects.remove(ob)
 cols = list(COLORS.values())
-for name, k, over, use in (("s1_同系色だけ.png", 0.0, 0.0, cols), ("s2_色相をずらす.png", 1.0, 0.0, cols), ("s3_オーバーレイも.png", 1.0, 1.0, cols),
-                           ("s4_基本の色だけ変更.png", 1.0, 1.0, cols[2:] + cols[:2])):
+THIN = {"線の太さ": 0.0, "線の濃さ": .35, "線のゆれ": 0.0}  # 見えるか見えないかの細い線
+for name, k, over, use, line in (("s1_同系色だけ.png", 0.0, 0.0, cols, THIN), ("s2_色相をずらす.png", 1.0, 0.0, cols, THIN), ("s3_オーバーレイも.png", 1.0, 1.0, cols, THIN), ("s3_線なし.png", 1.0, 1.0, cols, {}),
+                           ("s4_基本の色だけ変更.png", 1.0, 1.0, cols[2:] + cols[:2], THIN)):
     base(k, use)
-    look.enable(sc, **CLEAN, **{"暖色と寒色の光": over})
+    look.enable(sc, **{**CLEAN, **line, "暖色と寒色の光": over})
     r.filepath = os.path.join(out, name)
     bpy.ops.render.render(write_still=True)
 print("OK: 色相のずらし・暖色と寒色の光")

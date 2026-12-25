@@ -6,6 +6,9 @@ on:
     inputs:
       tag:
         required: true
+      quick:
+        description: "1で、色の確認だけ描く(Releaseは作らない)"
+        default: "0"
 
 permissions:
   contents: write
@@ -29,7 +32,7 @@ jobs:
       - run: |
           ./blender/blender --command extension validate addons/illust_look
           ./blender/blender --command extension build --source-dir addons/illust_look --output-filepath illust_look.zip
-          ./blender/blender --background --python-exit-code 1 --python scripts/illust_look_test.py -- illust_look.zip out
+          [ "${{ inputs.quick }}" = 1 ] || ./blender/blender --background --python-exit-code 1 --python scripts/illust_look_test.py -- illust_look.zip out
           ./blender/blender --background --factory-startup --python-exit-code 1 --python scripts/illust_color_test.py -- out
       - if: always()
         uses: actions/upload-artifact@v4
@@ -38,7 +41,8 @@ jobs:
           path: |
             out
             illust_look.zip
-      - env:
+      - if: inputs.quick != '1'
+        env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "${{ inputs.tag }}" --title "${{ inputs.tag }}" --notes "Illust Look add-on" illust_look.zip
 
