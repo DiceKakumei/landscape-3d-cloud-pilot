@@ -56,7 +56,7 @@ MATS = [o.data.materials[0] for o in columns]
 
 def base(k, cols=COLORS.values()):
     for m, col in zip(MATS, cols):
-        look.set_color(m, col, **{"明るさの基準": .75, "色相のずらし": k})
+        look.set_color(m, col, **{"明るさの基準": .75, "光になる割合": 1.55, "色相のずらし": k})
 
 
 def shot(name, **sliders):
@@ -76,7 +76,7 @@ def shot(name, **sliders):
     got = {}
     for i, k in enumerate(COLORS):
         x = (i - 2) * 2.5
-        got[k] = {n: at((x + .6 * math.sin(a), -.6 * math.cos(a), 1.3)) for n, a in (("光", -.8), ("地", 0), ("影", .8))}
+        got[k] = {n: at((x + .6 * math.sin(a), -.6 * math.cos(a), 1.3)) for n, a in (("光", -1.05), ("地", 0), ("影", .8))}
     got["床の影"] = at((2 * 2.5 + 1.3, .75, 0))
     print(name, got, flush=True)
     return got
@@ -124,7 +124,7 @@ for ob, make, z in zip(columns, (lambda: M.primitive_cube_add(size=1.5, rotation
         new.location = ob.location.x, 0, z
         bpy.data.objects.remove(ob)
 cols = list(COLORS.values())
-THIN = {"線の太さ": 0.0, "線の濃さ": .35, "線のゆれ": 0.0}  # 見えるか見えないかの細い線
+THIN = {"線の太さ": 0.0, "線の濃さ": .4, "線のゆれ": 4.0, "線の強弱": .7}  # 見えるか見えないかの細い線
 for name, k, over, use, line in (("s1_同系色だけ.png", 0.0, 0.0, cols, THIN), ("s2_色相をずらす.png", 1.0, 0.0, cols, THIN), ("s3_オーバーレイも.png", 1.0, 1.0, cols, THIN), ("s3_線なし.png", 1.0, 1.0, cols, {}),
                            ("s4_基本の色だけ変更.png", 1.0, 1.0, cols[2:] + cols[:2], THIN)):
     base(k, use)

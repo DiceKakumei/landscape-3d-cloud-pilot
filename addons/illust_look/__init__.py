@@ -46,6 +46,7 @@ SLIDERS = {
     "線の濃さ": (1.0, 0, 1, "0で線なし"),
     "細い線の濃さ": (.55, 0, 1, "浅い段差に引く線"),
     "線のゆれ": (14.0, 0, 60, "手で描いたような線のぶれ"),
+    "線の強弱": (0.0, 0, 1, "線の太さ・濃さのむら。0で均一"),
     "太い線の段差": (.02, 0, 1, "カメラからの距離に対する割合。小さいほど線が増える"),
     "細い線の段差": (.005, 0, 1, "カメラからの距離に対する割合。小さいほど線が増える"),
     "角の線": (1.1, .1, 6, "面の向きの変化。小さいほど線が増える"),
@@ -74,6 +75,7 @@ PAINT_SLIDERS = {
 COLOR_SLIDERS = {
     "色相のずらし": (1.0, 1, "0で同じ色の濃淡だけ。1で、光の面を暖色へ、影の面を青へ寄せる"),
     "影の暗さ": (.5, 1, "光が当たらない面をどれだけ暗くするか"),
+    "境目のゆれ": (.2, 1, "光・中間・影の境目を、手で塗ったように少し曲げる。0でまっすぐ"),
     "明るさの基準": PAINT_SLIDERS["明るさの基準"],
     "影になる割合": (.6, 10, "基準の何倍より暗い面を、光が当たらない面とするか"),
     "光になる割合": (1.5, 10, "基準の何倍より明るい面を、光が当たる面とするか"),
@@ -236,6 +238,8 @@ def build():
     wob = node("ShaderNodeVectorMath", "", {0: wob, 1: (.5, .5, .5)}, operation="SUBTRACT").outputs[0]
     wob = node("ShaderNodeVectorMath", "", {0: wob, 1: size2(calc("MULTIPLY", I["線のゆれ"], px))}, operation="MULTIPLY").outputs[0]
     line = node("CompositorNodeDisplace", "線を揺らす", {"Image": line, "Displacement": wob}).outputs[0]
+    press = step(node("ShaderNodeTexNoise", "筆圧", {"Vector": uv, "Scale": 14.0, "Detail": 1.0}).outputs[0], .5, .35)
+    line = calc("MULTIPLY", line, calc("SUBTRACT", 1.0, calc("MULTIPLY", press, I["線の強弱"])))
     line = calc("MULTIPLY", line, I["線の濃さ"], clamp=True)
 
     out = node("NodeGroupOutput", "出力")
@@ -289,7 +293,13 @@ def build_paint(from_color=False):
     base = calc("MAXIMUM", I["明るさの基準"], 1e-4)
 
     # 白い面に当たる光を測り、段に分ける
-    light = node("ShaderNodeShaderToRGB", {0: node("ShaderNodeBsdfDiffuse", {"Color": (1, 1, 1, 1)}).outputs[0]}).outputs
+    white = node("ShaderNodeBsdfDiffuse", {"Color": (1, 1, 1, 1)})
+    if from_color:  # 面の向きをゆるく乱すと、境目だけが曲がる。落ちた影のふちには効かない
+        wob = node("ShaderNodeTexNoise", {"Vector": node("ShaderNodeTexCoord").outputs["Generated"], "Scale": 3.0, "Detail": 1.0}).outputs[1]
+        wob = node("ShaderNodeVectorMath", {0: wob, 1: (.5, .5, .5)}, operation="SUBTRACT").outputs[0]
+        wob = node("ShaderNodeVectorMath", {0: node("ShaderNodeNewGeometry").outputs["Normal"], 1: scale(wob, I["境目のゆれ"])}, operation="ADD").outputs[0]
+        g.links.new(node("ShaderNodeVectorMath", {0: wob}, operation="NORMALIZE").outputs[0], white.inputs["Normal"])
+    light = node("ShaderNodeShaderToRGB", {0: white.outputs[0]}).outputs
     v = value(light["Color"])
     tone = calc("DIVIDE", v, base)
 
