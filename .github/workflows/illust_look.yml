@@ -30,6 +30,7 @@ jobs:
           ./blender/blender --command extension validate addons/illust_look
           ./blender/blender --command extension build --source-dir addons/illust_look --output-filepath illust_look.zip
           ./blender/blender --background --python-exit-code 1 --python scripts/illust_look_test.py -- illust_look.zip out
+          ./blender/blender --background --factory-startup --python-exit-code 1 --python scripts/illust_color_test.py -- out
       - if: always()
         uses: actions/upload-artifact@v4
         with:

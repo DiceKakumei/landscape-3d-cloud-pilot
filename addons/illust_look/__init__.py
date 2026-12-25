@@ -10,6 +10,7 @@ Cycles: 材質は触らず、コンポジットで塗り直す(Shader to RGB が
 塗り: 拡散光のパスを平均で割って段に分け、拡散色のパスに掛け直す(セル塗り)
 金属: 光沢のパスを桑原フィルターでならして段に分ける
 筆  : 塗りの全体に異方性の桑原フィルターと、絵の具のむら
+色  : 影は青へ、光は暖色へ色相を回す(色相のずらし)。その上に、光は暖色・影は寒色をオーバーレイで重ねる(暖色と寒色の光)
 線  : 1/深度のラプラシアン(平らな面では0になる)と、法線のSobel → 太らせる → ノイズで揺らす
 
 「イラスト塗り」ノードは単体でも使える: シェーダーエディタの 追加(Shift+A) >「イラスト塗り」。
@@ -20,16 +21,22 @@ Cycles: 材質は触らず、コンポジットで塗り直す(Shader to RGB が
 
 スクリプトから使うとき: import illust_look; illust_look.enable(scene, 影の濃さ=.6)
 """
+import math
+
 import bpy
 
 GROUP, TREE, BACKUP, PAINT = "イラスト調", "イラスト調の出力", "illust_look_previous", "イラスト塗り"
 OUTLINE, INK, INK_COLOR = "イラスト調の輪郭線", "illust_look_ink", (.012, .014, .045)
+LIGHT = "illust_light"  # 材質側の塗り分けをコンポジットへ渡すAOV。光=1、影=-1、中間=0
+# 「色相のずらし」の行き先と最大の回転(色相は0〜1)。https://youtu.be/PbnemKNwERU の画面の色を測って決めた
+COOL_HUE, WARM_HUE, TURN = 235 / 360, 50 / 360, 50 / 360
+WARM, COOL = (.992, .718, .561, 1), (.290, .467, .784, 1)  # オーバーレイの色(sRGBの値のまま)。同じ動画の値
 OLD = {"Diffuse Direct": "DiffDir", "Diffuse Indirect": "DiffInd", "Diffuse Color": "DiffCol", "Glossy Direct": "GlossDir",
        "Glossy Indirect": "GlossInd", "Glossy Color": "GlossCol", "Emission": "Emit", "Depth": "Z"}
 PASSES = [("Image", (0, 0, 0, 1)), ("Depth", 1.0), ("Normal", (0, 0, 1)),
           ("Diffuse Direct", (0, 0, 0, 1)), ("Diffuse Indirect", (0, 0, 0, 1)), ("Diffuse Color", (0, 0, 0, 1)),
           ("Glossy Direct", (0, 0, 0, 1)), ("Glossy Indirect", (0, 0, 0, 1)), ("Glossy Color", (0, 0, 0, 1)),
-          ("Emission", (0, 0, 0, 1)), ("Denoising Albedo", (0, 0, 0, 1)), ("Denoising Normal", (0, 0, 0))]
+          ("Emission", (0, 0, 0, 1)), (LIGHT, 0.0), ("Denoising Albedo", (0, 0, 0, 1)), ("Denoising Normal", (0, 0, 0))]
 # 名前: (初期値, 最小, 最大, 説明)
 SLIDERS = {
     "線の太さ": (3.0, 0, 20, "横2880の画像での画素数。解像度に合わせて自動で変わる"),
@@ -44,20 +51,23 @@ SLIDERS = {
     "筆の大きさ": (7.0, 0, 40, "桑原フィルターの大きさ。大きいほど遅い"),
     "絵の具のむら": (.4, 0, 2, "色の濃淡のむら"),
     "彩度": (1.35, 0, 3, "1で元の色"),
+    "色相のずらし": (0.0, 0, 1, "影を青へ、光を暖色へ寄せて色数を増やす。元の色の印象は残る"),
+    "暖色と寒色の光": (0.0, 0, 1, "光の部分に暖色、影の部分に寒色を、ぼかしてオーバーレイで重ねる"),
     "コンポジットで塗る": (1.0, 0, 1, "0にすると、描いた絵の塗りをそのまま使う(EEVEEで材質側が塗るとき)"),
 }
 
 
-# 「イラスト塗り」ノードのつまみ。名前: (初期値, 最大, 説明)。最初の4つは、パネルから全部の材質をまとめて変えられる
+# 「イラスト塗り」ノードのつまみ。名前: (初期値, 最大, 説明)。最初の5つは、パネルから全部の材質をまとめて変えられる
 PAINT_SLIDERS = {
     "明るさの基準": (.8, 10, "日なたの明るさ。影だらけになるなら下げ、影が出ないなら上げる"),
     "影になる割合": (.6, 1, "基準の何倍より暗い所を影にするか"),
     "影の暗さ": (.5, 1, "影の段をどれだけ暗くするか"),
     "仕上がりの明るさ": (.9, 10, "日なたを塗る明るさ"),
+    "色相のずらし": (0.0, 1, SLIDERS["色相のずらし"][3]),
     "金属の照り": (0.0, 1, "映り込みを3段の明るさに分ける。金属は1、ふつうの物は0"),
     "そのまま通す": (0.0, 1, "1で塗り分けない。光る物・ガラスのように、当たる光で明るさが決まらない物に使う"),
 }
-SHARED = list(PAINT_SLIDERS)[:4]
+SHARED = list(PAINT_SLIDERS)[:5]
 
 
 def _sock(socks, name):
@@ -65,6 +75,31 @@ def _sock(socks, name):
         for s in socks:
             if s.name == n and s.enabled:
                 return s
+
+
+def _group(name, make, sliders):
+    """ノードグループを返す。無ければ作る。前の版で保存したファイルの、つまみが足りないものは名前を変えて残し、作り直す"""
+    g = bpy.data.node_groups.get(name)
+    if g and all(k in g.interface.items_tree for k in sliders):
+        return g
+    if g:
+        g.name = name + "(旧)"
+    return make()
+
+
+def turn_hue(node, kind, c, shade, lit, k, **props):
+    """影(shade)の色相を青へ、光(lit)の色相を暖色へ回す。差の sin に比例させるので、行き先の反対側の色でも急に飛ばない"""
+    def calc(op, a, b=0.0):
+        return node("ShaderNodeMath", {0: a, 1: b}, operation=op).outputs[0]
+
+    def pull(to, mask):
+        return calc("MULTIPLY", calc("SINE", calc("MULTIPLY", calc("SUBTRACT", to, h), math.tau)), mask)
+
+    h, s, v = node(kind + "SeparateColor", {0: c}, **props).outputs[:3]
+    turn = calc("MULTIPLY", calc("ADD", pull(COOL_HUE, shade), pull(WARM_HUE, lit)), calc("MULTIPLY", k, TURN))
+    s = calc("MULTIPLY", s, calc("SUBTRACT", 1.0, calc("MULTIPLY", calc("MULTIPLY", lit, k), .3)))
+    v = calc("MULTIPLY", v, calc("SUBTRACT", 1.0, calc("MULTIPLY", calc("MULTIPLY", shade, k), .4)))
+    return node(kind + "CombineColor", {0: calc("FRACT", calc("ADD", h, turn)), 1: s, 2: v}, **props).outputs[0]
 
 
 def build():
@@ -143,6 +178,8 @@ def build():
     band = calc("ADD", band, calc("MULTIPLY", step(tone, 1.45, .04), .5))
     band = calc("ADD", band, calc("MULTIPLY", step(tone, 2.6, .05), .9))
     paint = mix(1.0, I["Diffuse Color"], mix(1.0, light, gray(calc("DIVIDE", band, tone)), "MULTIPLY"), "MULTIPLY")
+    shade, lit = calc("SUBTRACT", 1.0, step(tone, I["影の範囲"], .05)), step(tone, 1.45, .04)
+    paint = turn_hue(lambda kind, inputs, **p: node(kind, "", inputs, **p), "CompositorNode", paint, shade, lit, I["色相のずらし"], mode="HSV")
 
     # ---- 金属の照り ----
     gloss = clean(mix(1.0, I["Glossy Color"], mix(1.0, I["Glossy Direct"], I["Glossy Indirect"], "ADD"), "MULTIPLY"))
@@ -160,6 +197,16 @@ def build():
     blot = node("ShaderNodeTexNoise", "絵の具のむら", {"Vector": uv, "Scale": 9.0, "Detail": 5.0, "Roughness": .6}).outputs[0]
     paint = mix(1.0, paint, gray(calc("ADD", 1.0, calc("MULTIPLY", calc("SUBTRACT", blot, .5), I["絵の具のむら"]))), "MULTIPLY")
     paint = node("CompositorNodeHueSat", "彩度", {"Image": paint, "Saturation": I["彩度"]}).outputs[0]
+
+    # ---- 暖色と寒色の光(オーバーレイ)。お絵かきソフトと同じ結果になるよう、sRGBに近い明るさに直してから重ねる ----
+    side = calc("ADD", I[LIGHT], calc("MULTIPLY", I["コンポジットで塗る"], calc("SUBTRACT", calc("SUBTRACT", lit, shade), I[LIGHT])))
+    side = node("CompositorNodeBlur", "エアブラシ", {"Image": side, "Size": size2(calc("MULTIPLY", px, 120.0))}).outputs[0]
+    side = calc("MULTIPLY", side, I["暖色と寒色の光"])
+    paint = node("ShaderNodeGamma", "", {0: paint, 1: 1 / 2.2}).outputs[0]
+    paint = mix(calc("MAXIMUM", side, 0.0), paint, WARM, "OVERLAY")
+    paint = mix(calc("MAXIMUM", calc("MULTIPLY", side, -1.0), 0.0), paint, COOL, "OVERLAY")
+    paint = node("ShaderNodeGamma", "", {0: paint, 1: 2.2}).outputs[0]
+
     # 面が無い所(空・背景)は塗り直しようがないので、元の絵をそのまま使う。深度の「遠い」の値はエンジンで違うので法線で見分ける
     size = node("ShaderNodeVectorMath", "面があるか", {0: I["Normal"]}, operation="LENGTH")
     paint = mix(calc("LESS_THAN", _sock(size.outputs, "Value"), .1), paint, I["Image"])
@@ -243,6 +290,10 @@ def build_paint():
     gain = calc("MINIMUM", calc("DIVIDE", lit, v), calc("MAXIMUM", 1.0, calc("DIVIDE", lit, own)))
     gain = calc("ADD", gain, calc("MULTIPLY", calc("SUBTRACT", 1.0, gain), I["そのまま通す"]))
     fill = scale(seen["Color"], gain)
+    own_light = calc("SUBTRACT", 1.0, I["そのまま通す"])  # 光る物・ガラスには色の細工をしない
+    shade, lit = calc("SUBTRACT", 1.0, step(tone, I["影になる割合"])), step(tone, 1.5)
+    fill = turn_hue(node, "ShaderNode", fill, shade, lit, calc("MULTIPLY", I["色相のずらし"], own_light), mode="HSV")
+    node("ShaderNodeOutputAOV", {"Value": calc("MULTIPLY", calc("SUBTRACT", lit, shade), own_light)}, aov_name=LIGHT)
     # 金属は映り込みの明るさを3段に
     s = calc("DIVIDE", own, base)
     glint = calc("ADD", calc("ADD", .45, calc("MULTIPLY", step(s, .35), .4)), calc("MULTIPLY", step(s, 1.2), 1.1))
@@ -262,7 +313,7 @@ def build_paint():
 def add_paint(nt, source=None):
     """ノードツリー nt に「イラスト塗り」を足す。source(シェーダーの出力ソケット)を渡すと、そのすぐ後ろに挟む"""
     n = nt.nodes.new("ShaderNodeGroup")
-    n.node_tree, n.width = bpy.data.node_groups.get(PAINT) or build_paint(), 200
+    n.node_tree, n.width = _group(PAINT, build_paint, PAINT_SLIDERS), 200
     if source:
         b = source.node
         n.location = b.location.x + b.width + 40, b.location.y
@@ -316,10 +367,11 @@ def unpaint_materials():
 
 def set_paint(name, v):
     """つまみを、全部の材質でそろえる。このあと足すノードの初期値にもなる"""
-    g = bpy.data.node_groups.get(PAINT) or build_paint()
+    g = _group(PAINT, build_paint, PAINT_SLIDERS)
     next(i for i in g.interface.items_tree if i.name == name).default_value = v
     for _, n in paint_nodes():
-        n.inputs[name].default_value = v
+        if name in n.inputs:  # 前の版のノードには無いつまみがある
+            n.inputs[name].default_value = v
 
 
 def build_outline():
@@ -412,6 +464,9 @@ def enable(scene, **sliders):
             setattr(vl, f"use_pass_{p}", True)
         if hasattr(vl, "cycles"):
             vl.cycles.denoising_store_passes = True
+        if LIGHT not in vl.aovs:
+            a = vl.aovs.add()
+            a.name, a.type = LIGHT, "VALUE"
     if n is None:
         before = scene.compositing_node_group
         if before:
@@ -421,7 +476,7 @@ def enable(scene, **sliders):
         t.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
         scene.compositing_node_group = t
         n = t.nodes.new("CompositorNodeGroup")
-        n.node_tree, n.width = bpy.data.node_groups.get(GROUP) or build(), 240
+        n.node_tree, n.width = _group(GROUP, build, SLIDERS), 240
         rl, out = t.nodes.new("CompositorNodeRLayers"), t.nodes.new("NodeGroupOutput")
         rl.scene, rl.location, out.location = scene, (-400, 0), (400, 0)
         for name, _ in PASSES:
@@ -439,7 +494,7 @@ def enable(scene, **sliders):
             set_paint(k, v)
             if hasattr(scene, "illust_look"):  # パネルの表示もそろえる
                 setattr(scene.illust_look, f"p{SHARED.index(k)}", v)
-        else:
+        if k in SLIDERS or k not in PAINT_SLIDERS:
             n.inputs[k].default_value = v
     return n
 
@@ -554,7 +609,7 @@ class ILLUST_OT_reset(bpy.types.Operator):
         return look_node(context.scene) is not None
 
     def execute(self, context):
-        first = {k: v[0] for k, v in SLIDERS.items() if k != "コンポジットで塗る"}
+        first = {k: v[0] for k, v in SLIDERS.items() if k != "コンポジットで塗る" and k in look_node(context.scene).inputs}
         if paint_nodes():
             first.update({k: PAINT_SLIDERS[k][0] for k in SHARED})
         enable(context.scene, **first)
@@ -579,7 +634,7 @@ class ILLUST_PT_panel(bpy.types.Panel):
             for i in range(len(SHARED)):
                 col.prop(context.scene.illust_look, f"p{i}")
         for k in ("線の色", *SLIDERS):
-            if own and k in ("影の濃さ", "影の範囲"):  # 材質側が塗るときは効かない
+            if k not in n.inputs or own and k in ("影の濃さ", "影の範囲", "色相のずらし"):  # 前の版のノードに無い。または、材質側が塗るときは効かない
                 continue
             col.prop(n.inputs[k], "default_value", text=k)
         lay.operator("illust_look.reset", icon="LOOP_BACK")

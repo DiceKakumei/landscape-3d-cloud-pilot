@@ -3,7 +3,7 @@
 使い方: blender --background --python steam_city.py -- <out.png> <幅px> <サンプル> <ref|alt> [保存する.blend]
 外部素材なし(すべてbpyの手続き生成)。仕上げはアドオン illust_look。もやは線画の上から重ねるので、輪郭線ごと消える。
 """
-import bpy, math, random, sys, time
+import bpy, json, math, os, random, sys, time
 from contextlib import contextmanager
 from mathutils import Matrix, Vector
 
@@ -1100,7 +1100,7 @@ sc.view_settings.view_transform = "Standard"
 for k, t in (("fog_a", "VALUE"), ("haze_a", "VALUE"), ("fog_c", "COLOR")):
     a = sc.view_layers[0].aovs.add(); a.name = k; a.type = t
 import illust_look
-look = illust_look.enable(sc, **{"線の色": (.022, .014, .008, 1), "線の太さ": 0.0, "細い線の濃さ": .45, "線のゆれ": 5.0, "太い線の段差": .05, "細い線の段差": .012, "角の線": 1.9, "影の濃さ": .46, "影の範囲": .62, "筆の大きさ": 4.0, "絵の具のむら": .35, "彩度": 1.02})
+look = illust_look.enable(sc, **{"線の色": (.022, .014, .008, 1), "線の太さ": 0.0, "細い線の濃さ": .45, "線のゆれ": 5.0, "太い線の段差": .05, "細い線の段差": .012, "角の線": 1.9, "影の濃さ": .46, "影の範囲": .62, "筆の大きさ": 4.0, "絵の具のむら": .35, "彩度": 1.02, **json.loads(os.environ.get("LOOK") or "{}")})
 t = sc.compositing_node_group; rl = next(n for n in t.nodes if n.type == "R_LAYERS"); img = look.outputs["Image"]
 for fac, col in (("fog_a", rl.outputs["fog_c"]), ("haze_a", (*HAZE, 1))):          # 線画の上に 谷の霧 → 遠くのもや
     m = t.nodes.new("ShaderNodeMix"); m.data_type = "RGBA"; t.links.new(rl.outputs[fac], m.inputs[0]); t.links.new(img, m.inputs[6]); img = m.outputs[2]

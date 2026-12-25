@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "illust_look"
-version = "1.0.0"
+version = "1.1.0"
 name = "Illust Look"
 tagline = "Render any scene as an illustration with compositor nodes"
 maintainer = "DiceKakumei"
