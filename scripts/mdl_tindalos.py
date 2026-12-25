@@ -78,7 +78,7 @@ def skull(bm):   # くさび形の頭。上から見て三角、横から見て�
         bar(bm, H(s * .025, -.17, .024), H(s * .082, .0, .058), .012, .021, .8, 4, HD @ V(SZ)); bar(bm, H(s * .080, .0, .0), H(s * .034, -.20, -.028), .022, .011, .8, 4, HD @ V(SZ))   # 眉とほお骨
         spike(bm, H(s * .060, .06, .055), HD @ V((s * .55, .9, .75)), .150, .030); spike(bm, H(s * .078, .05, .0), HD @ V((s * .9, .9, .05)), .100, .024)      # 後ろへ流れるとげ
         bar(bm, H(s * .064, .03, -.030), H(s * .058, -.01, -.100), .026, .020, .7, 4, HD @ V(SY)); bar(bm, H(s * .058, -.01, -.100), H(s * .010, -.25, -.178), .019, .010, .8, 4, HD @ V(SZ))   # 大きく開いた下あご
-    bar(bm, H(0, -.05, -.118), H(0, -.24, -.176), .040, .012, .3, 4, HD @ V(SX))
+    bar(bm, H(0, -.05, -.118), H(0, -.24, -.176), .040, .012, .3, 4, HD @ V(SX)); bar(bm, H(0, .07, .0), H(0, .01, -.105), .062, .050, .75, 6, HD @ V(SX))   # のど(頭の後ろをふさぐ)
 
 
 def teeth(bm):
@@ -118,4 +118,4 @@ if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     o, names = fuse("tindalos", [("torso", torso), ("rib", ribs), ("spine", spines), ("neck", neck), ("leg", legs), ("paw", lambda b: paws(b, 0)), ("claw", lambda b: paws(b, 1)), ("tail", tail), ("skull", skull), ("tooth", teeth)], .0036, 2, disp)
     paint_obj(o, col(names))
-    finish(o, [(part("tongue", tongue), (150, 92, 130), 0), (part("eye", eye), (120, 220, 255), 3), (part("slime", slime), (70, 170, 255), .8)], rough=.5)
+    finish(o, [(part("tongue", tongue), (92, 70, 104), 0), (part("eye", eye), (120, 220, 255), 3), (part("slime", slime), (70, 170, 255), .8)], rough=.5)

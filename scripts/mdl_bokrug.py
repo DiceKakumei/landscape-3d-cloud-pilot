@@ -17,28 +17,28 @@ def torso(bm):
 
 
 def head(bm):   # 横に広く平たい、イモリに似た頭
-    ball(bm, (0, -.04, T + .735), .105, (1.18, 1.05, .80)); tb(bm, [(0, -.06, T + .735), (0, -.17, T + .722), (0, -.255, T + .705)], prof(.098, .088, .062), n=40, segs=32, flat=.62, side=SX)
+    ball(bm, (0, -.04, T + .735), .105, (1.18, 1.05, .80)); tb(bm, [(0, -.06, T + .735), (0, -.17, T + .722), (0, -.255, T + .705)], prof(.112, .106, .084), n=40, segs=32, flat=.50, side=SX)
     for s in (-1, 1): tb(bm, [(s * .045, -.255, T + .735), (s * .062, -.17, T + .775), (s * .088, -.08, T + .805), (s * .098, -.01, T + .780)], prof(.010, .018, .022, .012), n=30, segs=14, side=SX); ball(bm, (s * .024, -.292, T + .728), .012)
 
 
 def jaw(bm):
-    tb(bm, [(0, -.03, T + .672), (0, -.14, T + .642), (0, -.225, T + .632)], prof(.084, .074, .050), n=40, segs=32, flat=.42, side=SX); ball(bm, (0, -.08, T + .625), .060, (1.1, 1.1, .8))
+    tb(bm, [(0, -.03, T + .672), (0, -.14, T + .642), (0, -.225, T + .632)], prof(.098, .092, .070), n=40, segs=32, flat=.42, side=SX); ball(bm, (0, -.08, T + .625), .060, (1.1, 1.1, .8))
 
 
 def eyes(bm):
-    for s in (-1, 1): ball(bm, (s * .088, -.095, T + .772), .031)
+    for s in (-1, 1): ball(bm, (s * .094, -.090, T + .778), .034)
 
 
 def teeth(bm):
     for s in (-1, 1):
-        for i in range(6): y = -.262 + i * .030; x = s * (.034 + .011 * i); tube(bm, [(x, y, T + .700), (x, y - .003, T + .684), (x, y - .002, T + .664)], prof(.0085, .006, .001), n=8, segs=10, side=SX)
+        for i in range(6): y = -.262 + i * .030; x = s * (.058 + .0085 * i); tube(bm, [(x, y, T + .700), (x, y - .003, T + .684), (x, y - .002, T + .664)], prof(.0085, .006, .001), n=8, segs=10, side=SX)
 
 
 def crest(bm):   # 頭から尾の付け根まで、ぎざぎざの背びれ
-    P = L.catmull([V((0, -.03, T + .80))] + [V(p) + V((0, .10, .02)) for p in SPINE[::-1]], 13)
+    P = L.catmull([V((0, -.03, T + .80))] + [V(p) + V((0, .10, .02)) for p in SPINE[::-1]], 40)
     for i, p in enumerate(P):
-        a = .5 + .5 * math.sin(math.pi * i / 12); d = V((0, .55, .85 - i * .055)).normalized()
-        tube(bm, [p - d * .05, p + d * .03 * a, p + d * (.055 + .075 * a)], prof(.040, .030, .003), n=24, segs=16, flat=.34, side=SY)
+        a = .5 + .5 * math.sin(math.pi * i / 39); d = V((0, .55, .85 - i * .018)).normalized()
+        tube(bm, [p - d * .05, p + d * .03 * a, p + d * (.035 + .065 * a) * (1 + .38 * math.cos(i * 2 * math.pi / 4.9))], prof(.020, .016, .007), n=24, segs=14, flat=.75, side=SY)
     for s in (-1, 1):   # 頬の後ろの、えらのひれ
         for k, (y, z) in enumerate(((.115, .050), (.135, -.010), (.105, -.065))): b = V((s * .095, -.01, T + .715 - k * .018)); tube(bm, [b, b + V((s * .055, .03, z * .5)), b + V((s * .125, .055, z))], prof(.022, .019, .002), n=24, segs=14, flat=.55, side=SY)
 
@@ -65,19 +65,19 @@ def tail(bm):   # 後ろから右へまわり、前へ巻きこむ
 def disp(p, n):
     if n in ("claw", "tooth"): return 0
     if n == "eye": return -.0030 * (abs(p.x) > 0 and abs(p.z - T - .772) < .0065)          # 横長の瞳の溝
-    if n == "crest": return .0022 * math.sin((p.z + p.y) * 210)
+    if n == "crest": return .0016 * noise.noise(p * 30)
     if n in ("torso",) and p.y < -.05 + .1 * (T + .5 - p.z) and abs(p.x) < .085: return -.0055 * (math.sin(p.z * 170) > .78)   # 腹の横板
-    return .0056 * (scales(p, 27 if n in ("torso", "leg", "tail") else 40) - .6) + .0012 * noise.noise(p * 20)
+    return (.0050 if n in ("torso", "leg", "tail") else .0026) * (scales(p, 27 if n in ("torso", "leg", "tail") else 48) - .6) - .0035 * max(0, 1 - abs(noise.noise(p * 4.3)) * 26) + .0012 * noise.noise(p * 20)
 
 
 def col(names):
     def f(p, i):
-        n = names[i]; k = .5 + .8 * noise.noise(p * 5 + V((4, 1, 8))); c = mix((96, 182, 158), (38, 112, 104), k)
-        if n not in ("claw", "tooth", "eye", "crest", "block"): c = mix((16, 58, 56), c, .3 + .7 * scales(p, 27 if n in ("torso", "leg", "tail") else 40))
+        n = names[i]; k = .5 + .8 * noise.noise(p * 5 + V((4, 1, 8))); c = mix((70, 146, 128), (26, 84, 82), k)
+        if n not in ("claw", "tooth", "eye", "crest", "block"): c = mix((16, 58, 56), c, .3 + .7 * scales(p, 27 if n in ("torso", "leg", "tail") else 48))
         if n in ("claw", "tooth"): c = (168, 214, 190)
         if n == "eye": c = (190, 226, 170) if abs(p.z - T - .772) > .0065 else (14, 40, 38)
         v = abs(noise.noise(p * 3.2 + V((7, 7, 2))))
-        if v < .022: c = mix(c, (196, 230, 208), .75)          # 白い石目
+        if v < .022: c = mix(c, (150, 200, 178), .6)          # 白い石目
         m = noise.noise(p * 11 + V((1, 9, 3))) + .55 * max(0, 1 - p.z / .22)
         return mix(c, (74, 78, 46), (m - .42) * 2.4)      # 沼の泥と苔
     return f
@@ -87,7 +87,7 @@ if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     o, names = fuse("bokrug", [("torso", torso), ("head", head), ("jaw", jaw), ("eye", eyes), ("tooth", teeth), ("crest", crest), ("leg", legs), ("toe", lambda b: toes(b, 0)), ("claw", lambda b: toes(b, 1)), ("tail", tail)], .0044, 5, disp)
     paint_obj(o, col(names))
-    b = part("block", lambda bm: (box(bm, (-.42, -.36, 0), (.42, .36, T * .55), .012), box(bm, (-.39, -.335, T * .5), (.39, .335, T + .004), .010), bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=16, use_grid_fill=True)))
+    b, _ = fuse("block", [("block", lambda bm: (box(bm, (-.42, -.36, 0), (.42, .36, T * .55), .012), box(bm, (-.39, -.335, T * .4), (.39, .335, T + .004), .010)))], .007, 1, lambda p, n: .0010 * noise.noise(p * 24) - .004 * max(0, 1 - abs(noise.noise(p * 4.3)) * 26))
     paint_obj(b, col(["block"] * len(b.data.vertices)))
     for x in L.sc().objects: x.select_set(x in (o, b))
     bpy.context.view_layer.objects.active = o; bpy.ops.object.join(); finish(o, rough=.5)

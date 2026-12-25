@@ -17,21 +17,21 @@ def torso(bm):
 
 
 def head(bm):   # 後ろへふくらむ外套膜と、せり出した眉
-    ball(bm, (0, -.055, T + .575), .098, (1.02, 1.0, .95)); ball(bm, (0, .005, T + .665), .108, (.98, 1.12, 1.05)); ball(bm, (0, .06, T + .685), .085, (.95, 1.2, .95))
-    for s in (-1, 1): tb(bm, [(s * .022, -.142, T + .612), (s * .062, -.132, T + .640), (s * .098, -.075, T + .632)], prof(.014, .020, .012), n=24, segs=14, side=SZ)
+    ball(bm, (0, -.055, T + .575), .112, (1.06, 1.0, .98)); ball(bm, (0, .005, T + .665), .130, (1.0, 1.10, 1.08)); ball(bm, (0, .06, T + .685), .105, (.98, 1.2, .95))
+    for s in (-1, 1): tb(bm, [(s * .020, -.158, T + .618), (s * .066, -.148, T + .660), (s * .118, -.080, T + .650)], prof(.012, .019, .012), n=24, segs=14, side=SZ)
     for s in (-1, 1): ball(bm, (s * .100, -.02, T + .555), .030, (.7, 1, 1.2))
 
 
 def eyes(bm):
-    for s in (-1, 1): ball(bm, (s * .060, -.128, T + .600), .0215)
+    for s in (-1, 1): ball(bm, (s * .066, -.140, T + .612), .031)
 
 
 def feelers(bm):   # 口のまわりから、膝をかかえる手の甲まで垂れる
-    n = 11
+    n = 9
     for i in range(n):
-        u = i / (n - 1) * 2 - 1; a = u * 1.15; x, y = .072 * math.sin(a), -.055 - .088 * math.cos(a); z = T + .545 - .012 * math.cos(a); k = .5 + .5 * math.sin(i * 2.7)
+        u = i / (n - 1) * 2 - 1; a = u * 1.15; x, y = .086 * math.sin(a), -.060 - .098 * math.cos(a); z = T + .545 - .012 * math.cos(a); k = .5 + .5 * math.sin(i * 2.7)
         ln = .20 + .05 * k; w = .018 * math.sin(i * 1.9)
-        tube(bm, [(x, y, z), (x * 1.25, y - .035, z - .045), (x * 1.5 + w, y - .038, z - ln * .55), (x * 1.65 - w, y - .045, z - ln * .85), (x * 1.75 + w * 1.5, y - .070 - .02 * k, z - ln)], prof(.021, .019, .015, .011, .005), n=60, segs=14, side=SX)
+        tube(bm, [(x, y, z), (x * 1.35, y - .030, z - .045), (x * 1.75 + w, y - .034, z - ln * .55), (x * 1.95 - w, y - .044, z - ln * .85), (x * 2.05 + w * 1.5, y - .075 - .02 * k, z - ln * .92)], prof(.0185, .0165, .0130, .0095, .0045), n=60, segs=14, side=SX)
 
 
 KNEE = lambda s: V((s * .150, -.165, T + .285)); ANK = lambda s: V((s * .135, -.165, T + .055)); HAND = lambda s: V((s * .115, -.205, T + .300))
@@ -76,14 +76,16 @@ def membrane(bm):   # 石なので厚みのある膜。小さな玉を敷きつ�
     for s in (-1, 1):
         C = wing_curves(s)
         for a, b in zip(C, C[1:]):
-            for i in range(1, 24):
+            a, b = L.catmull(list(a), 80), L.catmull(list(b), 80)
+            for i in range(1, 80):
                 g = (b[i] - a[i]).length; n = max(2, int(g / .010))
                 for j in range(1, n):
-                    v = j / n; bmesh.ops.create_icosphere(bm, subdivisions=1, radius=.0105, matrix=__import__("mathutils").Matrix.Translation(a[i].lerp(b[i], v) + V((0, .022 * math.sin(math.pi * v), 0))))
+                    v = j / n; bmesh.ops.create_icosphere(bm, subdivisions=1, radius=.0095, matrix=__import__("mathutils").Matrix.Translation(a[i].lerp(b[i], v) + V((0, .022 * math.sin(math.pi * v), 0))))
 
 
 def disp(p, n):
     if n in ("claw", "eye"): return 0
+    if n == "head": return .0040 * noise.noise(p * 16) + .0016 * noise.noise(p * 48) - .0045 * max(0, 1 - abs(noise.noise(p * 9)) * 14)   # タコのなめらかな皮と、しわ
     if n == "membrane": return .0010 * noise.noise(p * 40)
     k = {"feeler": 46, "digit": 48, "bone": 50}.get(n, 30); return .0052 * (scales(p, k) - .6) * (.55 if n in ("feeler", "digit", "bone") else 1) + .0012 * noise.noise(p * 22)
 
@@ -91,9 +93,11 @@ def disp(p, n):
 def col(names):
     def f(p, i):
         n = names[i]; k = .5 + .8 * noise.noise(p * 6 + V((2, 5, 1))); c = mix((40, 60, 50), (18, 30, 27), k)
-        if n not in ("claw", "eye", "membrane"): c = mix((10, 17, 15), c, .25 + .75 * scales(p, {"feeler": 46, "digit": 48, "bone": 50}.get(n, 30)))
+        if n == "head": c = mix((12, 20, 17), c, .2 + 9 * abs(noise.noise(p * 9)))
+        elif n not in ("claw", "eye", "membrane"): c = mix((10, 17, 15), c, .25 + .75 * scales(p, {"feeler": 46, "digit": 48, "bone": 50}.get(n, 30)))
         if n == "claw": c = (74, 92, 76)
-        g = noise.noise(p * 62); st = abs(noise.noise(V((p.x * 5, p.y * 5, p.z * 5)) + V((9, 2, 4))))
+        if n == "eye": return (196, 168, 84) if abs(p.z - T - .612) > .0055 else (12, 14, 10)
+        g = noise.noise(p * 85); st = abs(noise.noise(V((p.x * 5, p.y * 5, p.z * 5)) + V((9, 2, 4))))
         if g > .50: c = mix(c, (226, 180, 84), (g - .50) * 9)      # 金の斑点
         elif st < .016: c = mix(c, (150, 134, 76), .7)              # 筋
         return c
@@ -104,7 +108,7 @@ if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     o, names = fuse("cthulhu_idol", [("torso", torso), ("head", head), ("eye", eyes), ("feeler", feelers), ("leg", legs), ("arm", arms), ("digit", lambda b: digits(b, 0)), ("claw", lambda b: digits(b, 1)), ("bone", bones), ("membrane", membrane)], .0042, 5, disp)
     paint_obj(o, col(names))
-    b = part("block", lambda bm: (box(bm, (-.27, -.27, 0), (.27, .27, T), .010), bmesh.ops.subdivide_edges(bm, edges=bm.edges, cuts=24, use_grid_fill=True)))
+    b, _ = fuse("block", [("block", lambda bm: box(bm, (-.27, -.27, 0), (.27, .27, T), .010))], .006, 1, lambda p, n: .0008 * noise.noise(p * 30))
     paint_obj(b, col(["membrane"] * len(b.data.vertices)))
     for x in L.sc().objects: x.select_set(x in (o, b))
     bpy.context.view_layer.objects.active = o; bpy.ops.object.join(); finish(o, rough=.45)
