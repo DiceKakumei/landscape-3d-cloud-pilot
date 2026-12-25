@@ -16,6 +16,9 @@ Cycles: 材質は触らず、コンポジットで塗り直す(Shader to RGB が
 「イラスト塗り」ノードは単体でも使える: シェーダーエディタの 追加(Shift+A) >「イラスト塗り」。
 どんなシェーダー(BSDF・発光・Mix など)でも Shader に受け取り、イラスト調にして出す。Cycles では元のシェーダーがそのまま出る。
 
+色を1つ決めるだけでも塗れる: マテリアルプロパティ >「イラスト調の色」で「基本の色」を選ぶと、
+光が当たる面と当たらない面の色が自動で決まる(EEVEEだけ。Cycles では基本の色のふつうの材質になる)。
+
 輪郭線は材質ごとにも付けられる: マテリアルプロパティ >「イラスト調の輪郭線」。その材質の面だけを少しふくらませ、
 裏返して縁だけ見せる(ジオメトリノード)。コンポジットは要らず、EEVEE でも Cycles でも出る。
 
@@ -25,7 +28,7 @@ import math
 
 import bpy
 
-GROUP, TREE, BACKUP, PAINT = "イラスト調", "イラスト調の出力", "illust_look_previous", "イラスト塗り"
+GROUP, TREE, BACKUP, PAINT, COLOR = "イラスト調", "イラスト調の出力", "illust_look_previous", "イラスト塗り", "基本の色から塗る"
 OUTLINE, INK, INK_COLOR = "イラスト調の輪郭線", "illust_look_ink", (.012, .014, .045)
 LIGHT = "illust_light"  # 材質側の塗り分けをコンポジットへ渡すAOV。光=1、影=-1、中間=0
 # 「色相のずらし」の行き先と最大の回転(色相は0〜1)。https://youtu.be/PbnemKNwERU の画面の色を測って決めた
@@ -66,6 +69,14 @@ PAINT_SLIDERS = {
     "色相のずらし": (0.0, 1, SLIDERS["色相のずらし"][3]),
     "金属の照り": (0.0, 1, "映り込みを3段の明るさに分ける。金属は1、ふつうの物は0"),
     "そのまま通す": (0.0, 1, "1で塗り分けない。光る物・ガラスのように、当たる光で明るさが決まらない物に使う"),
+}
+# 「基本の色から塗る」ノードのつまみ
+COLOR_SLIDERS = {
+    "色相のずらし": (1.0, 1, "0で同じ色の濃淡だけ。1で、光の面を暖色へ、影の面を青へ寄せる"),
+    "影の暗さ": (.5, 1, "光が当たらない面をどれだけ暗くするか"),
+    "明るさの基準": PAINT_SLIDERS["明るさの基準"],
+    "影になる割合": (.6, 10, "基準の何倍より暗い面を、光が当たらない面とするか"),
+    "光になる割合": (1.5, 10, "基準の何倍より明るい面を、光が当たる面とするか"),
 }
 SHARED = list(PAINT_SLIDERS)[:5]
 
@@ -234,11 +245,14 @@ def build():
     return g
 
 
-def build_paint():
-    """シェーダーを受け取り、イラスト調にして出すノードグループ「イラスト塗り」を作って返す"""
-    g = bpy.data.node_groups.new(PAINT, "ShaderNodeTree")
-    g.interface.new_socket("Shader", in_out="INPUT", socket_type="NodeSocketShader")
-    for name, (v, hi, text) in PAINT_SLIDERS.items():
+def build_paint(from_color=False):
+    """シェーダーを受け取り、イラスト調にして出すノードグループ「イラスト塗り」を作って返す。
+    from_color: シェーダーの代わりに色を1つ受け取る「基本の色から塗る」を作る"""
+    g = bpy.data.node_groups.new(COLOR if from_color else PAINT, "ShaderNodeTree")
+    if from_color:
+        g.interface.new_socket("基本の色", in_out="INPUT", socket_type="NodeSocketColor").default_value = (.125, .552, .087, 1)
+    g.interface.new_socket("Shader", in_out="INPUT", socket_type="NodeSocketShader").hide_value = True  # from_color では、外すときに戻す元の材質
+    for name, (v, hi, text) in (COLOR_SLIDERS if from_color else PAINT_SLIDERS).items():
         s = g.interface.new_socket(name, in_out="INPUT", socket_type="NodeSocketFloat")
         s.default_value, s.min_value, s.max_value, s.description = v, 0, hi, text
     g.interface.new_socket("Shader", in_out="OUTPUT", socket_type="NodeSocketShader")
@@ -272,12 +286,29 @@ def build_paint():
         return calc("MAXIMUM", calc("MAXIMUM", calc("MAXIMUM", s[0], s[1]), s[2]), 1e-4)
 
     I = node("NodeGroupInput").outputs
-    base, finish = calc("MAXIMUM", I["明るさの基準"], 1e-4), I["仕上がりの明るさ"]
+    base = calc("MAXIMUM", I["明るさの基準"], 1e-4)
 
     # 白い面に当たる光を測り、段に分ける
     light = node("ShaderNodeShaderToRGB", {0: node("ShaderNodeBsdfDiffuse", {"Color": (1, 1, 1, 1)}).outputs[0]}).outputs
     v = value(light["Color"])
     tone = calc("DIVIDE", v, base)
+
+    def finish_up(source, paint):
+        """Cycles には Shader to RGB が無く、つないだ先は「つないでいないときの値」になる。それを0にしておき、0なら source を通す"""
+        works = node("ShaderNodeMath", {1: .5}, operation="GREATER_THAN")
+        works.inputs[0].default_value = 0
+        g.links.new(light["Alpha"], works.inputs[0])
+        g.links.new(node("ShaderNodeMixShader", {0: works.outputs[0], 1: source, 2: paint}).outputs[0], node("NodeGroupOutput").inputs[0])
+        return g
+
+    if from_color:
+        shade, lit = calc("SUBTRACT", 1.0, step(tone, I["影になる割合"])), step(tone, I["光になる割合"])
+        fill = turn_hue(node, "ShaderNode", I["基本の色"], shade, lit, I["色相のずらし"], mode="HSV")
+        fill = scale(fill, calc("ADD", calc("SUBTRACT", 1.0, calc("MULTIPLY", shade, I["影の暗さ"])), calc("MULTIPLY", lit, .35)))
+        node("ShaderNodeOutputAOV", {"Value": calc("SUBTRACT", lit, shade)}, aov_name=LIGHT)
+        return finish_up(node("ShaderNodeBsdfDiffuse", {"Color": I["基本の色"]}).outputs[0], node("ShaderNodeEmission", {0: fill}).outputs[0])
+
+    finish = I["仕上がりの明るさ"]
     band = calc("SUBTRACT", 1.0, calc("MULTIPLY", calc("SUBTRACT", 1.0, step(tone, I["影になる割合"])), I["影の暗さ"]))
     band = calc("ADD", band, calc("MULTIPLY", step(tone, 1.5), .35))
     band = calc("ADD", band, calc("MULTIPLY", step(tone, 2.8), .7))
@@ -301,13 +332,43 @@ def build_paint():
     paint = node("ShaderNodeEmission", {0: mix(I["金属の照り"], fill, metal)}).outputs[0]
     hole = node("ShaderNodeBsdfTransparent", {0: scale((1, 1, 1), calc("SUBTRACT", 1.0, seen["Alpha"]))}).outputs[0]  # 透けている分
     paint = node("ShaderNodeAddShader", {0: paint, 1: hole}).outputs[0]
-    # Cycles には Shader to RGB が無く、つないだ先は「つないでいないときの値」になる。それを0にしておき、0なら元のシェーダーを通す
-    works = node("ShaderNodeMath", {1: .5}, operation="GREATER_THAN")
-    works.inputs[0].default_value = 0
-    g.links.new(light["Alpha"], works.inputs[0])
-    works = works.outputs[0]
-    g.links.new(node("ShaderNodeMixShader", {0: works, 1: I["Shader"], 2: paint}).outputs[0], node("NodeGroupOutput").inputs[0])
-    return g
+    return finish_up(I["Shader"], paint)
+
+
+def color_node(mat):
+    """材質の「基本の色から塗る」ノード。無ければ None"""
+    return next((n for n in mat.node_tree.nodes if n.type == "GROUP" and n.node_tree and n.node_tree.name.startswith(COLOR)), None) if mat.node_tree else None
+
+
+def set_color(mat, color=None, **sliders):
+    """材質 mat を「基本の色」1つから塗る。color を省くと、初回は元の材質の色を使う。元の材質は残り、unset_color() で戻る"""
+    mat.use_nodes = True
+    nt, n = mat.node_tree, color_node(mat)
+    if n is None:
+        end = nt.get_output_node("EEVEE") or nt.nodes.new("ShaderNodeOutputMaterial")
+        src = end.inputs["Surface"].links[0].from_socket if end.inputs["Surface"].is_linked else None
+        n = nt.nodes.new("ShaderNodeGroup")
+        n.node_tree, n.width = _group(COLOR, lambda: build_paint(True), COLOR_SLIDERS), 200
+        n.location = end.location.x - 240, end.location.y
+        if src:
+            nt.links.new(src, n.inputs["Shader"])
+            if color is None and src.node.type == "BSDF_PRINCIPLED":
+                color = src.node.inputs["Base Color"].default_value
+        nt.links.new(n.outputs[0], end.inputs["Surface"])
+    if color is not None:
+        n.inputs["基本の色"].default_value = (*color[:3], 1)
+    for k, v in sliders.items():
+        n.inputs[k].default_value = v
+    return n
+
+
+def unset_color(mat):
+    n = color_node(mat)
+    src = n.inputs["Shader"].links
+    if src:
+        for to in [l.to_socket for l in n.outputs[0].links]:
+            mat.node_tree.links.new(src[0].from_socket, to)
+    mat.node_tree.nodes.remove(n)
 
 
 def add_paint(nt, source=None):
@@ -345,7 +406,7 @@ def paint_materials():
     done = {nt for nt, _ in paint_nodes()}
     for m in bpy.data.materials:
         nt = m.node_tree
-        if m.library or not nt or nt in done or m.name.startswith(OUTLINE):
+        if m.library or not nt or nt in done or m.name.startswith(OUTLINE) or color_node(m):
             continue
         ends = [b.outputs[0] for b in nt.nodes if b.type == "BSDF_PRINCIPLED" and b.outputs[0].is_linked]
         if not ends:
@@ -591,6 +652,32 @@ class ILLUST_PT_outline(bpy.types.Panel):
             col.operator("illust_look.outline_refresh", icon="FILE_REFRESH")
 
 
+class ILLUST_OT_color(bpy.types.Operator):
+    """色を1つ選ぶだけで、光が当たる面と当たらない面の色を自動で決める。もう一度押すと元の材質に戻る"""
+    bl_idname, bl_label, bl_options = "illust_look.color", "基本の色から塗る", {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        (unset_color if color_node(context.material) else set_color)(context.material)
+        return {"FINISHED"}
+
+
+class ILLUST_PT_color(bpy.types.Panel):
+    bl_idname, bl_label = "ILLUST_PT_color", "イラスト調の色"
+    bl_space_type, bl_region_type, bl_context = "PROPERTIES", "WINDOW", "material"
+
+    @classmethod
+    def poll(cls, context):
+        return context.material and not context.material.library
+
+    def draw(self, context):
+        n, col = color_node(context.material), self.layout.column()
+        col.operator("illust_look.color", text="元の材質に戻す" if n else "基本の色から塗る", icon="COLOR", depress=bool(n))
+        if n:
+            col.use_property_split = True
+            for k in ("基本の色", *COLOR_SLIDERS):
+                col.prop(n.inputs[k], "default_value", text=k)
+
+
 class ILLUST_OT_toggle(bpy.types.Operator):
     """イラスト調のコンポジットをオン・オフする。オフにすると、前のコンポジットに戻る"""
     bl_idname, bl_label, bl_options = "illust_look.toggle", "イラスト調の切り替え", {"REGISTER", "UNDO"}
@@ -640,7 +727,7 @@ class ILLUST_PT_panel(bpy.types.Panel):
         lay.operator("illust_look.reset", icon="LOOP_BACK")
 
 
-CLASSES = (ILLUST_PG_paint, ILLUST_PG_outline, ILLUST_OT_outline_refresh, ILLUST_OT_toggle, ILLUST_OT_reset, ILLUST_OT_add_paint, ILLUST_PT_panel, ILLUST_PT_outline)
+CLASSES = (ILLUST_PG_paint, ILLUST_PG_outline, ILLUST_OT_outline_refresh, ILLUST_OT_toggle, ILLUST_OT_reset, ILLUST_OT_add_paint, ILLUST_OT_color, ILLUST_PT_panel, ILLUST_PT_color, ILLUST_PT_outline)
 
 
 def register():

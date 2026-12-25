@@ -1,4 +1,4 @@
-"""「色相のずらし」と「暖色と寒色の光」の確認。https://youtu.be/PbnemKNwERU の円柱を5色で描き、色相を測る。
+"""「基本の色から塗る」「色相のずらし」「暖色と寒色の光」の確認。https://youtu.be/PbnemKNwERU の円柱を5色で描き、色相を測る。
 blender --background --factory-startup --python-exit-code 1 --python scripts/illust_color_test.py -- <出力フォルダ>"""
 import colorsys
 import math
@@ -47,7 +47,15 @@ sc.camera = bpy.context.object
 sc.camera.data.lens = 58
 r.resolution_x, r.resolution_y, r.engine = 1600, 560, "BLENDER_EEVEE"
 sc.view_settings.view_transform = "Standard"
-CLEAN = {"筆の大きさ": 0.0, "絵の具のむら": 0.0, "彩度": 1.0, "明るさの基準": .65}
+CLEAN = {"筆の大きさ": 0.0, "絵の具のむら": 0.0, "彩度": 1.0, "明るさの基準": .75}
+
+
+MATS = [o.data.materials[0] for o in columns]
+
+
+def base(k, cols=COLORS.values()):
+    for m, col in zip(MATS, cols):
+        look.set_color(m, col, **{"明るさの基準": .75, "色相のずらし": k})
 
 
 def shot(name, **sliders):
@@ -77,16 +85,25 @@ def gap(a, b):
     return abs((a - b + 180) % 360 - 180)
 
 
-a = shot("c1_同系色だけ.png", **{"色相のずらし": 0.0, "暖色と寒色の光": 0.0})
-b = shot("c2_色相をずらす.png", **{"色相のずらし": 1.0})
+base(0.0)
+a = shot("c1_同系色だけ.png", **{"暖色と寒色の光": 0.0})
+base(1.0)
+b = shot("c2_色相をずらす.png")
 c = shot("c3_オーバーレイも.png", **{"暖色と寒色の光": 1.0})
 for k in COLORS:
     assert gap(a[k]["影"][0], a[k]["地"][0]) < 6 and gap(a[k]["光"][0], a[k]["地"][0]) < 6, f"0なのに色相が動いた: {k} {a[k]}"
     assert gap(b[k]["地"][0], a[k]["地"][0]) < 6, f"元の色が変わった: {k} {b[k]}"
+    want = max(COLORS[k])
+    want = 1.055 * want ** (1 / 2.4) - .055
+    assert abs(b[k]["地"][2] - want) < .03, f"中間の面が、選んだ基本の色になっていない: {k} {b[k]} {want}"
 assert 140 < b["黄緑"]["影"][0] < 190 and 55 < b["黄緑"]["光"][0] < 90, b["黄緑"]
 assert 235 < b["ピンク"]["影"][0] < 285 and gap(b["ピンク"]["光"][0], 350) < 25, b["ピンク"]
 assert 190 < c["床の影"][0] < 240 and c["床の影"][1] > .2, f"影に寒色が乗っていない: {c['床の影']}"
 r.engine, sc.cycles.samples, sc.cycles.use_denoising = "CYCLES", 16, True
+shot("c5_基本の色_Cycles.png", **{"暖色と寒色の光": 0.0, "線の濃さ": 0.0})
+for m in MATS:
+    look.unset_color(m)
+    assert not look.color_node(m) and m.node_tree.get_output_node("EEVEE").inputs["Surface"].links[0].from_node.type == "BSDF_PRINCIPLED", "元の材質に戻らない"
 look.disable(sc)
 d = shot("c4_Cycles.png", **{"色相のずらし": 1.0, "暖色と寒色の光": 0.0, "影の範囲": .5})
 assert 140 < d["黄緑"]["影"][0] < 190, d["黄緑"]
@@ -105,8 +122,11 @@ for ob, make, z in zip(columns, (lambda: M.primitive_cube_add(size=1.5, rotation
         new.data.materials.append(ob.data.materials[0])
         new.location = ob.location.x, 0, z
         bpy.data.objects.remove(ob)
-for name, k in (("s1_同系色だけ.png", (0.0, 0.0)), ("s2_色相をずらす.png", (1.0, 0.0)), ("s3_オーバーレイも.png", (1.0, 1.0))):
-    look.enable(sc, **CLEAN, **dict(zip(("色相のずらし", "暖色と寒色の光"), k)))
+cols = list(COLORS.values())
+for name, k, over, use in (("s1_同系色だけ.png", 0.0, 0.0, cols), ("s2_色相をずらす.png", 1.0, 0.0, cols), ("s3_オーバーレイも.png", 1.0, 1.0, cols),
+                           ("s4_基本の色だけ変更.png", 1.0, 1.0, cols[2:] + cols[:2])):
+    base(k, use)
+    look.enable(sc, **CLEAN, **{"暖色と寒色の光": over})
     r.filepath = os.path.join(out, name)
     bpy.ops.render.render(write_still=True)
 print("OK: 色相のずらし・暖色と寒色の光")
