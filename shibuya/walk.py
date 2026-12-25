@@ -16,15 +16,17 @@ def inside(P, q):
 
 
 class Crowd:
-    def __init__(s, protos, blocks, sidewalks, keep, seed=7):
-        """blocks=入れない多角形、sidewalks=高さ .15 の歩道、keep=[(x, y, 半径)] カメラの前など空けておく所"""
-        s.P = protos; s.B = [(np.array(b, float), np.min(b, 0) - .4, np.max(b, 0) + .4) for b in blocks]; s.S = [np.array(p, float) for p in sidewalks]; s.K = np.array(keep, float).reshape(-1, 3); s.r = random.Random(seed); s.track = np.zeros((4096, len(T), 2)); s.n = 0; s.out = []
+    def __init__(s, protos, blocks, sidewalks, keep, seed=7, cars=()):
+        """blocks=入れない多角形、sidewalks=高さ .15 の歩道、keep=[(x, y, 半径)] カメラの前など空けておく所、cars=[(T のコマごとの車の点)]"""
+        s.P = protos; s.B = [(np.array(b, float), np.min(b, 0) - .4, np.max(b, 0) + .4) for b in blocks]; s.S = [np.array(p, float) for p in sidewalks]; s.K = np.array(keep, float).reshape(-1, 3); s.r = random.Random(seed); s.track = np.zeros((4096, len(T), 2)); s.n = 0; s.out = []; s.C = list(cars); s.Cl = np.array([q.min((0, 1)) - 1.7 for q in s.C]).reshape(-1, 2); s.Ch = np.array([q.max((0, 1)) + 1.7 for q in s.C]).reshape(-1, 2)
 
     def ok(s, q, within=None):
         if (((s.K[:, None, :2] - q) ** 2).sum(2) < np.maximum(s.K[:, 2:], .5) ** 2).any(): return False      # 点は約0.7mおきなので、細い柱も半径0.5mで避ける
         if within is not None and not inside(within, q).all(): return False
         for P, lo, hi in s.B:
             if (q.max(0) > lo).all() and (q.min(0) < hi).all() and inside(P, q).any(): return False
+        for i in np.flatnonzero((s.Cl < q.max(0)).all(1) & (s.Ch > q.min(0)).all(1)):                 # 走る車・停まっている車にぶつからない
+            if (((s.C[i] - q[:, None]) ** 2).sum(2) < 1.6 ** 2).any(): return False
         return not (np.hypot(*(s.track[:s.n] - q).transpose(2, 0, 1)) < .55).any()                 # 他の人とぶつからない
 
     def add(s, x, y, z, angs, within=None, stand=False):

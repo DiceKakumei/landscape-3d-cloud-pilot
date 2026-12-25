@@ -1,7 +1,7 @@
 """渋谷駅前の街。 背景の街ビルダー(city_kit.build_city)で街全体を作り、交差点・目印の建物・線路・首都高・看板・人・車を足す。
   blender --background --factory-startup --python shibuya_scene.py -- OUT day|night [samples] [view,view] [幅]
 座標: 原点=スクランブル交差点の中心、X=東、Y=北、Z=上、m。 地面は平ら(実際の谷の高低差は入れていない)。 地図データ: © OpenStreetMap contributors(ODbL)"""
-import bpy, json, math, os, random, sys, time
+import bpy, bmesh, json, math, os, random, sys, time
 import numpy as np
 from mathutils import Vector
 
@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import city_kit as ck
 import building_kit as bk
 import types
-import real as rl, rooms, walk, people as ppl, vehicles, props
+import real as rl, rooms, walk, traffic, people as ppl, vehicles, props
 
 ARG = sys.argv[sys.argv.index('--') + 1:]
 OUT, MODE = os.path.abspath(ARG[0]), ARG[1]
@@ -481,32 +481,36 @@ def put(me, x, y, z, rot, s=1.):
 PARKED = []
 
 
+def split(me):
+    """車の Mesh を、車体と前後の車輪(原点=車軸)に分ける -> (車体, [(車輪, y, 半径)])。タイヤの材質で車輪の位置を見つける"""
+    n = len(me.vertices); co = np.empty(n * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); ty = [i for i, m in enumerate(me.materials) if m.name.startswith('veh_tyre') or m.name == 'tyre']; assert ty, (me.name, [m.name for m in me.materials])
+    tv = np.array(sorted({v for f in me.polygons if f.material_index in ty for v in f.vertices})); tv = tv[co[tv, 2] < 1.1]; out = []; ys = np.sort(co[tv, 1]); cut = ys[np.argmax(np.diff(ys))] + .01; own = np.zeros(n, bool)
+    for s in (1, -1):
+        w = co[tv[(co[tv, 1] - cut) * s > 0]]; r = np.ptp(w[:, 2]) / 2; y = (w[:, 1].min() + w[:, 1].max()) / 2; assert .2 < r < .6 and abs(np.ptp(w[:, 1]) / 2 / r - 1) < .06, (me.name, r, np.ptp(w[:, 1]) / 2)
+        k = (np.hypot(co[:, 1] - y, co[:, 2] - r) < r * 1.004) & (abs(co[:, 0]) > abs(w[:, 0]).min() - .02) & (abs(co[:, 0]) < abs(w[:, 0]).max() + .03); own |= k; out.append((k, float(y), float(r)))
+    def part(keep, name, y=0., r=0.):
+        b = bmesh.new(); m = me.copy(); m.name = name; b.from_mesh(m); b.verts.ensure_lookup_table(); bmesh.ops.delete(b, geom=[f for f in b.faces if not keep(f)], context='FACES'); bmesh.ops.translate(b, verts=b.verts, vec=(0, -y, -r)); b.to_mesh(m); b.free(); assert len(m.polygons) > 20, name; return m
+    return part(lambda f: not any(all(k[v.index] for v in f.verts) for k, _, _ in out), me.name + '_body'), [(part(lambda f, k=k: all(k[v.index] for v in f.verts), me.name + '_wheel%d' % i, y, r), y, r) for i, (k, y, r) in enumerate(out)]
+
+
 def cars():
-    K = vehicles.load(NIGHT); M = K['cars'] + [(m, 9 / len(K['taxi']), 4.4) for m in K['taxi']]; bus = K['bus']; W = [w for _, w, _ in M]; n = 0; used = np.zeros((0, 2))      # used = 車の中心線の点(1.5mおき)。これで重なりを見る
-    line = lambda q, d, L: q + np.outer(np.linspace(-L / 2, L / 2, int(L / 1.5) + 2), d); BOX = np.array([(-31.8, -4.6), (-28.6, 10.6), (.8, 18), (14.6, 15.2), (20.9, 3.4), (18.4, -11.8), (4.8, -20.8), (-22.6, -15.)])      # 横断歩道の内側
-    for i, (x, y, a) in enumerate(((-29.9, -38.5, -.278), (-33.8, -52.5, -.278), (-21.8, -35.4, 2.82))):      # バス乗り場: 歩道と中州に寄せて停める
-        put(bus[i], x, y, .02, a); used = np.vstack([used, line(np.array([x, y]), np.array([-math.sin(a), math.cos(a)]), 10.7)]); n += 1
-    MAIN = [r for r in C['roads'] if r['c'] in ('trunk', 'primary', 'secondary', 'tertiary')]; deg = {}
-    for r in MAIN:
-        for j, x in enumerate(r['p']): k = (round(x[0], 1), round(x[1], 1)); deg[k] = deg.get(k, 0) + (1 if j in (0, len(r['p']) - 1) else 2)
-    keepout = [(np.array([k for k, v in deg.items() if v >= 3]), 7.)]      # 大通りどうしの交差点の中と、街の他の横断歩道の上には停めない
-    keepout.append((np.vstack([ck.resample(np.array([r['p'][0], r['p'][-1]], float), 1.) for r in C['crossings'] if 4 < math.dist(r['p'][0], r['p'][-1]) < 30]), 2.8))
-    clear = lambda Q: all((((K[:, None] - Q) ** 2).sum(2) > c * c).all() for K, c in keepout)
-    for r in MAIN:
-        S = ck.resample(r['p'], 1.)
-        if np.hypot(*S.T).min() > 700: continue
-        lanes = max(1, int(r['w'] / 2 / 3.2))
-        for side in (1, -1):
-            for ln in range(lanes):
-                T = S if side == 1 else S[::-1]; i = R.uniform(3, 14)
-                while i < len(T) - 2:
-                    k = int(i); d = T[k + 1] - T[k]; d = d / (np.hypot(*d) + 1e-9); q = T[k] + np.array([-d[1], d[0]]) * (1.7 + ln * 3.2)          # 左側通行
-                    big = r['c'] == 'tertiary' and ln == 0 and R.random() < .07
-                    m, _, L = (R.choice(bus), 1, 10.7) if big else R.choices(M, W)[0]
-                    Q = line(q, d, L + 1.)
-                    if all(min(seg(x, *c[:2]) for x in Q[::len(Q) - 1]) > c[2] / 2 + .8 for c in CROSS) and not walk.inside(BOX, Q).any() and not any(walk.inside(P, Q).any() for P in SIDEWALK.values()) and clear(Q) and np.hypot(*(used[:, None] - Q).transpose(2, 0, 1)).min() > 2.6:
-                        put(m, q[0], q[1], .02, math.atan2(-d[0], d[1])); used = np.vstack([used, Q]); n += 1
-                    i += R.choice([7.5, 9, 14, 24, 40]) + (6 if big else 0)
+    """traffic.py の道筋どおりに走らせる(キーフレーム) -> 道筋。交差点から130m以内の車は車輪も回す"""
+    K = vehicles.load(NIGHT); M = K['cars'] + [(m, 9 / len(K['taxi']), 4.4) for m in K['taxi']]; bus = K['bus']; W = [w for _, w, _ in M]; n = 0; parts = {}
+    BOX = [(-31.8, -4.6), (-28.6, 10.6), (.8, 18), (14.6, 15.2), (20.9, 3.4), (18.4, -11.8), (4.8, -20.8), (-22.6, -15.)]      # 横断歩道の内側
+    pick = lambda w, ln: (R.choice(bus), 10.7) if ln == w['n'] - 1 and R.random() < .06 else R.choices(M, W)[0][::2]
+    tr = traffic.city(C, CROSS, BOX, SIDEWALK.values(), pick, [(bus[i], 10.7, x, y, a) for i, (x, y, a) in enumerate(((-29.9, -38.5, -.278), (-33.8, -52.5, -.278), (-21.8, -35.4, 2.82)))]); F = sorted({*range(0, walk.N, 8), walk.N})      # 3台はバス乗り場に停める
+    for c in tr.cars:
+        P = np.array([tr.at(c, f) for f in F]); P[:, 2] = np.unwrap(P[:, 2]); go = P[-1, 3] > .05; me = c['m']; spin = []
+        if go and np.hypot(*P[:, :2].T).min() < 130:
+            if me.name not in parts: parts[me.name] = split(me)
+            me, spin = parts[me.name]
+        o = put(me, P[0, 0], P[0, 1], .02, P[0, 2]); ws = []
+        for m, y, r in spin: w = bpy.data.objects.new(m.name, m); bpy.context.scene.collection.objects.link(w); w.parent = o; w.location = (0, y, r); ws.append((w, r))
+        if go:
+            n += 1
+            for f, (x, y, a, s) in zip(F, P):
+                o.location = (x, y, .02); o.rotation_euler = (0, 0, a); o.keyframe_insert('location', frame=f + 1); o.keyframe_insert('rotation_euler', index=2, frame=f + 1)
+                for w, r in ws: w.rotation_euler = (-s / r, 0, 0); w.keyframe_insert('rotation_euler', index=0, frame=f + 1)
     pk = [m for k, c in (('bicycle', 3), ('scooter', 1), ('motorcycle', 1)) for m in K['parked'][k] * c]      # 路地の端に並べた自転車・バイク
     for r in C['roads']:
         S = ck.resample(r['p'], .75)
@@ -518,7 +522,7 @@ def cars():
                 d = S[j + 1] - S[j]; d = d / (np.hypot(*d) + 1e-9); q = S[j] + np.array([-d[1], d[0]]) * side * (r['w'] / 2 - .9)
                 if not in_zone(*q): put(R.choice(pk), q[0], q[1], .02, math.atan2(-d[0], d[1]) + side * 1.25 + R.gauss(0, .05)); PARKED.append((q[0], q[1], 1.1))
             k += R.randrange(35, 90)
-    log('cars', n, '駐輪', len(PARKED))
+    log('cars', len(tr.cars), '走る車', n, '車輪も回す型', len(parts), '駐輪', len(PARKED)); return tr
 
 
 MOVE = """# 人を歩かせる(コマごとに、位置と歩きの絵を差し替える)。このファイルを開いたら、上の再生マーク(スクリプト実行)を1回押す
@@ -535,13 +539,13 @@ H = bpy.app.handlers.frame_change_pre; [H.remove(h) for h in list(H) if h.__name
 """
 
 
-def people():
+def people(tr):
     """30種類の人を置き、ぶつからない道筋で歩かせる -> 店の中に立たせる人の Mesh"""
     V = ppl.load(NIGHT); near = lambda P: math.hypot(*np.mean(P, 0)) < 420
     for v in V:
         for i, m in enumerate(v['walk']): m.name = '%s_%02d' % (v['name'], i); m.use_fake_user = True; assert m.name == '%s_%02d' % (v['name'], i)
     K = [(*VIEWS['street'][0][:2], 5.), (*VIEWS['shop'][0][:2], 2.5), (*VIEWS['center'][0][:2], 2.5), (*VIEWS['dogenzaka'][0][:2], 3.)] + PARKED + BUSY
-    W = walk.Crowd(V, [b['p'] for b in C['buildings'] if near(b['p'])], list(SIDEWALK.values()), K); g = lambda s: R.gauss(0, s); rnd = lambda k: [R.uniform(0, 6.3) for _ in range(k)]
+    W = walk.Crowd(V, [b['p'] for b in C['buildings'] if near(b['p'])], list(SIDEWALK.values()), K, cars=[c['Q'] for c in tr.cars]); g = lambda s: R.gauss(0, s); rnd = lambda k: [R.uniform(0, 6.3) for _ in range(k)]
     for a, b, w in CROSS:                                                      # 渡っている人
         L = math.dist(a, b); ang = math.atan2(-(b[0] - a[0]), b[1] - a[1])
         for _ in range(int(L * w * .55)):
@@ -685,6 +689,6 @@ ck.plan_all = lambda *a, **k: plan.setdefault('p', pa(*a, **k))              # �
 root = ck.build_city(cut, (0., 0.), 1150., [(0, 0), (-150, 10), (-60, 110), (20, 150)], hour=HOUR, seed=1, ground_z=0., emit=1.1, viaduct=False,
                      detail_policy=dict(near=60, mid=260, max_near=6, max_mid=70, houses=1200., street_far=330., street_mid=140., far_fence_dist=160., max_street_mid_m=900., tree_dist=1200.), street_emit=9., obs_emit=15.)
 assert sum(ck.last_stats['detail_counts'].values()) > 1500, ck.last_stats['detail_counts']
-ground(); vehicles.rails(C, ROOT, NIGHT, types.SimpleNamespace(ck=ck, ribbon=ribbon, box=box, CONC=CONC, mat=mat)); highway(); signs(plan['p'], hand); night_lights(); HP.TREES = cut['trees']; BUSY = props.street(C, ROOT, NIGHT, HP); farcity(); flush(ROOT); cars(); rooms.place(ROOT, NIGHT, people()); world(); 'rooms' in VIEWS and rooms.swatch(NIGHT); rl.soften(); rl.haze(NIGHT)
+ground(); vehicles.rails(C, ROOT, NIGHT, types.SimpleNamespace(ck=ck, ribbon=ribbon, box=box, CONC=CONC, mat=mat)); highway(); signs(plan['p'], hand); night_lights(); HP.TREES = cut['trees']; BUSY = props.street(C, ROOT, NIGHT, HP); farcity(); flush(ROOT); rooms.place(ROOT, NIGHT, people(cars())); world(); 'rooms' in VIEWS and rooms.swatch(NIGHT); rl.soften(); rl.haze(NIGHT)
 json.dump(dict(city=ck.last_stats, hand=len(hand), objects=len(bpy.data.objects)), open(f'{OUT}/stats_{MODE}.json', 'w'), ensure_ascii=False, indent=1, default=float)
 render(); log('done')
