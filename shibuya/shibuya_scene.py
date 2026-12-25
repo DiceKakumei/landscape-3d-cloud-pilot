@@ -484,10 +484,11 @@ PARKED = []
 def split(me):
     """車の Mesh を、車体と前後の車輪(原点=車軸)に分ける -> (車体, [(車輪, y, 半径)])。タイヤの材質で車輪の位置を見つける"""
     n = len(me.vertices); co = np.empty(n * 3); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); ty = [i for i, m in enumerate(me.materials) if m.name.startswith('veh_tyre') or m.name == 'tyre']; assert ty, (me.name, [m.name for m in me.materials])
-    tv = np.array(sorted({v for f in me.polygons if f.material_index in ty for v in f.vertices})); tv = tv[co[tv, 2] < 1.1]; out = []; ys = np.sort(co[tv, 1]); cut = ys[np.argmax(np.diff(ys))] + .01; own = np.zeros(n, bool)
+    tv = co[sorted({v for f in me.polygons if f.material_index in ty for v in f.vertices})]; low = tv[tv[:, 2] < tv[:, 2].min() + .006]; mid = (low[:, 1].min() + low[:, 1].max()) / 2; out = []      # 地面に着いている点の真上が車軸(泥よけなど、同じゴムの部品を拾わない)
     for s in (1, -1):
-        w = co[tv[(co[tv, 1] - cut) * s > 0]]; r = np.ptp(w[:, 2]) / 2; y = (w[:, 1].min() + w[:, 1].max()) / 2; assert .2 < r < .6 and abs(np.ptp(w[:, 1]) / 2 / r - 1) < .06, (me.name, r, np.ptp(w[:, 1]) / 2)
-        k = (np.hypot(co[:, 1] - y, co[:, 2] - r) < r * 1.004) & (abs(co[:, 0]) > abs(w[:, 0]).min() - .02) & (abs(co[:, 0]) < abs(w[:, 0]).max() + .03); own |= k; out.append((k, float(y), float(r)))
+        g = low[(low[:, 1] - mid) * s > 0]; y = (g[:, 1].min() + g[:, 1].max()) / 2; assert np.ptp(g[:, 1]) < .2, (me.name, g[:, 1])
+        q = np.sort(np.unique(tv[(abs(tv[:, 1] - y) < .12) & (abs(tv[:, 0]) > .3) & (tv[:, 2] < 1.2), 2])); r = next((z / 2 for z in q[::-1] if .24 < z / 2 < .56 and (abs(np.hypot(tv[:, 1] - y, tv[:, 2] - z / 2) - z / 2) < .003).sum() >= 48), None); assert r, (me.name, y, q); w = tv[abs(np.hypot(tv[:, 1] - y, tv[:, 2] - r) - r) < .01]
+        k = (np.hypot(co[:, 1] - y, co[:, 2] - r) < r * 1.004) & (abs(co[:, 0]) > abs(w[:, 0]).min() - .02) & (abs(co[:, 0]) < abs(w[:, 0]).max() + .03); out.append((k, float(y), float(r)))
     def part(keep, name, y=0., r=0.):
         b = bmesh.new(); m = me.copy(); m.name = name; b.from_mesh(m); b.verts.ensure_lookup_table(); bmesh.ops.delete(b, geom=[f for f in b.faces if not keep(f)], context='FACES'); bmesh.ops.translate(b, verts=b.verts, vec=(0, -y, -r)); b.to_mesh(m); b.free(); assert len(m.polygons) > 20, name; return m
     return part(lambda f: not any(all(k[v.index] for v in f.verts) for k, _, _ in out), me.name + '_body'), [(part(lambda f, k=k: all(k[v.index] for v in f.verts), me.name + '_wheel%d' % i, y, r), y, r) for i, (k, y, r) in enumerate(out)]
