@@ -94,12 +94,12 @@ def col(names):
     def f(p, i):
         n = names[i]; k = .5 + .8 * noise.noise(p * 6 + V((2, 5, 1))); c = mix((40, 60, 50), (18, 30, 27), k)
         if n == "head": c = mix((12, 20, 17), c, .2 + 9 * abs(noise.noise(p * 9)))
-        elif n not in ("claw", "eye", "membrane"): c = mix((10, 17, 15), c, .25 + .75 * scales(p, {"feeler": 46, "digit": 48, "bone": 50}.get(n, 30)))
+        elif n not in ("claw", "eye", "membrane", "block"): c = mix((10, 17, 15), c, .25 + .75 * scales(p, {"feeler": 46, "digit": 48, "bone": 50}.get(n, 30)))
         if n == "claw": c = (74, 92, 76)
-        if n == "eye": return (196, 168, 84) if abs(p.z - T - .612) > .0055 else (12, 14, 10)
+        if n == "eye": return (150, 128, 66) if abs(p.z - T - .612) > .0055 else (12, 14, 10)
         g = noise.noise(p * 85); st = abs(noise.noise(V((p.x * 5, p.y * 5, p.z * 5)) + V((9, 2, 4))))
-        if g > .50: c = mix(c, (226, 180, 84), (g - .50) * 9)      # 金の斑点
-        elif st < .016: c = mix(c, (150, 134, 76), .7)              # 筋
+        if g > .60: c = mix(c, (206, 164, 78), (g - .60) * 9)      # 金の斑点
+        elif st < .010 and n != "block": c = mix(c, (120, 112, 68), .55)              # 筋
         return c
     return f
 
@@ -109,6 +109,6 @@ if __name__ == "__main__":
     o, names = fuse("cthulhu_idol", [("torso", torso), ("head", head), ("eye", eyes), ("feeler", feelers), ("leg", legs), ("arm", arms), ("digit", lambda b: digits(b, 0)), ("claw", lambda b: digits(b, 1)), ("bone", bones), ("membrane", membrane)], .0042, 5, disp)
     paint_obj(o, col(names))
     b, _ = fuse("block", [("block", lambda bm: box(bm, (-.27, -.27, 0), (.27, .27, T), .010))], .006, 1, lambda p, n: .0008 * noise.noise(p * 30))
-    paint_obj(b, col(["membrane"] * len(b.data.vertices)))
+    paint_obj(b, col(["block"] * len(b.data.vertices)))
     for x in L.sc().objects: x.select_set(x in (o, b))
     bpy.context.view_layer.objects.active = o; bpy.ops.object.join(); finish(o, rough=.45)
