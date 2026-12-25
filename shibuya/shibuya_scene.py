@@ -566,11 +566,11 @@ def people(tr):
         for i, m in enumerate(v['walk']): m.name = '%s_%02d' % (v['name'], i); m.use_fake_user = True; assert m.name == '%s_%02d' % (v['name'], i)
     K = [(*VIEWS['street'][0][:2], 5.), (*VIEWS['shop'][0][:2], 2.5), (*VIEWS['center'][0][:2], 2.5), (*VIEWS['dogenzaka'][0][:2], 3.)] + PARKED + BUSY
     W = walk.Crowd(V, [b['p'] for b in C['buildings'] if near(b['p'])], list(SIDEWALK.values()), K, cars=[c['Q'] for c in tr.cars], box=[BOX]); g = lambda s: R.gauss(0, s); rnd = lambda k: [R.uniform(0, 6.3) for _ in range(k)]
-    for a, b, w in CROSS:                                                      # 渡っている人
+    for _ in range(260): any(W.cross(-5 + g(8), -2 + g(6), R.choice((.7, -.8, 2.4, -2.4)) + g(.15)) for _ in range(3))      # 交差点の真ん中を先に埋める
+    for a, b, w in CROSS[::-1]:                                                # 渡っている人
         L = math.dist(a, b); ang = math.atan2(-(b[0] - a[0]), b[1] - a[1])
         for i in range(int((L + 18) * w * 1.5)):                                # 歩道の奥から来る人も含む。間に合わない人は端で待つ
             t = R.uniform(-18 / L, .95); o = R.uniform(-.5, .5) * w; t, k = (t, ang) if int((o + 9) / 1.1) % 2 else (1 - t, ang + math.pi); x = a[0] + (b[0] - a[0]) * t + math.cos(ang) * o; y = a[1] + (b[1] - a[1]) * t + math.sin(ang) * o; any(W.cross(x, y, k + g(q)) for q in (.012, .03, .08))      # 同じ向きの人が列になる(人混みの自然な流れ)
-    for _ in range(300): any(W.cross(-5 + g(8), -2 + g(6), R.choice((.7, -.8, 2.4, -2.4)) + g(.15)) for _ in range(3))
     for k, dens in (('nw', .075), ('ne', .06), ('se', .095), ('sw', .06)):     # 歩道・ハチ公前。4人に1人は立ち止まっている
         P = np.array(SIDEWALK[k]); lo, hi = P.min(0) + .6, P.max(0) - .6; tgt = int(ck.poly_area(P) * dens); m = 0
         for _ in range(tgt * 12):
