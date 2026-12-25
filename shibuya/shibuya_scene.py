@@ -590,7 +590,7 @@ def people(tr):
         v = V[w['k']]; q = w['W']; go = q[-1][4] > q[0][4]; st = R.choice(v['stand']); o = bpy.data.objects.new('Walker' if go else 'Person', st); o.location = q[0][:3]; o.rotation_euler = (0, 0, q[0][3]); o.scale = (w['size'],) * 3
         if go: o['p'] = v['name']; o['st'] = st.name; st.use_fake_user = True; o['w'] = [float(x) for x in q.ravel()]; col.objects.link(o)
         else: o.parent = ROOT; bpy.context.scene.collection.objects.link(o); still += 1
-    sg = bpy.data.collections.new('Signals'); bpy.context.scene.collection.children.link(sg); [sg.objects.link(o) for o in props.LAMPS]
+    sg = bpy.data.collections.new('Signals'); bpy.context.scene.collection.children.link(sg); [sg.objects.link(o) for o in props.SIGOBJ]
     t = bpy.data.texts.new('人を歩かせる.py'); t.write(MOVE); t.use_module = True; exec(MOVE, {'__name__': 'move'}); log('people', W.n, '立ち止まっている人', still); return [m for v in V for m in v['stand']]
 
 

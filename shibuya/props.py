@@ -724,7 +724,7 @@ def sigbox():
     g.tube('dark', [(.1, .2, 1.18), (.1, .1, .9), (.06, .02, .6), (.06, .02, .1)], .018, 5); g.box('yellow', (0, -.12, 1.05), (.16, .11, .30), .02); g.box('red', (0, -.178, 1.02), (.05, .012, .05), .005); g.box('white', (0, -.177, 1.13), (.11, .006, .05), 0); return g
 
 
-SIGNAL = []; LAMPS = []                                                       # LAMPS=コマで灯りが変わる灯器
+SIGNAL = []; SIGOBJ = []                                                      # SIGOBJ=コマで灯りが変わる灯器
 
 
 def signal(p, f, n, H):
@@ -740,7 +740,7 @@ def signal(p, f, n, H):
     put('pole%s' % key, H, *p, .13, r); q = p - n * 3.4 + f * .06; c_ = put(('sigcar', 'red'), H, *q, 5.60, r); q = p + f * .20; w_ = put(('sigped', 'green'), H, *q, 2.90, r); put('sigbox', H, *p, .13, r + math.pi); SIGNAL.append((float(p[0]), float(p[1]), .35))
     go = abs(f[0]) > .7                                                        # 東西を走る車から見える灯器だけ青になる
     for o, M in ((c_, [mesh(('sigcar', k), H) for k in ('red', 'green' if go else 'red')]), (w_, [mesh(('sigped', k), H) for k in ('green', 'off', 'red')])):
-        o['s'] = [m.name for m in M]; LAMPS.append(o)
+        o['s'] = [m.name for m in M]; SIGOBJ.append(o)
         for m in M: m.use_fake_user = True
 
 
