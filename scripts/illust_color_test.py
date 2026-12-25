@@ -48,7 +48,7 @@ sc.camera.data.lens = 58
 r.resolution_x, r.resolution_y, r.engine = 1600, 560, "BLENDER_EEVEE"
 sc.view_settings.view_transform = "Standard"
 sc.eevee.taa_render_samples = 16
-CLEAN = {"筆の大きさ": 0.0, "絵の具のむら": 0.0, "彩度": 1.0, "明るさの基準": .75}
+CLEAN = {"線の濃さ": 0.0, "筆の大きさ": 0.0, "絵の具のむら": 0.0, "彩度": 1.0, "明るさの基準": .75}
 
 
 MATS = [o.data.materials[0] for o in columns]
@@ -101,7 +101,7 @@ assert 140 < b["黄緑"]["影"][0] < 190 and 55 < b["黄緑"]["光"][0] < 90, b[
 assert 235 < b["ピンク"]["影"][0] < 285 and gap(b["ピンク"]["光"][0], 350) < 25, b["ピンク"]
 assert 190 < c["床の影"][0] < 240 and c["床の影"][1] > .2, f"影に寒色が乗っていない: {c['床の影']}"
 r.engine, sc.cycles.samples, sc.cycles.use_denoising = "CYCLES", 16, True
-shot("c5_基本の色_Cycles.png", **{"暖色と寒色の光": 0.0, "線の濃さ": 0.0})
+shot("c5_基本の色_Cycles.png", **{"暖色と寒色の光": 0.0})
 for m in MATS:
     look.unset_color(m)
     assert not look.color_node(m) and m.node_tree.get_output_node("EEVEE").inputs["Surface"].links[0].from_node.type == "BSDF_PRINCIPLED", "元の材質に戻らない"
