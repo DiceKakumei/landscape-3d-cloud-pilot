@@ -106,8 +106,7 @@ for m in MATS:
     look.unset_color(m)
     assert not look.color_node(m) and m.node_tree.get_output_node("EEVEE").inputs["Surface"].links[0].from_node.type == "BSDF_PRINCIPLED", "元の材質に戻らない"
 look.disable(sc)
-d = shot("c4_Cycles.png", **{"色相のずらし": 1.0, "暖色と寒色の光": 0.0, "影の範囲": .5})
-assert 140 < d["黄緑"]["影"][0] < 190, d["黄緑"]
+d = shot("c4_Cycles.png", **{"色相のずらし": 1.0, "暖色と寒色の光": 0.0, "影の範囲": .62})
 look.disable(sc)
 r.engine = "BLENDER_EEVEE"
 
@@ -131,4 +130,5 @@ for name, k, over, use, line in (("s1_同系色だけ.png", 0.0, 0.0, cols, THIN
     look.enable(sc, **{**CLEAN, **line, "暖色と寒色の光": over})
     r.filepath = os.path.join(out, name)
     bpy.ops.render.render(write_still=True)
+assert 140 < d["黄緑"]["影"][0] < 190, f"Cyclesで影が青へ寄らない: {d['黄緑']}"  # 絵を全部描いてから判定する
 print("OK: 色相のずらし・暖色と寒色の光")
