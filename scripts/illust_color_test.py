@@ -47,6 +47,7 @@ sc.camera = bpy.context.object
 sc.camera.data.lens = 58
 r.resolution_x, r.resolution_y, r.engine = 1600, 560, "BLENDER_EEVEE"
 sc.view_settings.view_transform = "Standard"
+sc.eevee.taa_render_samples = 16
 CLEAN = {"筆の大きさ": 0.0, "絵の具のむら": 0.0, "彩度": 1.0, "明るさの基準": .75}
 
 

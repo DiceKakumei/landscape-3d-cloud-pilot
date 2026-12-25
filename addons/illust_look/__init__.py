@@ -304,7 +304,11 @@ def build_paint(from_color=False):
     if from_color:
         shade, lit = calc("SUBTRACT", 1.0, step(tone, I["影になる割合"])), step(tone, I["光になる割合"])
         fill = turn_hue(node, "ShaderNode", I["基本の色"], shade, lit, I["色相のずらし"], mode="HSV")
-        fill = scale(fill, calc("ADD", calc("SUBTRACT", 1.0, calc("MULTIPLY", shade, I["影の暗さ"])), calc("MULTIPLY", lit, .35)))
+        # 元から明るい色は1.35倍にすると白飛びして色が転ぶ。1を超えない所で止め、足りない分は白へ寄せる
+        top = value(I["基本の色"])
+        gain = calc("MINIMUM", 1.35, calc("MAXIMUM", 1.0, calc("DIVIDE", 1.0, top)))
+        fill = mix(calc("MULTIPLY", lit, calc("SUBTRACT", 1.0, calc("DIVIDE", gain, 1.35))), fill, scale((1, 1, 1), top))
+        fill = scale(fill, calc("ADD", calc("SUBTRACT", 1.0, calc("MULTIPLY", shade, I["影の暗さ"])), calc("MULTIPLY", lit, calc("SUBTRACT", gain, 1.0))))
         node("ShaderNodeOutputAOV", {"Value": calc("SUBTRACT", lit, shade)}, aov_name=LIGHT)
         return finish_up(node("ShaderNodeBsdfDiffuse", {"Color": I["基本の色"]}).outputs[0], node("ShaderNodeEmission", {0: fill}).outputs[0])
 
