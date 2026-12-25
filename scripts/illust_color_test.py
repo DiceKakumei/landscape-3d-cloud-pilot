@@ -124,7 +124,7 @@ for ob, make, z in zip(columns, (lambda: M.primitive_cube_add(size=1.5, rotation
         new.location = ob.location.x, 0, z
         bpy.data.objects.remove(ob)
 cols = list(COLORS.values())
-THIN = {"線の太さ": 0.0, "線の濃さ": .4, "線のゆれ": 4.0, "線の強弱": .7}  # 見えるか見えないかの細い線
+THIN = {"線の太さ": 0.0, "線の濃さ": .4, "線のゆれ": 0.0, "線の強弱": .7}  # 見えるか見えないかの細い線
 for name, k, over, use, line in (("s1_同系色だけ.png", 0.0, 0.0, cols, THIN), ("s2_色相をずらす.png", 1.0, 0.0, cols, THIN), ("s3_オーバーレイも.png", 1.0, 1.0, cols, THIN), ("s3_線なし.png", 1.0, 1.0, cols, {}),
                            ("s4_基本の色だけ変更.png", 1.0, 1.0, cols[2:] + cols[:2], THIN)):
     base(k, use)
