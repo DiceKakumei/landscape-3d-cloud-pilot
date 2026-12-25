@@ -1,5 +1,5 @@
 name: Shibuya walk video
-# 人が歩く動画。12台で分けて描き、最後につなぐ。 gh workflow run shibuya_walk.yml -f tag=shibuya-walk-1 -f mode=day -f view=street
+# 人が歩く動画。20台で分けて描き、最後につなぐ。 gh workflow run shibuya_walk.yml -f tag=shibuya-walk-1 -f mode=day -f view=street
 on:
   workflow_dispatch:
     inputs:
@@ -8,7 +8,7 @@ on:
       view: { default: "street" }
       samples: { default: "24" }
       width: { default: "1280" }
-      frames: { default: "192" }
+      frames: { default: "576" }
 permissions:
   contents: write
 jobs:
@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - uses: actions/checkout@v4
       - id: bcache
@@ -40,7 +40,7 @@ jobs:
         env: { MODE: "${{ inputs.mode }}", SAMPLES: "${{ inputs.samples }}", VIEW: "${{ inputs.view }}", WIDTH: "${{ inputs.width }}", N: "${{ inputs.frames }}", I: "${{ matrix.i }}" }
         run: |
           set -o pipefail
-          export FRAMES="$((I * N / 12 + 1))-$(((I + 1) * N / 12))"
+          export FRAMES="$((I * N / 20 + 1))-$(((I + 1) * N / 20))"
           blender/blender --background --factory-startup --python-exit-code 1 --python shibuya/shibuya_scene.py -- out "$MODE" "$SAMPLES" "$VIEW" "$WIDTH" 2>&1 | tee log_$I.txt | grep -E "SHIBUYA|city_kit|Error|Traceback|File \"" 
           pip install -q numpy && python3 shibuya/shibuya_post.py out "$MODE"
           tar -cf part_$(printf %02d $I).tar -C out $(cd out && ls *.jpg)

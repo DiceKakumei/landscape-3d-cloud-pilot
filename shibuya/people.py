@@ -77,13 +77,14 @@ def arm(R, P, J, s, mode, sw, g):
         U = C @ Rx(a) @ Ry(-sx * .02); F = U @ Rx(e); H = F @ Ry(sx * .06)
         if mode == 'hold': curl = (1.25, 1.35, .5)
     else:
-        T, Fd, Nn, pole = {'pocket': (np.array(g['pk']) * (sx, 1, 1), (-sx * .30, .1, -.95), (-sx, 0, 0), (sx * .75, -1, 0)),
+        X = lambda x, y, z: J[2] + C.T @ (P[0] + (sx * x, y, z) - P[2])                # 腰からの位置(座席)
+        T, Fd, Nn, pole = {'wheel': (X(.165, .45, .33), (-sx * .25, .75, .6), (-sx * .9, .35, 0), (sx * .8, -.3, -1)), 'lap': (X(.10, .27, .13), (-sx * .45, .85, -.15), (0, 0, -1), (sx * .8, -.6, -.2)), 'pocket': (np.array(g['pk']) * (sx, 1, 1), (-sx * .30, .1, -.95), (-sx, 0, 0), (sx * .75, -1, 0)),
                            'phone': (np.array((sx * .085, .275, g['chest'] - .035)), (-sx * .22, .50, .84), (-sx * .18, -.86, .48), (sx * .55, -.35, -1)),
                            'strap': (np.array((sx * .145, .155, g['chest'] + .02)), (-sx * .45, -.25, .85), (-sx * .3, -1, 0), (sx * .8, -.1, -1)),
                            'front': (np.array((sx * .075, .20, g['chest'] - .235)), (-sx * .9, .15, -.25), (-sx * .1, -1, 0), (sx * .8, -.6, -.2))}[mode]
         t = P[2] + C @ (T - J[2]) + (0, .006 * sw, 0); d = t - Sp; D = min(np.linalg.norm(d), (l1 + l2) * .998); d = unit(d); f = C @ unit(pole); f = unit(f - d * (f @ d)); c = (l1 * l1 + D * D - l2 * l2) / (2 * l1 * D)
         K = Sp + d * l1 * c + f * l1 * math.sqrt(max(0., 1 - c * c)); U = C @ between(E - S, C.T @ (K - Sp)); F = U @ between(W - E, U.T @ (Sp + d * D - K)); H = C @ basis(np.array(Fd, float), np.array(Nn, float)) @ basis(np.array((0, 0, -1.)), np.array((-sx, 0., 0.))).T
-        curl = {'pocket': (0, 0, 0), 'phone': (.55, .75, .55), 'strap': (1.1, 1.3, .6), 'front': (.6, .6, .3)}[mode]
+        curl = {'pocket': (0, 0, 0), 'phone': (.55, .75, .55), 'strap': (1.1, 1.3, .6), 'front': (.6, .6, .3), 'wheel': (.9, 1., .4), 'lap': (.35, .4, .2)}[mode]
     Ep = Sp + U @ (E - S); Wp = Ep + F @ (W - E)
     for b, r, q in (('sh', half(C, U), Sp), ('uarm', U, Sp), ('elb', half(U, F), Ep), ('farm', F, Ep), ('hand', H, Wp)): R[i(b)] = r; P[i(b)] = q
     if mode == 'pocket':                                                       # 手はポケットの中(見えないので縮めて服の内側へ)
@@ -112,6 +113,17 @@ def pose(J, g, kind, p=0.):
     s = 'RL'[g.get('ph', 0)]; i, h = B['phone'], B['hand' + s]; P[i] = P[h] + R[h] @ (J[i] - J[h]); R[i] = R[h] if arms[g.get('ph', 0)] == 'phone' else np.zeros((3, 3))
     i = B['bag']; h = g.get('bag', 'chest'); h = B[h]; P[i] = P[h] + R[h] @ (J[i] - J[h]); R[i] = Rx(.07 * math.sin(tau * p)) if w else np.eye(3)
     if h == 2: R[i] = half(R[2], R[i])
+    return R, P - np.einsum('nij,nj->ni', R, J), P
+
+
+def seated(J, g, kind):
+    """座席に座る。kind = drive(ハンドルを握る) / ride(車の同乗者) / sit(バスの座席)。原点は座面の上、前が +Y"""
+    n = len(BONES); R = np.tile(np.eye(3), (n, 1, 1)); P = J.copy(); P[0] = (0, .02, .105)
+    for i, a in enumerate((.10, .16, .16, .06, -.02)): R[i] = Rx(a)
+    for a, b in ((0, 1), (1, 2), (2, 3), (3, 4)): P[b] = P[a] + R[a] @ (J[b] - J[a])
+    for q, s in enumerate('RL'):
+        sx = 1 - 2 * q; hip = P[0] + R[0] @ (J[B['thigh' + s]] - J[0]); leg(R, P, J, s, hip + ((sx * .02, .40, -.40) if kind == 'sit' else (sx * .03, .62, -.21)), 0. if kind == 'sit' else .35, 0. if kind == 'sit' else .35); arm(R, P, J, s, 'wheel' if kind == 'drive' else 'lap', 0., g)
+    for b in ('phone', 'bag'): R[B[b]] = 0; P[B[b]] = P[2]                                      # かばんは持たせない(背もたれに埋まる)
     return R, P - np.einsum('nij,nj->ni', R, J), P
 
 
@@ -174,16 +186,20 @@ def poses(d, g):
     for kind in ('stand', 'phone'): yield 'stand', skin(d, *pose(d['J'], g, kind))
 
 
+CREW = (2, 3, 4, 8, 10, 11, 12, 13, 19, 24)                                 # 座らせる人: 裾の短い服(と会社員)
+
+
 def load(night=False):
-    """30人。[{name, sex, height, walk:[Mesh]*24, stride, stand:[立ち, スマホを見る]}]"""
+    """30人。[{name, sex, height, walk:[Mesh]*24, stride, stand:[立ち, スマホを見る], drive/ride/sit:[Mesh]}]"""
     import bpy
     z = np.load(os.path.join(DATA, 'people.npz')); meta = json.loads(str(z['meta'])); mats = materials(night); out = []
     for i, g in enumerate(meta):
         d = read(i, z); f = d['f']; tri = f[:, 3] < 0; cnt = np.where(tri, 3, 4).astype(np.int32); lv = f.ravel(); lv = lv[lv >= 0].astype(np.int32)
         me = bpy.data.meshes.new('ppl_' + g['name']); me.vertices.add(len(d['v'])); me.loops.add(len(lv)); me.polygons.add(len(f)); me.loops.foreach_set('vertex_index', lv); me.polygons.foreach_set('loop_start', np.concatenate(((0,), np.cumsum(cnt)[:-1])).astype(np.int32))
         me.polygons.foreach_set('material_index', d['m'].astype(np.int32)); me.polygons.foreach_set('use_smooth', np.ones(len(f), bool)); me.uv_layers.new(name='UVMap').data.foreach_set('uv', d['uv'].ravel()); me.color_attributes.new('Col', 'BYTE_COLOR', 'CORNER').data.foreach_set('color_srgb', d['col'].ravel()); [me.materials.append(m) for m in mats]; me.update(calc_edges=True)
-        rec = dict(name=g['name'], sex=g['sex'], height=g['height'], stride=g['stride'], walk=[], stand=[])
-        for k, (kind, v) in enumerate(poses(d, g)):
+        rec = dict(name=g['name'], sex=g['sex'], height=g['height'], stride=g['stride'], walk=[], stand=[], drive=[], ride=[], sit=[])
+        seats = [(k, skin({**d, 'c': d['c'] * 0}, *seated(d['J'], g, k))) for k in ('drive', 'ride', 'sit')] if i in CREW else []
+        for k, (kind, v) in enumerate([*poses(d, g), *seats]):
             q = me.copy(); q.name = 'ppl_%s_%02d' % (g['name'], k); q.vertices.foreach_set('co', v.astype(np.float32).ravel()); q.update(); rec[kind].append(q)
         bpy.data.meshes.remove(me); out.append(rec)
     return out

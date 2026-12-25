@@ -283,6 +283,9 @@ def number(g, c, face, big=False, col=None, no='12-34', txt=None):
     g.text(no, (c[0] - r[0] * w * .06 + r[0] * .0, y, c[2] - h * .13), h * .62, txt or ink(), r); g.text('渋谷 500', (c[0], y, c[2] + h * .32), h * .22, txt or ink(), r)
 
 
+BUS_SEATS = [(3.35, (-.98, .98), .78), (4.05, (.98,), .72), (4.8, (.98,), .72), (5.55, (.98,), .72), (6.3, (-.98, .98), .72), (7.3, (-.80, .80), 1.02), (8.05, (-.80, .80), 1.02), (8.85, (-.80, .80), 1.06), (9.75, (-.80, 0, .80), 1.10)]      # (前からの距離, 左右, 高さ)
+
+
 def torus(g, c, R, r, m, tilt=0., n=18):
     g.tube([(c[0] + R * math.cos(a), c[1] - R * math.sin(a) * math.sin(tilt), c[2] + R * math.sin(a) * math.cos(tilt)) for a in np.linspace(0, math.tau, n + 1)], r, m, 5, False)
 
@@ -552,7 +555,7 @@ def bus(name, base, band, band2, roof, dest=('谷07', '神南循環')):
     decal(g, bv, 'r', [(-1.05, .38), (1.05, .38), (1.05, .54), (-1.05, .54)], M('bumper', (.62, .63, .64), .5), .03, 14, 2, .05); line(g, bv, 'r', [(-.1, 1.38), (-.5, 1.62)], .02, k, .02); g.tube([(-.95, Y(L) + .25, .36), (-.95, Y(L) - .02, .34)], .05, chrome(), 10)
     # 車内: 床(後ろは1段高い)、座席、つかまり棒、運転席、天井灯
     fl = lit('floor', (.20, .21, .22)); g.box((0, Y(4.3), .36), (hw * 2 - .16, 7.8, .05), fl, 0); g.box((0, Y(9.05), .62), (hw * 2 - .16, 2.3, .06), fl, 0); g.box((0, Y(L / 2), .28), (1.3, L - .5, .14), dk, .02); sc, py = lit('seat_bus', (.05, .13, .34), .9, .14), M('in_pole', (.85, .45, .03), .4, 0., .05, .3)
-    for d, xs, z in [(3.35, (-.98, .98), .78), (4.05, (.98,), .72), (4.8, (.98,), .72), (5.55, (.98,), .72), (6.3, (-.98, .98), .72), (7.3, (-.80, .80), 1.02), (8.05, (-.80, .80), 1.02), (8.85, (-.80, .80), 1.06), (9.75, (-.80, 0, .80), 1.10)]:
+    for d, xs, z in BUS_SEATS:
         for x in xs: seat(g, x, Y(d), z, .43 if abs(x) > .9 else .80, sc, .56, .42, .14, False, .04)
     for d in (1.7, 3.0, 4.3, 5.9, 6.75, 8.4): [g.tube([(s * .50, Y(d), .38), (s * .50, Y(d), 2.55)], .016, py, 6) for s in (-1, 1)]
     [g.tube([(s * .50, Y(1.7), 2.10), (s * .50, Y(9.2), 2.10)], .014, py, 5) for s in (-1, 1)]; lamp = M('in_light', (.95, .96, 1.), .5, 0., .8, 5., (1., .97, .90)); [g.box((s * .62, Y(5.4), 2.66), (.13, 8.4, .03), lamp, 0) for s in (-1, 1)]
@@ -784,6 +787,11 @@ def check(me, L, W, H, cars=True, zmin=0.):
     for i in (0, 1): assert abs(lo[i] + hi[i]) < .35, (me.name, '中心', lo, hi)
 
 
+def crew(me, p=None, L=0.):
+    """座席の位置を Mesh に持たせる: [x, y, 座面の高さ] の並び。先頭が運転席(右)"""
+    me['seats'] = [.72, 10.7 / 2 - 1.62, .985] + [q for d, xs, z in BUS_SEATS for x in xs for q in (x, 10.7 / 2 - d, z + .065)] if p is None else [q for s, d in [(1, p['seats'][0]), (-1, p['seats'][0])] + [(s, d) for d in p['seats'][1:] for s in (1, -1)] for q in (s * p['W'] * .215, L / 2 - d, p['sz'] - .015)]
+
+
 def load(night=False):
     global NIGHT
     NIGHT = night; MATS.clear(); out = dict(cars=[], parked={})
@@ -791,12 +799,12 @@ def load(night=False):
         base = None; tot = sum(mix.values()); kind = {'sedan': 9, 'liftback': 8, 'hatch': 11, 'suv': 10, 'minivan': 13, 'kei': 14, 'van': 9, 'truck': 8}[name]; L, W, H = SIZE['truck'] if name == 'truck' else (TYPES[name][k] for k in 'LWH')
         for c, w in mix.items():
             pm = paint(c, *COLS[c])
-            if base is None: base = truck(pm) if name == 'truck' else car(name, pm); me = base; m0 = pm; check(me, L, W, H)
+            if base is None: base = truck(pm) if name == 'truck' else car(name, pm); me = base; m0 = pm; check(me, L, W, H); crew(me, TYPES.get(name) or dict(seats=(1.10,), sz=1.05, W=1.695), L)
             else: me = recolor(base, base.name + '_' + c, {m0: pm})
             out['cars'].append((me, kind * w / tot, L))
-    t = TYPES['taxi']; pm = paint('indigo', (.010, .014, .045), .2); a = car('taxi', pm, True); check(a, t['L'], t['W'], t['H']); out['taxi'] = [(a), recolor(a, 'veh_taxi_black', {pm: paint('black', *COLS['black'])}), recolor(a, 'veh_taxi_white', {pm: paint('white', *COLS['white'])})]
+    t = TYPES['taxi']; pm = paint('indigo', (.010, .014, .045), .2); a = car('taxi', pm, True); check(a, t['L'], t['W'], t['H']); crew(a, t, t['L']); out['taxi'] = [(a), recolor(a, 'veh_taxi_black', {pm: paint('black', *COLS['black'])}), recolor(a, 'veh_taxi_white', {pm: paint('white', *COLS['white'])})]
     out['bus'] = [bus('red', (.78, .78, .76), (.55, .03, .03), (.62, .08, .06), (.42, .03, .03)), bus('teal', (.72, .74, .70), (.02, .27, .30), (.85, .50, .05), (.60, .58, .50), ('谷21', '宮下坂上')), bus('blue', (.76, .78, .80), (.03, .12, .42), (.25, .55, .80), (.10, .26, .46), ('谷53', '桜橋車庫'))]
-    for b in out['bus']: check(b, *SIZE['bus'])
+    for b in out['bus']: check(b, *SIZE['bus']); crew(b)
     out['parked'] = dict(bicycle=[bicycle((.45, .46, .48), 'silver'), bicycle((.02, .02, .025), 'black'), bicycle((.36, .02, .03), 'wine')], scooter=[scooter((.75, .75, .73), 'white'), scooter((.03, .10, .30), 'blue')], motorcycle=[motorcycle((.40, .01, .015), 'red'), motorcycle((.02, .02, .025), 'black')])
     for k, v in out['parked'].items(): [check(m, *SIZE[k], cars=False) for m in v]
     assert len(MIX) + 1 >= 8 and all(len(t) == 3 and isinstance(t[0], bpy.types.Mesh) and t[1] > 0 for t in out['cars']) and all(isinstance(m, bpy.types.Mesh) for k in ('taxi', 'bus') for m in out[k]) and set(out['parked']) == {'bicycle', 'scooter', 'motorcycle'}

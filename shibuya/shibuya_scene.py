@@ -494,10 +494,20 @@ def split(me):
     return part(lambda f: not any(all(k[v.index] for v in f.verts) for k, _, _ in out), me.name + '_body'), [(part(lambda f, k=k: all(k[v.index] for v in f.verts), me.name + '_wheel%d' % i, y, r), y, r) for i, (k, y, r) in enumerate(out)]
 
 
+BOX = [(-31.8, -4.6), (-28.6, 10.6), (.8, 18), (14.6, 15.2), (20.9, 3.4), (18.4, -11.8), (4.8, -20.8), (-22.6, -15.)]      # 横断歩道の内側
+
+
+def seat(o, me):
+    """車 o に運転手と乗客を乗せる"""
+    S = np.array(me['seats']).reshape(-1, 3); bus = me.name.startswith('veh_bus'); K = [v for v in PPL if v['drive']]
+    for i, p in enumerate(S):
+        if i and R.random() > (.55 if bus else .30 if i == 1 else .12): continue
+        q = bpy.data.objects.new('Driver' if not i else 'Rider', R.choice(K)['drive' if not i else 'sit' if bus else 'ride'][0]); bpy.context.scene.collection.objects.link(q); q.parent = o; q.location = p; q.scale = (1. if bus else .92,) * 3      # 低い屋根に頭が当たらない大きさ
+
+
 def cars():
     """traffic.py の道筋どおりに走らせる(キーフレーム) -> 道筋。交差点から130m以内の車は車輪も回す"""
     K = vehicles.load(NIGHT); M = K['cars'] + [(m, 9 / len(K['taxi']), 4.4) for m in K['taxi']]; bus = K['bus']; W = [w for _, w, _ in M]; n = 0; parts = {}
-    BOX = [(-31.8, -4.6), (-28.6, 10.6), (.8, 18), (14.6, 15.2), (20.9, 3.4), (18.4, -11.8), (4.8, -20.8), (-22.6, -15.)]      # 横断歩道の内側
     pick = lambda w, ln: (R.choice(bus), 10.7) if ln == w['n'] - 1 and R.random() < .06 else R.choices(M, W)[0][::2]
     tr = traffic.city(C, CROSS, BOX, SIDEWALK.values(), pick, [(bus[i], 10.7, x, y, a) for i, (x, y, a) in enumerate(((-29.9, -38.5, -.278), (-33.8, -52.5, -.278), (-21.8, -35.4, 2.82)))]); F = sorted({*range(0, walk.N, 8), walk.N})      # 3台はバス乗り場に停める
     for c in tr.cars:
@@ -506,12 +516,16 @@ def cars():
             if me.name not in parts: parts[me.name] = split(me)
             me, spin = parts[me.name]
         o = put(me, P[0, 0], P[0, 1], .02, P[0, 2]); ws = []
+        if np.hypot(*P[:, :2].T).min() < 260: seat(o, c['m'])
         for m, y, r in spin: w = bpy.data.objects.new(m.name, m); bpy.context.scene.collection.objects.link(w); w.parent = o; w.location = (0, y, r); ws.append((w, r))
         if go:
             n += 1
             for f, (x, y, a, s) in zip(F, P):
                 o.location = (x, y, .02); o.rotation_euler = (0, 0, a); o.keyframe_insert('location', frame=f + 1); o.keyframe_insert('rotation_euler', index=2, frame=f + 1)
                 for w, r in ws: w.rotation_euler = (-s / r, 0, 0); w.keyframe_insert('rotation_euler', index=0, frame=f + 1)
+    if ONLY and 'driver' in ONLY:                                              # 確認用: 信号待ちの車の運転席と、バスの窓
+        for k, big in (('driver', False), ('rider', True)):
+            c = min((c for c in tr.cars if (c['L'] > 10) == big and tr.at(c, walk.N)[3] > .05), key=lambda c: math.hypot(*tr.at(c, 0)[:2])); x, y, a, _ = tr.at(c, 0); e = np.array([-math.sin(a), math.cos(a)]); n = np.array([e[1], -e[0]]); q = np.array([x, y]); VIEWS[k] = ((*(q + (e * 5.2 + n * 2.2 if not big else e * 1.5 + n * 7.)), 1.75), (*(q + (e * .4 if not big else e * 1.)), 1.15 if not big else 1.6), 32 if not big else 50)
     pk = [m for k, c in (('bicycle', 3), ('scooter', 1), ('motorcycle', 1)) for m in K['parked'][k] * c]      # 路地の端に並べた自転車・バイク
     for r in C['roads']:
         S = ck.resample(r['p'], .75)
@@ -526,32 +540,37 @@ def cars():
     log('cars', len(tr.cars), '走る車', n, '車輪も回す型', len(parts), '駐輪', len(PARKED)); return tr
 
 
-MOVE = """# 人を歩かせる(コマごとに、位置と歩きの絵を差し替える)。このファイルを開いたら、上の再生マーク(スクリプト実行)を1回押す
-import bpy, math
+MOVE = """# 人を歩かせ、信号を切り替える(コマごとに、位置と形を差し替える)。このファイルを開いたら、上の再生マーク(スクリプト実行)を1回押す
+import bpy
+
+BLINK, RED, GO = %d, %d, %d      # 人の青が点滅 / 人が赤 / 車が青
 
 
 def shibuya_walk(sc, *_):
     f = sc.frame_current - 1; D = bpy.data.meshes
     for o in bpy.data.collections['Walkers'].objects:
-        x, y, z0, z1, sw, a, v, ph, c = o['w']; o.location = (x - math.sin(a) * v * f, y + math.cos(a) * v * f, z0 + (z1 - z0) * min(1., max(0., (f - sw + 6) / 6))); o.data = D['%s_%02d' % (o['p'], int(ph + c * f) % 24)]
+        w = o['w']; n = len(w) // 5; i = min(f // 6, n - 2); t = f / 6 - i; a, b = w[i * 5:i * 5 + 5], w[i * 5 + 5:i * 5 + 10]; x, y, z, r, g = [p + (q - p) * t for p, q in zip(a, b)]
+        o.location = x, y, z; o.rotation_euler[2] = r; o.data = D[o['st']] if a[4] == b[4] else D['%%s_%%02d' %% (o['p'], int(g + .001) %% 24)]
+    for o in bpy.data.collections['Signals'].objects:
+        s = o['s']; o.data = D[s[f >= GO] if len(s) == 2 else s[2 if f >= RED else f >= BLINK and f // 6 %% 2]]
 
 
 H = bpy.app.handlers.frame_change_pre; [H.remove(h) for h in list(H) if h.__name__ == 'shibuya_walk']; H.append(shibuya_walk)
-"""
+""" % (walk.BLINK, walk.RED, walk.GO)
 
 
 def people(tr):
     """30種類の人を置き、ぶつからない道筋で歩かせる -> 店の中に立たせる人の Mesh"""
-    V = ppl.load(NIGHT); near = lambda P: math.hypot(*np.mean(P, 0)) < 420
+    V = PPL; near = lambda P: math.hypot(*np.mean(P, 0)) < 420
     for v in V:
         for i, m in enumerate(v['walk']): m.name = '%s_%02d' % (v['name'], i); m.use_fake_user = True; assert m.name == '%s_%02d' % (v['name'], i)
     K = [(*VIEWS['street'][0][:2], 5.), (*VIEWS['shop'][0][:2], 2.5), (*VIEWS['center'][0][:2], 2.5), (*VIEWS['dogenzaka'][0][:2], 3.)] + PARKED + BUSY
-    W = walk.Crowd(V, [b['p'] for b in C['buildings'] if near(b['p'])], list(SIDEWALK.values()), K, cars=[c['Q'] for c in tr.cars]); g = lambda s: R.gauss(0, s); rnd = lambda k: [R.uniform(0, 6.3) for _ in range(k)]
+    W = walk.Crowd(V, [b['p'] for b in C['buildings'] if near(b['p'])], list(SIDEWALK.values()), K, cars=[c['Q'] for c in tr.cars], box=[BOX]); g = lambda s: R.gauss(0, s); rnd = lambda k: [R.uniform(0, 6.3) for _ in range(k)]
     for a, b, w in CROSS:                                                      # 渡っている人
         L = math.dist(a, b); ang = math.atan2(-(b[0] - a[0]), b[1] - a[1])
-        for _ in range(int(L * w * .55)):
-            t = R.uniform(-.15, 1.05); x = a[0] + (b[0] - a[0]) * t; y = a[1] + (b[1] - a[1]) * t; o = R.uniform(-.5, .5) * w; x += math.cos(ang) * o; y += math.sin(ang) * o; k = ang + (math.pi if R.random() < .5 else 0); W.add(x, y, .02, [k + g(.06), k + g(.12), k + math.pi + g(.1)])
-    for _ in range(90): W.add(-5 + g(8), -2 + g(6), .02, [R.choice((.7, -.8, 2.4, -2.4)) + g(.15) for _ in range(4)])
+        for i in range(int((L + 18) * w * .62)):                                # 歩道の奥から来る人も含む。間に合わない人は端で待つ
+            t = R.uniform(-18 / L, .95); t, k = (t, ang) if i % 2 else (1 - t, ang + math.pi); o = R.uniform(-.5, .5) * w; x = a[0] + (b[0] - a[0]) * t + math.cos(ang) * o; y = a[1] + (b[1] - a[1]) * t + math.sin(ang) * o; any(W.cross(x, y, k + g(q)) for q in (.05, .1, .15))
+    for _ in range(110): any(W.cross(-5 + g(8), -2 + g(6), R.choice((.7, -.8, 2.4, -2.4)) + g(.15)) for _ in range(3))
     for k, dens in (('nw', .075), ('ne', .06), ('se', .095), ('sw', .06)):     # 歩道・ハチ公前。4人に1人は立ち止まっている
         P = np.array(SIDEWALK[k]); lo, hi = P.min(0) + .6, P.max(0) - .6; tgt = int(ck.poly_area(P) * dens); m = 0
         for _ in range(tgt * 12):
@@ -568,9 +587,10 @@ def people(tr):
                 if not in_zone(*q) or ped: W.add(q[0], q[1], .08, [k + g(.05), k + math.pi + g(.05), k + g(.15)])
     col = bpy.data.collections.new('Walkers'); bpy.context.scene.collection.children.link(col); still = 0
     for w in W.out:
-        v = V[w[0]]; go = w[10] > 0; o = bpy.data.objects.new('Walker' if go else 'Person', v['walk'][0] if go else R.choice(v['stand'])); o.location = w[1:4]; o.rotation_euler = (0, 0, w[6]); o.scale = (w[7],) * 3
-        if go: o['p'] = v['name']; o['w'] = [float(q) for q in (*w[1:7], *w[8:])]; col.objects.link(o)
+        v = V[w['k']]; q = w['W']; go = q[-1][4] > q[0][4]; st = R.choice(v['stand']); o = bpy.data.objects.new('Walker' if go else 'Person', st); o.location = q[0][:3]; o.rotation_euler = (0, 0, q[0][3]); o.scale = (w['size'],) * 3
+        if go: o['p'] = v['name']; o['st'] = st.name; st.use_fake_user = True; o['w'] = [float(x) for x in q.ravel()]; col.objects.link(o)
         else: o.parent = ROOT; bpy.context.scene.collection.objects.link(o); still += 1
+    sg = bpy.data.collections.new('Signals'); bpy.context.scene.collection.children.link(sg); [sg.objects.link(o) for o in props.LAMPS]
     t = bpy.data.texts.new('人を歩かせる.py'); t.write(MOVE); t.use_module = True; exec(MOVE, {'__name__': 'move'}); log('people', W.n, '立ち止まっている人', still); return [m for v in V for m in v['stand']]
 
 
@@ -690,6 +710,6 @@ ck.plan_all = lambda *a, **k: plan.setdefault('p', pa(*a, **k))              # �
 root = ck.build_city(cut, (0., 0.), 1150., [(0, 0), (-150, 10), (-60, 110), (20, 150)], hour=HOUR, seed=1, ground_z=0., emit=1.1, viaduct=False,
                      detail_policy=dict(near=60, mid=260, max_near=6, max_mid=70, houses=1200., street_far=330., street_mid=140., far_fence_dist=160., max_street_mid_m=900., tree_dist=1200.), street_emit=9., obs_emit=15.)
 assert sum(ck.last_stats['detail_counts'].values()) > 1500, ck.last_stats['detail_counts']
-ground(); vehicles.rails(C, ROOT, NIGHT, types.SimpleNamespace(ck=ck, ribbon=ribbon, box=box, CONC=CONC, mat=mat)); highway(); signs(plan['p'], hand); night_lights(); HP.TREES = cut['trees']; BUSY = props.street(C, ROOT, NIGHT, HP); farcity(); flush(ROOT); rooms.place(ROOT, NIGHT, people(cars())); world(); 'rooms' in VIEWS and rooms.swatch(NIGHT); rl.soften(); rl.haze(NIGHT)
+ground(); vehicles.rails(C, ROOT, NIGHT, types.SimpleNamespace(ck=ck, ribbon=ribbon, box=box, CONC=CONC, mat=mat)); highway(); signs(plan['p'], hand); night_lights(); HP.TREES = cut['trees']; BUSY = props.street(C, ROOT, NIGHT, HP); farcity(); flush(ROOT); PPL = ppl.load(NIGHT); rooms.place(ROOT, NIGHT, people(cars())); world(); 'rooms' in VIEWS and rooms.swatch(NIGHT); rl.soften(); rl.haze(NIGHT)
 json.dump(dict(city=ck.last_stats, hand=len(hand), objects=len(bpy.data.objects)), open(f'{OUT}/stats_{MODE}.json', 'w'), ensure_ascii=False, indent=1, default=float)
 render(); log('done')
