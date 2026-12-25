@@ -523,9 +523,9 @@ def cars():
             for f, (x, y, a, s) in zip(F, P):
                 o.location = (x, y, .02); o.rotation_euler = (0, 0, a); o.keyframe_insert('location', frame=f + 1); o.keyframe_insert('rotation_euler', index=2, frame=f + 1)
                 for w, r in ws: w.rotation_euler = (-s / r, 0, 0); w.keyframe_insert('rotation_euler', index=0, frame=f + 1)
-    if ONLY and 'driver' in ONLY:                                              # 確認用: 信号待ちの車の運転席と、バスの窓
+    if ONLY and 'driver' in ONLY:                                              # 確認用: 信号待ちの車の運転席と、バスの窓(交差点を通る車を優先)
         for k, big in (('driver', False), ('rider', True)):
-            c = min((c for c in tr.cars if (c['L'] > 10) == big and tr.at(c, walk.N)[3] > .05), key=lambda c: (not walk.inside(np.array(BOX), c['Q'][:, c['Q'].shape[1] // 2]).any(), math.hypot(*tr.at(c, 0)[:2])))      # 交差点を通る車を優先; x, y, a, _ = tr.at(c, 0); e = np.array([-math.sin(a), math.cos(a)]); n_ = np.array([e[1], -e[0]]); q = np.array([x, y]); VIEWS[k] = ((*(q + (e * 5. + n_ * 1.6 if not big else e * 1.5 + n_ * 6.)), 1.45 if not big else 1.75), (*(q + (e * .4 if not big else e * 1.)), 1.15 if not big else 1.6), 32 if not big else 50)
+            c = min((c for c in tr.cars if (c['L'] > 10) == big and tr.at(c, walk.N)[3] > .05), key=lambda c: (not walk.inside(np.array(BOX), c['Q'][:, c['Q'].shape[1] // 2]).any(), math.hypot(*tr.at(c, 0)[:2]))); x, y, a, _ = tr.at(c, 0); e = np.array([-math.sin(a), math.cos(a)]); n_ = np.array([e[1], -e[0]]); q = np.array([x, y]); VIEWS[k] = ((*(q + (e * 5. + n_ * 1.6 if not big else e * 1.5 + n_ * 6.)), 1.45 if not big else 1.75), (*(q + (e * .4 if not big else e * 1.)), 1.15 if not big else 1.6), 32 if not big else 50)
     pk = [m for k, c in (('bicycle', 3), ('scooter', 1), ('motorcycle', 1)) for m in K['parked'][k] * c]      # 路地の端に並べた自転車・バイク
     for r in C['roads']:
         S = ck.resample(r['p'], .75)
@@ -569,7 +569,7 @@ def people(tr):
     for a, b, w in CROSS:                                                      # 渡っている人
         L = math.dist(a, b); ang = math.atan2(-(b[0] - a[0]), b[1] - a[1])
         for i in range(int((L + 18) * w * 1.5)):                                # 歩道の奥から来る人も含む。間に合わない人は端で待つ
-            t = R.uniform(-18 / L, .95); t, k = (t, ang) if i % 2 else (1 - t, ang + math.pi); o = R.uniform(-.5, .5) * w; x = a[0] + (b[0] - a[0]) * t + math.cos(ang) * o; y = a[1] + (b[1] - a[1]) * t + math.sin(ang) * o; any(W.cross(x, y, k + g(q)) for q in (.05, .1, .15))
+            t = R.uniform(-18 / L, .95); o = R.uniform(-.5, .5) * w; t, k = (t, ang) if int((o + 9) / 1.1) % 2 else (1 - t, ang + math.pi); x = a[0] + (b[0] - a[0]) * t + math.cos(ang) * o; y = a[1] + (b[1] - a[1]) * t + math.sin(ang) * o; any(W.cross(x, y, k + g(q)) for q in (.012, .03, .08))      # 同じ向きの人が列になる(人混みの自然な流れ)
     for _ in range(300): any(W.cross(-5 + g(8), -2 + g(6), R.choice((.7, -.8, 2.4, -2.4)) + g(.15)) for _ in range(3))
     for k, dens in (('nw', .075), ('ne', .06), ('se', .095), ('sw', .06)):     # 歩道・ハチ公前。4人に1人は立ち止まっている
         P = np.array(SIDEWALK[k]); lo, hi = P.min(0) + .6, P.max(0) - .6; tgt = int(ck.poly_area(P) * dens); m = 0

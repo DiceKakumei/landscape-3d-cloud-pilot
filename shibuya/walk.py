@@ -5,7 +5,7 @@ import math, random
 import numpy as np
 
 N = 576                                                                       # コマ数(24fps・24秒)
-BLINK, RED, GO = 120, 216, 336                                                # 人の青が点滅 / 人が赤 / 車が青 になるコマ
+BLINK, RED, GO = 120, 216, 312                                                # 人の青が点滅 / 人が赤 / 車が青 になるコマ
 T = np.linspace(0, N, N // 12 + 1); F6 = np.arange(0, N + 1, 6); HURRY = 1.6     # ぶつからないか確かめるコマ / 道筋を持つコマ / 早足の速さ
 
 
@@ -36,7 +36,7 @@ class Crowd:
             if (q.max(0) > lo).all() and (q.min(0) < hi).all() and inside(P, q).any(): return False
         for i in np.flatnonzero((s.Cl < q.max(0)).all(1) & (s.Ch > q.min(0)).all(1)):                 # 走る車・停まっている車にぶつからない
             if (((s.C[i] - q[:, None]) ** 2).sum(2) < 1.6 ** 2).any(): return False
-        return not (np.hypot(*(s.track[:s.n] - q).transpose(2, 0, 1)) < .55).any()                 # 他の人とぶつからない
+        return not (np.hypot(*(s.track[:s.n] - q).transpose(2, 0, 1)) < .5).any()                 # 他の人とぶつからない
 
     def new(s):
         k = s.r.randrange(len(s.P)); size = s.r.uniform(.97, 1.03); return k, size, s.P[k]['stride'] * size / 24, s.r.randrange(4) * 6
@@ -74,9 +74,9 @@ class Crowd:
             if not up[0]: return False
             f = [f for f in F6 if (ph + f) % 12 == 6 and f * v < ue - .5 and f * v > ue - 5]; return bool(f) and s.keep(w, [p, p + e(a) * 60], np.minimum(F6, s.r.choice(f)) * 1.)
         D = g[-1] * v + .5
-        for t in range(12):                                                     # 渡ったら曲がって歩道を行く。行けなければ少し先で立ち止まる
+        for t in range(30):                                                     # 渡ったら曲がって歩道を行く。行けなければ少し先で立ち止まる
             m = ux + s.r.uniform(.8, 5); b = a + s.r.uniform(-1.9, 1.9); P = [p, p + e(a) * m, p + e(a) * m + e(b) * max(D - m, 1.)]; h = g
-            if t > 8:
+            if t > 20:
                 f = [i for i, x in enumerate(g) if round(ph + x) % 12 == 6 and x * v > m + 1.]
                 if f: h = np.minimum(g, g[f[0]])
             q = along(np.linspace(ux + .4, max(h[-1] * v, ux + .5), 40), np.r_[0, m, m + max(D - m, 1.)], np.array(P))
@@ -97,6 +97,6 @@ if __name__ == '__main__':
     for i in range(500): x, y = c.r.uniform(-38, 38), c.r.uniform(9, 38); c.add(x, y, .02, [c.r.uniform(0, 6.3) for _ in range(6)], sq, i % 9 == 0)
     assert c.n > 150, c.n; W = np.array([w['W'] for w in c.out])
     for f in range(0, N + 1, 12):
-        q = np.array([at(w, f)[:2] for w in c.out]); d = np.hypot(*(q[:, None] - q[None]).transpose(2, 0, 1)) + np.eye(len(q)) * 9; assert d.min() > .5 and not inside(np.array(box, float), q).any() and (f < GO or not inside(np.array(road, float), q).any()); assert f != 60 or inside(np.array(road, float), q).sum() > 15
+        q = np.array([at(w, f)[:2] for w in c.out]); d = np.hypot(*(q[:, None] - q[None]).transpose(2, 0, 1)) + np.eye(len(q)) * 9; assert d.min() > .45 and not inside(np.array(box, float), q).any() and (f < GO or not inside(np.array(road, float), q).any()); assert f != 60 or inside(np.array(road, float), q).sum() > 15
     r = np.diff(W[:, :, 4], axis=1) / 6; assert set(np.round(np.unique(r), 3)) <= {0., 1., HURRY}; wait = ((r[:, 0] > 0) & (r[:, -1] == 0)).sum(); fast = (r > 1.1).any(1).sum(); assert wait > 5 and fast > 5, (wait, fast)
     step = np.hypot(*np.diff(W[:, :, :2], axis=1).transpose(2, 0, 1)); assert step[r == 0].max() < 1e-9; print('OK', c.n, '人 渡る', n, '途中で待つ', wait, '早足', fast)
