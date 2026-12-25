@@ -79,6 +79,7 @@ COLOR_SLIDERS = {
     "明るさの基準": PAINT_SLIDERS["明るさの基準"],
     "影になる割合": (.6, 10, "基準の何倍より暗い面を、光が当たらない面とするか"),
     "光になる割合": (1.5, 10, "基準の何倍より明るい面を、光が当たる面とするか"),
+    "影の鮮やかさ": (0.0, 3, "影の面の色を濃くする。肌など淡い色の影が灰色っぽくなるときに上げる"),
 }
 SHARED = list(PAINT_SLIDERS)[:5]
 
@@ -314,6 +315,7 @@ def build_paint(from_color=False):
     if from_color:
         shade, lit = calc("SUBTRACT", 1.0, step(tone, I["影になる割合"])), step(tone, I["光になる割合"])
         fill = turn_hue(node, "ShaderNode", I["基本の色"], shade, lit, I["色相のずらし"], mode="HSV")
+        fill = node("ShaderNodeHueSaturation", {"Color": fill, "Saturation": calc("ADD", 1.0, calc("MULTIPLY", shade, I["影の鮮やかさ"]))}).outputs[0]
         # 元から明るい色は1.35倍にすると白飛びして色が転ぶ。1を超えない所で止め、足りない分は白へ寄せる
         top = value(I["基本の色"])
         gain = calc("MINIMUM", 1.35, calc("MAXIMUM", 1.0, calc("DIVIDE", 1.0, top)))
