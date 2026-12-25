@@ -38,7 +38,8 @@ def glass(name='glass', tint=(.74, .80, .79), refl=.0):
     if name in MATS: return MATS[name]
     m, nt, out = bk.new_material('veh_' + name); nb = bk.NB(nt); t = nb.node('ShaderNodeBsdfTransparent'); t.inputs[0].default_value = (*tint, 1); s = nb.node('ShaderNodeBsdfAnisotropic'); s.inputs['Roughness'].default_value = .03
     f = nb.node('ShaderNodeFresnel'); f.inputs['IOR'].default_value = 1.5; x = nb.node('ShaderNodeMixShader')
-    nt.links.new(nb.m('ADD', f.outputs[0], refl, clamp=True), x.inputs[0]); nt.links.new(t.outputs[0], x.inputs[1]); nt.links.new(s.outputs[0], x.inputs[2]); nt.links.new(x.outputs[0], out.inputs[0]); MATS[name] = m; return m
+    nt.links.new(nb.m('MULTIPLY_ADD', f.outputs[0], .45, refl, clamp=True), x.inputs[0])      # 映り込みは半分弱(中の人が見えるように)
+    nt.links.new(t.outputs[0], x.inputs[1]); nt.links.new(s.outputs[0], x.inputs[2]); nt.links.new(x.outputs[0], out.inputs[0]); MATS[name] = m; return m
 
 
 def paint(name, col, metal=.0): return M('paint_' + name, col, .32 if metal else .38, metal, coat=.9, inner=(.045, .045, .05), dirt=.10)
@@ -789,7 +790,7 @@ def check(me, L, W, H, cars=True, zmin=0.):
 
 def crew(me, p=None, L=0.):
     """座席の位置を Mesh に持たせる: [x, y, 座面の高さ] の並び。先頭が運転席(右)"""
-    me['seats'] = [.72, 10.7 / 2 - 1.62, .985] + [q for d, xs, z in BUS_SEATS for x in xs for q in (x, 10.7 / 2 - d, z + .065)] if p is None else [q for s, d in [(1, p['seats'][0]), (-1, p['seats'][0])] + [(s, d) for d in p['seats'][1:] for s in (1, -1)] for q in (s * p['W'] * .215, L / 2 - d, p['sz'] - .015)]
+    me['seats'] = [.72, 10.7 / 2 - 1.62, .985] + [q for d, xs, z in BUS_SEATS for x in xs for q in (x * .9, 10.7 / 2 - d, z + .065)] if p is None else [q for s, d in [(1, p['seats'][0]), (-1, p['seats'][0])] + [(s, d) for d in p['seats'][1:] for s in (1, -1)] for q in (s * p['W'] * .215, L / 2 - d, p['sz'] - .015)]
 
 
 def load(night=False):

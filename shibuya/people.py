@@ -78,7 +78,7 @@ def arm(R, P, J, s, mode, sw, g):
         if mode == 'hold': curl = (1.25, 1.35, .5)
     else:
         X = lambda x, y, z: J[2] + C.T @ (P[0] + (sx * x, y, z) - P[2])                # 腰からの位置(座席)
-        T, Fd, Nn, pole = {'wheel': (X(.165, .45, .33), (-sx * .25, .75, .6), (-sx * .9, .35, 0), (sx * .8, -.3, -1)), 'lap': (X(.10, .27, .13), (-sx * .45, .85, -.15), (0, 0, -1), (sx * .8, -.6, -.2)), 'pocket': (np.array(g['pk']) * (sx, 1, 1), (-sx * .30, .1, -.95), (-sx, 0, 0), (sx * .75, -1, 0)),
+        T, Fd, Nn, pole = {'wheel': (X(.165, .45, .33), (-sx * .25, .75, .6), (-sx * .9, .35, 0), (sx * .8, -.3, -1)), 'lap': (X(.10, .27, .13), (-sx * .45, .85, -.15), (0, 0, -1), (sx * .15, -1, -.35)), 'pocket': (np.array(g['pk']) * (sx, 1, 1), (-sx * .30, .1, -.95), (-sx, 0, 0), (sx * .75, -1, 0)),
                            'phone': (np.array((sx * .085, .275, g['chest'] - .035)), (-sx * .22, .50, .84), (-sx * .18, -.86, .48), (sx * .55, -.35, -1)),
                            'strap': (np.array((sx * .145, .155, g['chest'] + .02)), (-sx * .45, -.25, .85), (-sx * .3, -1, 0), (sx * .8, -.1, -1)),
                            'front': (np.array((sx * .075, .20, g['chest'] - .235)), (-sx * .9, .15, -.25), (-sx * .1, -1, 0), (sx * .8, -.6, -.2))}[mode]
@@ -192,7 +192,9 @@ CREW = (2, 3, 4, 8, 10, 11, 12, 13, 19, 24)                                 # �
 def load(night=False):
     """30人。[{name, sex, height, walk:[Mesh]*24, stride, stand:[立ち, スマホを見る], drive/ride/sit:[Mesh]}]"""
     import bpy
-    z = np.load(os.path.join(DATA, 'people.npz')); meta = json.loads(str(z['meta'])); mats = materials(night); out = []
+    z = np.load(os.path.join(DATA, 'people.npz')); meta = json.loads(str(z['meta'])); mats = materials(night); out = []; dim = []
+    for m in mats:                                                              # 車内の人: 窓ごしでも見えるように、車内に回る光のぶんだけ明るくする
+        q = m.copy(); q.name = m.name + '_seat'; b = next(n for n in q.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); c = b.inputs['Base Color'].links[0].from_socket; q.node_tree.links.new(c, b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = .10 if night else .45; q.cycles.emission_sampling = 'NONE'; dim.append(q)
     for i, g in enumerate(meta):
         d = read(i, z); f = d['f']; tri = f[:, 3] < 0; cnt = np.where(tri, 3, 4).astype(np.int32); lv = f.ravel(); lv = lv[lv >= 0].astype(np.int32)
         me = bpy.data.meshes.new('ppl_' + g['name']); me.vertices.add(len(d['v'])); me.loops.add(len(lv)); me.polygons.add(len(f)); me.loops.foreach_set('vertex_index', lv); me.polygons.foreach_set('loop_start', np.concatenate(((0,), np.cumsum(cnt)[:-1])).astype(np.int32))
@@ -201,6 +203,7 @@ def load(night=False):
         seats = [(k, skin({**d, 'c': d['c'] * 0}, *seated(d['J'], g, k))) for k in ('drive', 'ride', 'sit')] if i in CREW else []
         for k, (kind, v) in enumerate([*poses(d, g), *seats]):
             q = me.copy(); q.name = 'ppl_%s_%02d' % (g['name'], k); q.vertices.foreach_set('co', v.astype(np.float32).ravel()); q.update(); rec[kind].append(q)
+            if k >= N + 2: [q.materials.__setitem__(i, m) for i, m in enumerate(dim)]
         bpy.data.meshes.remove(me); out.append(rec)
     return out
 
