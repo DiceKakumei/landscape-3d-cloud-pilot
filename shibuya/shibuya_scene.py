@@ -508,7 +508,7 @@ def seat(o, me):
 def cars():
     """traffic.py の道筋どおりに走らせる(キーフレーム) -> 道筋。交差点から130m以内の車は車輪も回す"""
     K = vehicles.load(NIGHT); M = K['cars'] + [(m, 9 / len(K['taxi']), 4.4) for m in K['taxi']]; bus = K['bus']; W = [w for _, w, _ in M]; n = 0; parts = {}
-    pick = lambda w, ln: (R.choice(bus), 10.7) if ln == w['n'] - 1 and R.random() < .06 else R.choices(M, W)[0][::2]
+    pick = lambda w, ln: (R.choice(bus), 10.7) if ln == w['n'] - 1 and R.random() < (.25 if np.hypot(*np.array(w['p']).T).min() < 90 else .06) else R.choices(M, W)[0][::2]
     tr = traffic.city(C, CROSS, BOX, SIDEWALK.values(), pick, [(bus[i], 10.7, x, y, a) for i, (x, y, a) in enumerate(((-29.9, -38.5, -.278), (-33.8, -52.5, -.278), (-21.8, -35.4, 2.82)))]); F = sorted({*range(0, walk.N, 8), walk.N})      # 3台はバス乗り場に停める
     for c in tr.cars:
         P = np.array([tr.at(c, f) for f in F]); P[:, 2] = np.unwrap(P[:, 2]); go = P[-1, 3] > .05; me = c['m']; spin = []
@@ -525,7 +525,7 @@ def cars():
                 for w, r in ws: w.rotation_euler = (-s / r, 0, 0); w.keyframe_insert('rotation_euler', index=0, frame=f + 1)
     if ONLY and 'driver' in ONLY:                                              # 確認用: 信号待ちの車の運転席と、バスの窓
         for k, big in (('driver', False), ('rider', True)):
-            c = min((c for c in tr.cars if (c['L'] > 10) == big and walk.inside(np.array(BOX), c['Q'][:, 3]).any()), key=lambda c: math.hypot(*tr.at(c, 0)[:2])); x, y, a, _ = tr.at(c, 0); e = np.array([-math.sin(a), math.cos(a)]); n_ = np.array([e[1], -e[0]]); q = np.array([x, y]); VIEWS[k] = ((*(q + (e * 5. + n_ * 1.6 if not big else e * 1.5 + n_ * 6.)), 1.45 if not big else 1.75), (*(q + (e * .4 if not big else e * 1.)), 1.15 if not big else 1.6), 32 if not big else 50)
+            c = min((c for c in tr.cars if (c['L'] > 10) == big and tr.at(c, walk.N)[3] > .05), key=lambda c: (not walk.inside(np.array(BOX), c['Q'][:, c['Q'].shape[1] // 2]).any(), math.hypot(*tr.at(c, 0)[:2])))      # 交差点を通る車を優先; x, y, a, _ = tr.at(c, 0); e = np.array([-math.sin(a), math.cos(a)]); n_ = np.array([e[1], -e[0]]); q = np.array([x, y]); VIEWS[k] = ((*(q + (e * 5. + n_ * 1.6 if not big else e * 1.5 + n_ * 6.)), 1.45 if not big else 1.75), (*(q + (e * .4 if not big else e * 1.)), 1.15 if not big else 1.6), 32 if not big else 50)
     pk = [m for k, c in (('bicycle', 3), ('scooter', 1), ('motorcycle', 1)) for m in K['parked'][k] * c]      # 路地の端に並べた自転車・バイク
     for r in C['roads']:
         S = ck.resample(r['p'], .75)
