@@ -33,9 +33,9 @@ def maw(bm): ball(bm, (0, -.168, .866), .05, (1.3, .62, 2.1))
 def teeth(bm):
     for s in (-1, 1):
         C = L.catmull([V(p) for p in LIP(s)], 40)
-        for j, i in enumerate(range(6, 35, 5)):
-            p = C[i] + V((-s * .008, -.006, 0)); w = min(1, abs(C[i].x) / .05); l = (.040 if j % 2 else .066) * w
-            tube(bm, [p + V((s * .012, 0, 0)), p + V((-s * l * .5, -.012, 0)), p + V((-s * l, -.010, -.004))], prof(.0150, .0100, .001), n=10, segs=8, side=SZ)
+        for j, i in enumerate(range(6 if s < 0 else 9, 35, 6)):
+            p = C[i] + V((-s * .008, -.006, 0)); w = min(1, abs(C[i].x) / .05); l = (.056 if j % 2 else .072) * w
+            tube(bm, [p + V((s * .012, 0, 0)), p + V((-s * l * .5, -.012, 0)), p + V((-s * l, -.010, -.004))], prof(.0135, .0085, .001), n=10, segs=8, side=SZ)
 
 
 ARM = {s: (V((s * .19, .0, .735)), V((s * .325, -.03, .600))) for s in (-1, 1)}
