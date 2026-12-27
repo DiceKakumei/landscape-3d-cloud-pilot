@@ -7,8 +7,8 @@
 import bpy, sys, os, math, random
 sys.path.append(os.path.dirname(__file__))
 from mdl_sculpt import *
-HC = V((0, -.10, .865)); EYE = [V((s * .150, -.150, .895)) for s in (-1, 1)]
-LIP = lambda s: [(0, -.150, .985), (s * .038, -.196, .945), (s * .056, -.212, .870), (s * .040, -.196, .790), (0, -.160, .742)]
+HC = V((0, -.10, .865)); EYE = [V((s * .168, -.150, .900)) for s in (-1, 1)]
+LIP = lambda s: [(0, -.150, .985), (s * .046, -.200, .948), (s * .070, -.218, .870), (s * .048, -.200, .786), (0, -.160, .742)]
 
 
 def torso(bm):
@@ -20,22 +20,22 @@ def head(bm): ball(bm, HC, .100, (1.08, 1.05, 1.24)); ball(bm, (0, -.04, .80), .
 
 
 def brow(bm):
-    for s in (-1, 1): tb(bm, [(s * .07, -.145, .935), (s * .115, -.155, .935), (s * .158, -.158, .926)], prof(.022, .024, .013), n=24, segs=16, side=SZ); tb(bm, [(s * .08, -.12, .893), (s * .132, -.143, .895)], prof(.030, .024), n=16, segs=16, side=SZ)
+    for s in (-1, 1): tb(bm, [(s * .07, -.145, .935), (s * .115, -.155, .935), (s * .176, -.158, .932)], prof(.022, .024, .013), n=24, segs=16, side=SZ); tb(bm, [(s * .08, -.12, .893), (s * .150, -.143, .900)], prof(.030, .024), n=16, segs=16, side=SZ)
 
 
 def lips(bm):
     for s in (-1, 1): tube(bm, LIP(s), prof(.012, .019, .021, .019, .012), n=60, segs=16, side=SY)
 
 
-def maw(bm): ball(bm, (0, -.172, .866), .05, (1.0, .62, 2.05))
+def maw(bm): ball(bm, (0, -.168, .866), .05, (1.3, .62, 2.1))
 
 
 def teeth(bm):
     for s in (-1, 1):
         C = L.catmull([V(p) for p in LIP(s)], 40)
-        for j, i in enumerate(range(5, 36, 4)):
-            p = C[i] + V((-s * .008, -.006, 0)); w = min(1, abs(C[i].x) / .045); l = (.052 if j % 2 else .036) * w
-            tube(bm, [p + V((s * .012, 0, 0)), p + V((-s * l * .5, -.012, 0)), p + V((-s * l, -.010, -.004))], prof(.0125, .0085, .001), n=10, segs=8, side=SZ)
+        for j, i in enumerate(range(6, 35, 5)):
+            p = C[i] + V((-s * .008, -.006, 0)); w = min(1, abs(C[i].x) / .05); l = (.040 if j % 2 else .066) * w
+            tube(bm, [p + V((s * .012, 0, 0)), p + V((-s * l * .5, -.012, 0)), p + V((-s * l, -.010, -.004))], prof(.0150, .0100, .001), n=10, segs=8, side=SZ)
 
 
 ARM = {s: (V((s * .19, .0, .735)), V((s * .325, -.03, .600))) for s in (-1, 1)}
@@ -74,7 +74,7 @@ def tufts(o, names, n=5200):   # 毛束: 細い四角すい。表面の向きと
     rnd = random.Random(7); A = [(v.co.copy(), v.normal.copy(), nm) for v, nm in zip(o.data.vertices, names) if nm in FUR]; bm = bmesh.new()
     for p, q, nm in rnd.sample(A, min(n, len(A))):
         if nm == "head" and p.y < -.165 and abs(p.x) < .075: continue
-        if min((p - e).length for e in EYE) < .034: continue
+        if min((p - e).length for e in EYE) < .034 or p.z < .075: continue
         l = FUR[nm] * rnd.uniform(.7, 1.35); d = (q * (1.0 if nm == "brow" else .55) + V((rnd.uniform(-.25, .25), rnd.uniform(-.2, .2), -.85 if nm != "brow" else -.1))).normalized(); s = d.orthogonal().normalized(); t = d.cross(s); r = l * .17; R = []
         for k, (h, w) in enumerate(((-.12, 1), (.45, .72))): c = p + d * l * h + q * (.006 if k else -.002); R.append([bm.verts.new(c + (s * math.cos(a) + t * math.sin(a)) * r * w) for a in (0, PI2 / 4, PI2 / 2, PI2 * .75)])
         e = bm.verts.new(p + d * l - q * .004)
@@ -90,10 +90,10 @@ def col(names, base):
     def f(p, i):
         n = names[i] if i < base else "tuft"; k = .5 + .8 * noise.noise(p * 6)
         if n in ("tooth", "claw"): return mix((214, 178, 84), (150, 112, 50), k * .7) if n == "tooth" else mix((74, 62, 52), (34, 28, 28), k)
-        if n == "maw": return mix((60, 10, 18), (168, 44, 52), min(1, abs(p.x) / .034))
-        if n == "lip": return mix((128, 72, 78), (92, 50, 60), k)
-        if n in ("paw", "foot"): return mix((82, 68, 74), (54, 44, 52), k)
-        if n == "tuft": return mix((44, 38, 48), (92, 80, 96), max(0, min(1, ((i - base) % 9) / 8 * .75 + k * .3)))
+        if n == "maw": return mix((26, 4, 8), (110, 22, 30), min(1, abs(p.x) / .034))
+        if n == "lip": return mix((86, 40, 48), (56, 26, 34), k)
+        if n in ("paw", "foot"): return mix((70, 54, 62), (44, 34, 42), k)
+        if n == "tuft": return mix((20, 17, 24), (62, 53, 68), max(0, min(1, ((i - base) % 9) / 8 * .75 + k * .3)))
         return mix((40, 34, 44), (62, 54, 66), k)
     return f
 
@@ -104,4 +104,4 @@ if __name__ == "__main__":
     base = len(o.data.vertices); print("BODY", len(o.data.polygons)); f = tufts(o, names)
     for x in L.sc().objects: x.select_set(x in (o, f))
     bpy.context.view_layer.objects.active = o; bpy.ops.object.join(); paint_obj(o, col(names, base)); print("ALL", len(o.data.polygons))
-    finish(o, [(part("eye", lambda b: [ball(b, e, .027) for e in EYE]), (255, 120, 160), .5), (part("pupil", lambda b: [ball(b, e + V((s * .004, -.0225, 0)), .0085, (1, .6, 1.6)) for s, e in zip((-1, 1), EYE)]), (30, 8, 14), 0)], rough=.7)
+    finish(o, [(part("eye", lambda b: [ball(b, e, .027) for e in EYE]), (240, 96, 140), .12), (part("pupil", lambda b: [ball(b, e + V((s * .004, -.0225, 0)), .0085, (1, .6, 1.6)) for s, e in zip((-1, 1), EYE)]), (30, 8, 14), 0)], rough=.7)
