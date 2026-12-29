@@ -52,8 +52,7 @@ def disp(p, n):
 def col(names):
     def f(p, i):
         n = names[i]; k = .5 + .8 * noise.noise(p * 4.5); q = noise.noise(p * 13)
-        if n == "face": return mix((206, 112, 134), (166, 74, 104), k)
-        if n == "rim": return mix((226, 158, 172), (196, 126, 146), k)
+        if n in ("face", "rim"): return mix((222, 142, 160), (190, 108, 132), k)
         c = mix((190, 194, 190), (146, 153, 160), k); c = mix(c, (122, 118, 146), max(0, q - .12) * 2.4)      # 灰白の地に、うすい藤色のしみ
         if n == "trunk": d = noise.voronoi(p * 8.5)[0][0]; c = mix(c, (222, 222, 212), .75 * max(0, 1 - (d / .42) ** 2) * min(1, max(0, (p.z - .34) * 6)))
         if n == "paw": c = mix(c, (206, 170, 180), .45)
