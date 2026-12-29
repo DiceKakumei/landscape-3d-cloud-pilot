@@ -29,12 +29,6 @@ def paws(bm):
                 tb(bm, [(s * x + s * c * .03, y + q * .03, .050), (s * x + s * c * l * .6, y + q * l * .6, .050), e], prof(r * .85, r * .72, r * .9), n=16, segs=14, side=SZ); ball(bm, e, r * 1.12, (1, 1, .85))
 
 
-BUMP = []
-for i in range(46):
-    a, h = rnd.uniform(0, TAU), rnd.uniform(-.1, 1); BUMP.append((a, h, rnd.uniform(.016, .036)))
-def warts(bm):   # 背中の、なめらかないぼ
-    for a, y, r in BUMP:
-        t = .15 + .7 * (y + .1) / 1.1; yy = .30 - .62 * t; w = .27 * math.sin(math.pi * (.18 + .66 * t)) + .03; k = math.sin(a) * 1.05; z = .30 + .20 * math.sin(math.pi * min(1, t * .75 + .1)); ball(bm, (w * math.sin(k), yy, z + w * math.cos(k) * .92), r, (1, 1, .7))
 def rim(bm):     # 触手の根もとの、うすい縁
     x = D.orthogonal().normalized(); y = D.cross(x); tube(bm, [SN - D * .012 + (x * math.cos(TAU * i / 20) + y * math.sin(TAU * i / 20)) * .108 for i in range(21)], lambda t: .024 + .005 * math.sin(TAU * 10 * t), n=100, segs=12, side=tuple(D))
 def face(bm): ball(bm, SN + D * .012, .104, (1, .55, 1))
@@ -50,6 +44,7 @@ def disp(p, n):
     if n in ("trunk", "leg"):
         w = .0; t = p - V((0, -.10, .40))
         if p.y < .0 and p.z < .46: w = .0065 * math.sin(70 * (p.z + .35 * abs(p.x)) + 2 * noise.noise(p * 6)) * min(1, (.46 - p.z) * 6)   # のどと胸のたるみ
+        d = noise.voronoi(p * 8.5)[0][0]; w += .017 * max(0, 1 - (d / .42) ** 2) * min(1, max(0, (p.z - .34) * 6))   # 背中の、なめらかないぼ
         return w + .009 * noise.noise(p * 7) + .003 * noise.noise(p * 24)
     return .003 * noise.noise(p * 24)
 
@@ -59,16 +54,16 @@ def col(names):
         n = names[i]; k = .5 + .8 * noise.noise(p * 4.5); q = noise.noise(p * 13)
         if n == "face": return mix((206, 112, 134), (166, 74, 104), k)
         if n == "rim": return mix((226, 158, 172), (196, 126, 146), k)
-        c = mix((224, 226, 222), (176, 182, 188), k); c = mix(c, (150, 146, 172), max(0, q - .12) * 2.4)      # 灰白の地に、うすい藤色のしみ
-        if n == "wart": c = mix(c, (238, 236, 226), .55)
+        c = mix((190, 194, 190), (146, 153, 160), k); c = mix(c, (122, 118, 146), max(0, q - .12) * 2.4)      # 灰白の地に、うすい藤色のしみ
+        if n == "trunk": d = noise.voronoi(p * 8.5)[0][0]; c = mix(c, (222, 222, 212), .75 * max(0, 1 - (d / .42) ** 2) * min(1, max(0, (p.z - .34) * 6)))
         if n == "paw": c = mix(c, (206, 170, 180), .45)
-        return mix(c, (128, 134, 146), max(0, .30 - p.z) * 1.5)
+        return mix(c, (104, 110, 124), max(0, .30 - p.z) * 1.6)
     return f
 
 
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    o, names = fuse("moonbeast", [("trunk", trunk), ("leg", legs), ("paw", paws), ("wart", warts), ("rim", rim), ("face", face)], .0088, 4, disp)
+    o, names = fuse("moonbeast", [("trunk", trunk), ("leg", legs), ("paw", paws), ("rim", rim), ("face", face)], .0088, 4, disp)
     paint_obj(o, col(names)); T = []
     for i in range(22):
         t = part("tent", tent(i)); t.name = f"tent{i}"
