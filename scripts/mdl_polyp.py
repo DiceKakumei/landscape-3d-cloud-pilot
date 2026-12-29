@@ -15,7 +15,7 @@ rnd = random.Random(11)
 
 
 def trunk(bm):
-    tb(bm, [(0, .05, .30), (.01, .05, .40), (0, .03, .52), H(0, 0, .02), H(0, 0, .13)], prof(.095, .165, .225, .235, .150), n=80, segs=40, side=SX)
+    tb(bm, [(0, .05, .30), (.01, .05, .40), (0, .03, .52), H(0, 0, -.08), H(0, 0, -.015)], prof(.095, .165, .225, .225, .172), n=80, segs=40, side=SX)
     for x, y, z, r in ((-.17, -.02, .47, .085), (.18, .06, .52, .080), (.10, -.12, .42, .070), (-.08, .16, .55, .095), (-.12, -.10, .37, .055)): ball(bm, (x, y, z), r)
 
 
@@ -24,14 +24,21 @@ for i in range(11):
     a = TAU * (i + .5) / 11; l = (.30, .23, .27)[i % 3] * rnd.uniform(.92, 1.08); ARMS.append((a, l, rnd.uniform(-.35, .35)))
 def arms(bm, tip):
     for a, l, w in ARMS:
-        c, s = math.cos(a), math.sin(a); t = V((-s, c, 0)); P = [V((c * .125, s * .125, .10)), V((c * .215, s * .215, .16)) + t * w * .05, V((c * (.20 + l * .55), s * (.20 + l * .55), .20 + l * .25)) + t * w * .16, V((c * (.18 + l * .72), s * (.18 + l * .72), .24 + l * .62)) + t * w * .34]; P = [H(*p) for p in P]
-        if not tip: tb(bm, P, prof(.050, .040, .032, .026), n=44, segs=18, side=SX)
-        else: ball(bm, P[-1], .036)
+        c, s = math.cos(a), math.sin(a); t = V((-s, c, 0)); P = [V((c * .135, s * .135, .04)), V((c * .225, s * .225, .12)) + t * w * .05, V((c * (.20 + l * .55), s * (.20 + l * .55), .20 + l * .25)) + t * w * .16, V((c * (.18 + l * .72), s * (.18 + l * .72), .24 + l * .62)) + t * w * .34]; P += [P[-1] + V((-c * .055, -s * .055, .075)) + t * w * .22, P[-1] + V((-c * .135, -s * .135, .055)) + t * w * .30]; P = [H(*p) for p in P]; Q = L.catmull(P, 60)
+        if not tip: tb(bm, Q[:42:3], prof(.054, .043, .033, .026), n=44, segs=18, side=SX)
+        else: tb(bm, Q[40::3], prof(.0275, .021, .015, .006), n=24, segs=14, side=SX)
+        if tip == 0:
+            for j in range(6): q = Q[8 + j * 5]; ball(bm, q + (H(0, 0, 1) - C).normalized() * (.040 - j * .003), .0155 - j * .0012)   # 内側のいぼ
 
 
 def lips(bm):
-    for r, z, k in ((.108, .150, .026), (.074, .140, .019)): tube(bm, [H(r * math.cos(TAU * i / 16), r * math.sin(TAU * i / 16), z) for i in range(17)], lambda t, k=k: k * (1 + .14 * math.sin(TAU * 9 * t)), n=100, segs=14, side=tuple(TILT @ V(SZ)))
-def maw(bm): p = H(0, 0, .128); ball(bm, p, .060)
+    for r, z, k in ((.112, .118, .026), (.078, .142, .019)): tube(bm, [H(r * math.cos(TAU * i / 16), r * math.sin(TAU * i / 16), z) for i in range(17)], lambda t, k=k: k * (1 + .14 * math.sin(TAU * 9 * t)), n=100, segs=14, side=tuple(TILT @ V(SZ)))
+def maw(bm): ball(bm, H(0, 0, .105), .064)
+
+
+def teeth(bm):   # 口の輪に並ぶ、内向きの歯
+    for i in range(13):
+        a = TAU * i / 13; c, s = math.cos(a), math.sin(a); tube(bm, [H(c * .076, s * .076, .150), H(c * .052, s * .052, .176), H(c * .024, s * .024, .180)], prof(.0125, .0085, .001), n=12, segs=8, side=SX)
 
 
 BUD = [((-.215, .00, .52), (-.75, -.35, .55), .055), ((.225, .02, .47), (.80, -.35, .30), .062), ((.09, -.185, .39), (.35, -.90, -.05), .044)]
@@ -61,7 +68,7 @@ def tendrils(bm):
 
 
 def disp(p, n):
-    if n in ("maw", "budmouth"): return 0
+    if n in ("maw", "budmouth", "tooth"): return 0
     if n == "trunk": q = p - V((0, .04, 0)); a = math.atan2(q.y, q.x); return .010 * math.sin(a * 13 + 2.2 * noise.noise(p * 5)) + .007 * noise.noise(p * 13)
     return .003 * noise.noise(p * 26)
 
@@ -69,18 +76,19 @@ def disp(p, n):
 def col(names):
     def f(p, i):
         n = names[i]; k = .5 + .8 * noise.noise(p * 5); q = noise.noise(p * 17)
-        if n in ("maw", "budmouth"): return mix((40, 6, 22), (84, 18, 40), k)
-        if n in ("tip", "budtip"): return mix((255, 176, 150), (240, 128, 136), k)
-        if n == "lip": return mix((226, 116, 134), (180, 74, 112), k)
-        if n == "pad": return mix((248, 186, 164), (222, 140, 146), k)
-        c = mix((178, 156, 214), (112, 104, 176), k); c = mix(c, (92, 196, 190), max(0, q - .18) * 3.2)     # 紫の地に、青緑のしみ
-        if n == "trunk": a = math.atan2(p.y - .04, p.x); c = mix(c, (74, 62, 128), .42 * max(0, -math.sin(a * 13 + 2.2 * noise.noise(p * 5))))
-        if n == "tendril": c = mix((222, 156, 190), (150, 116, 190), min(1, p.z / .36))
+        if n in ("maw", "budmouth"): return mix((22, 4, 14), (48, 10, 26), k)
+        if n == "tooth": return mix((236, 222, 184), (190, 168, 120), k * .8)
+        if n in ("tip", "budtip"): return mix((206, 104, 110), (166, 64, 92), k)
+        if n == "lip": return mix((176, 66, 92), (128, 40, 74), k)
+        if n == "pad": return mix((198, 116, 116), (152, 78, 98), k)
+        c = mix((116, 96, 150), (64, 58, 108), k); c = mix(c, (48, 128, 128), max(0, q - .18) * 3.2)     # 紫の地に、青緑のしみ
+        if n == "trunk": a = math.atan2(p.y - .04, p.x); c = mix(c, (34, 28, 66), .42 * max(0, -math.sin(a * 13 + 2.2 * noise.noise(p * 5))))
+        if n == "tendril": c = mix((150, 84, 122), (92, 66, 128), min(1, p.z / .36))
         return c
     return f
 
 
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    o, names = fuse("polyp", [("trunk", trunk), ("arm", lambda b: arms(b, 0)), ("tip", lambda b: arms(b, 1)), ("lip", lips), ("maw", maw), ("bud", lambda b: buds(b, 0)), ("budtip", lambda b: buds(b, 1)), ("budmouth", budmouth), ("stalk", stalk), ("pad", pads), ("tendril", tendrils)], .0072, 3, disp)
+    o, names = fuse("polyp", [("trunk", trunk), ("arm", lambda b: arms(b, 0)), ("tip", lambda b: arms(b, 1)), ("lip", lips), ("maw", maw), ("tooth", teeth), ("bud", lambda b: buds(b, 0)), ("budtip", lambda b: buds(b, 1)), ("budmouth", budmouth), ("stalk", stalk), ("pad", pads), ("tendril", tendrils)], .0072, 3, disp)
     paint_obj(o, col(names)); finish(o, rough=.55)
