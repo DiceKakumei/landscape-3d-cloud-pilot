@@ -21,7 +21,7 @@ ARM = []
 for i in range(8):
     a = -TAU / 4 + (i + .5) * TAU / 8; up = i in (0, 7); c, q = math.cos(a), math.sin(a); k = 1 if i < 4 else -1; w = .05 * k * (1 + (i % 2) * .5)
     P = lambda r, z, t=0, c=c, q=q: V((c * r - q * t, q * r + c * t, z))
-    ARM.append([P(.08, .30), P(.21, .27), P(.34, .30, w), P(.42, .42, w * 2), P(.41, .55, w * 2.4), P(.34, .60, w * 2), P(.31, .54, w * 1.6)] if up else
+    ARM.append([V((x * (1 if c > 0 else -1), y, z)) for x, y, z in ((.05, -.08, .30), (.17, -.19, .26), (.32, -.25, .26), (.45, -.25, .37), (.50, -.23, .52), (.46, -.22, .64), (.39, -.22, .61))] if up else
                [P(.08, .28), P(.22, .22), P(.34, .10, w * .4), P(.46, .048, w * 1.6), P(.58, .040, w * 3.2), P(.66, .055, w * 2.2), P(.65, .095, w * .8), P(.60, .085, w * .6)])
 def arms(bm):
     for p in ARM: tb(bm, p, prof(.105, .092, .074, .056, .040, .028, .018), n=90, segs=22, side=SZ)
@@ -29,8 +29,8 @@ def suckers(bm):    # 上げた2本の腕の、内がわの吸盤
     for i in (0, 7):
         p = ARM[i]
         for j in range(12):
-            t = 1.6 + j * .36; n = min(int(t), len(p) - 2); f = t - n; b = p[n].lerp(p[n + 1], f); r = float(np.interp(t / 6, np.linspace(0, 1, 7), (.105, .092, .074, .056, .040, .028, .018)))
-            ball(bm, b + V((0, -r * .93, 0)), r * .36, (1, .45, 1))
+            t = 1.5 + j * .37; n = min(int(t), len(p) - 2); f = t - n; b = p[n].lerp(p[n + 1], f); r = float(np.interp(t / 6, np.linspace(0, 1, 7), (.105, .092, .074, .056, .040, .028, .018)))
+            ball(bm, b + V((0, -r * .90, 0)), r * .44, (1, .55, 1))
 
 
 def disp(p, n):
